@@ -196,5 +196,6 @@
       "barrier_shield": 25,
       "log": "Thalren tient un bouclier arcanique devant la Barrière : +25."
     }
-  ]
+  ],
+  "nightmare": {"name": "Cauchemar du Sphinx", "desc": "Le jour et la nuit alternent sans prévenir, et les portails mentent. En furie, le Sphinx brouille deux portails à la fois.", "reward": "trophee_sphinx.tete", "hp": 1.25, "enemy": 1.0, "arena": {"daynight": {"day": 14, "night": 14, "start": "nuit"}}, "fury": [{"type": "mirage_gates", "cd": 18, "count": 2, "dur": 8}, {"type": "lane_strike", "cd": 6, "delay": 1.2, "dmg": 52, "width": 1.4, "barrier": 1.0, "count": 2, "sun": true, "log": "%s renvoie des rayons de lumière !"}]}
 }

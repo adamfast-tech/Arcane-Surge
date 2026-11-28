@@ -121,6 +121,8 @@ var _troupe: Dictionary = {} ## id -> HeroTurntable
 var _troupe_sh: Dictionary = {} ## id -> ombre au sol (TextureRect)
 var _troupe_order: Array[String] = []
 var _troupe_box: Control
+var _pet_tt: HeroTurntable ## le familier emmené, aux pieds du héros (docs/design/49)
+var _pet_x := 0.0 ## sa place, qui suit celle du héros en douceur
 var _aura: Dictionary = {}
 var _ghosts: Array = []
 # Effets.
@@ -291,6 +293,9 @@ func begin_scene(sc: Dictionary) -> void:
 	_troupe.clear()
 	_troupe_sh.clear()
 	_troupe_order.clear()
+	if _pet_tt != null:
+		_pet_tt.queue_free()
+		_pet_tt = null
 	_fx.clear()
 	_parts.clear()
 	_emotes.clear()
@@ -1219,8 +1224,24 @@ func _troupe_add(id: String) -> void:
 	# Le héros au milieu du groupe.
 	if id == "porteur":
 		_troupe_order.insert(_troupe_order.size() / 2, id)
+		_pet_add()
 	else:
 		_troupe_order.append(id)
+
+
+## Le familier emmené (s'il y en a un) suit le héros en pied.
+func _pet_add() -> void:
+	var pid := Profile.active_pet()
+	if pid == "" or _pet_tt != null:
+		return
+	_pet_tt = HeroTurntable.new()
+	_pet_tt.interactive = false
+	_pet_tt.px_scale = troupe_scale()
+	_pet_tt.yaw = PI
+	_pet_tt.setup_model(HeroModel.of_pet(pid))
+	_pet_tt.modulate.a = 0.0
+	_troupe_box.add_child(_pet_tt)
+	_pet_x = -1.0
 
 
 func troupe_scale() -> int:
@@ -1231,6 +1252,8 @@ func troupe_scale() -> int:
 func _troupe_act(id: String, what: String) -> void:
 	if not _troupe.has(id):
 		return
+	if id == "porteur" and _pet_tt != null and what in ["jump", "hop", "cast", "glow"]:
+		_pet_tt.play("victory")
 	var tt: HeroTurntable = _troupe[id]
 	match what:
 		"cast", "attack", "glow":
@@ -1294,6 +1317,24 @@ func _update_troupe(delta: float) -> void:
 		shd.size = Vector2(float(ps) * 22.0, float(ps) * 6.0) * depth_s
 		shd.position = p - Vector2(shd.size.x * 0.5, shd.size.y * 0.6)
 		shd.modulate.a = tt.modulate.a
+		if _pet_tt != null and _troupe_order[i] == "porteur":
+			# Le familier se tient à côté du héros, un peu en arrière, et le suit s'il bouge.
+			var side := 1.0 if x <= cx else -1.0
+			var want_x := x + side * float(ps) * 12.0 * depth_s
+			_pet_x = want_x if _pet_x < 0.0 else lerpf(_pet_x, want_x, clampf(delta * 3.0, 0.0, 1.0))
+			_pet_tt.set_px_scale(ps)
+			_pet_tt.scale = Vector2(depth_s, depth_s)
+			_pet_tt.size = _pet_tt.custom_minimum_size
+			_pet_tt.pivot_offset = Vector2(_pet_tt.size.x * 0.5, _pet_tt.size.y)
+			var pp := _cam_point(Vector2(_pet_x, feet - 3.0), 0.7)
+			_pet_tt.position = pp - Vector2(_pet_tt.size.x * 0.5, _pet_tt.size.y)
+			_pet_tt.yaw = lerp_angle(_pet_tt.yaw, tt.yaw + side * 0.5, clampf(delta * 4.0, 0.0, 1.0))
+			_pet_tt.modulate.a = tt.modulate.a
+			var moving := absf(_pet_x - want_x) > 2.0
+			if moving and _pet_tt.current_anim() != "walk":
+				_pet_tt.play("walk")
+			elif not moving and _pet_tt.current_anim() == "walk":
+				_pet_tt.play("idle")
 
 
 func _emote(id: String, kind: String) -> void:

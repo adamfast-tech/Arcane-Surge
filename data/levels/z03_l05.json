@@ -121,5 +121,6 @@
     "warn": 1.6,
     "dur": 2.4,
     "force": 1.0
-  }
+  },
+  "nightmare": {"name": "Cauchemar de la Liche", "desc": "Le marais monte : brumes épaisses et mares empoisonnées partout. En furie, la Liche crache son venin sur trois couloirs et relève ses noyés par dizaines.", "reward": "trophee_liche.arme", "hp": 1.3, "enemy": 1.0, "arena": {"fog": {"count": 3, "r": 2.2, "speed": 0.3, "y_min": 5, "y_max": 12}, "pools": [{"x": 2.2, "y": 7.0, "r": 1.1}, {"x": 6.8, "y": 8.6, "r": 1.2}, {"x": 4.5, "y": 11.2, "r": 1.0}]}, "fury": [{"type": "venom", "cd": 7, "delay": 1.2, "dmg": 55, "width": 1.4, "count": 3}, {"type": "summon", "cd": 10, "kind": "bog_zombie", "count": 8}]}
 }

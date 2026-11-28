@@ -6,6 +6,7 @@ extends SceneTree
 ## « --flags=s1.portes_reactivees » : drapeaux d'histoire (story_mods des niveaux) ;
 ## « --class=chevalier » : classe du héros ; « --mods=barrier_cap:5,miracle:1 » : effets d'arbre forcés.
 ## « --boss_hp=0.4 » : PV du boss multipliés (calibrage des boss).
+## « --nightmare » : le Cauchemar du boss ; « --plevel=20 » : niveau du héros (et des compagnons : un de moins).
 
 
 func _init() -> void:
@@ -20,6 +21,8 @@ func _init() -> void:
 	var mods := {}
 	var flags: Array = []
 	var boss_hp := 1.0
+	var nightmare := false
+	var plevel := 0
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--level="):
 			level_id = a.trim_prefix("--level=")
@@ -40,6 +43,10 @@ func _init() -> void:
 			diffm = float(a.trim_prefix("--diff="))
 		elif a.begins_with("--deck="):
 			deck = Array(a.trim_prefix("--deck=").split(","))
+		elif a == "--nightmare":
+			nightmare = true
+		elif a.begins_with("--plevel="):
+			plevel = int(a.trim_prefix("--plevel="))
 		elif a.begins_with("--boss_hp="):
 			boss_hp = float(a.trim_prefix("--boss_hp="))
 		elif a.begins_with("--flags="):
@@ -64,6 +71,13 @@ func _init() -> void:
 		var k := 1.0 + 0.12 * float(gl - 1)
 		var gear := {"pou": roundf(4.0 * k), "esp": roundf(4.0 * k), "vig": roundf(3.0 * k), "cel": roundf(2.0 * k), "des": roundf(1.0 * k)}
 		var o := {"autoplay": true, "solo": solo, "player_level": gl, "bot_level": maxi(1, gl - 1), "gear": gear, "player_class": cls, "mods": mods}
+		if plevel > 0:
+			var k2 := 1.0 + 0.12 * float(plevel - 1)
+			o["player_level"] = plevel
+			o["bot_level"] = maxi(1, plevel - 1)
+			o["gear"] = {"pou": roundf(4.0 * k2), "esp": roundf(4.0 * k2), "vig": roundf(3.0 * k2), "cel": roundf(2.0 * k2), "des": roundf(1.0 * k2)}
+		if nightmare:
+			o["nightmare"] = true
 		if not deck.is_empty():
 			o["deck"] = deck
 		o["difficulty"] = diffm

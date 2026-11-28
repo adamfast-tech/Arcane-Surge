@@ -310,7 +310,35 @@ func _curios(col: VBoxContainer) -> void:
 		v.add_child(UiTheme.wrap("Bonus actifs · " + " · ".join(active), 14, UiTheme.GOOD))
 	col.add_child(UiTheme.wrap("Les pièces se portent par-dessus ton équipement (Équipement, « Apparence »). 2 pièces d'un même kit donnent un bonus ; le kit complet, un bonus spécial.", 15, UiTheme.MUTED))
 	for kit in kits.keys():
+		if (kits[kit] as Dictionary).has("trophy"):
+			continue
 		col.add_child(_kit_card(str(kit), kits[kit], worn))
+	col.add_child(_trophies(kits))
+
+
+## Trophées des Cauchemars : on ne les achète pas, on les gagne en battant un boss en Cauchemar.
+func _trophies(kits: Dictionary) -> PanelContainer:
+	var c: Array = UiTheme.card(Color("ff5a8a", 0.5), 12)
+	var v: VBoxContainer = c[1]
+	v.add_theme_constant_override("separation", 6)
+	v.add_child(UiTheme.title("TROPHÉES DES CAUCHEMARS", 22, Color("ff8ab0")))
+	v.add_child(UiTheme.label("Ni à vendre ni à échanger : chacun se gagne en battant un boss en Cauchemar (Archives).", 14, UiTheme.MUTED))
+	for kit in kits.keys():
+		var kd: Dictionary = kits[kit]
+		if not kd.has("trophy"):
+			continue
+		var slot := str((kd["pieces"] as Dictionary).keys()[0])
+		var pid := "%s.%s" % [kit, slot]
+		var got := Profile.cosmetic_owned(pid)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		v.add_child(row)
+		row.add_child(UiTheme.icon_rect(str(Profile.cosmetics_db()["slot_icon"].get(slot, "star")), 20, Color(str(kd["color"])) if got else UiTheme.MUTED))
+		var l := UiTheme.label(str(kd["pieces"][slot]), 16, Color(str(kd["color"])) if got else UiTheme.TEXT)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(l)
+		row.add_child(UiTheme.label("À toi" if got else str(kd["theme"]), 13, UiTheme.GOOD if got else UiTheme.MUTED))
+	return c[0]
 
 
 ## Un kit : son nom, son thème, ses 4 pièces, ses bonus ; la pièce choisie s'achète ou se porte.

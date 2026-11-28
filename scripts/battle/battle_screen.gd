@@ -112,6 +112,7 @@ var _cell_ids: Array[String] = []
 
 
 var _feats: Array = [] ## hauts faits débloqués par ce combat
+var _nm_out: Dictionary = {} ## Cauchemar vaincu : trophée gagné (docs/design/49)
 
 
 func configure(id: String, solo_mode: bool, opts: Dictionary = {}) -> void:
@@ -1517,7 +1518,7 @@ func _open_tower_end(win: bool) -> void:
 	if _rewards.is_empty():
 		var tw: Dictionary = _level.get("tower", {})
 		_rewards = Profile.tower_floor_done(win)
-		_feats = Profile.record_battle("", win, {"kills": sim.kills, "spells": sim.spells_cast, "elems": sim.elem_casts,
+		_feats = Profile.record_battle("", win, {"kills": sim.kills, "spells": sim.spells_cast, "elems": sim.elem_casts, "seen": sim.seen_kinds, "kinds": sim.kills_by_kind,
 			"barrier_low": sim.barrier_low, "stars": sim.stars, "gold": int(_rewards.get("gold", 0)), "zone": int(tw.get("zone", 0)),
 			"boss": bool(tw.get("boss", false)) or bool(tw.get("mini", false))})
 		Profile.save_local()
@@ -1560,8 +1561,29 @@ func _open_tower_end(win: bool) -> void:
 
 ## Défis accomplis et hauts faits débloqués par ce combat, sous les récompenses.
 func _feat_lines(rv: VBoxContainer) -> void:
+	if not _nm_out.is_empty():
+		var rwid := str(_nm_out.get("reward", ""))
+		if rwid != "":
+			rv.add_child(_wrap_label("Trophée du Cauchemar : %s ! À porter dans Équipement, « Apparence »." % str(Profile.cosmetic_info(rwid).get("name", rwid)), 19, Color("ff8ab0")))
+		var rec := Profile.nightmare_record(level_id)
+		rv.add_child(_wrap_label("Cauchemar vaincu %d fois · meilleur temps %s" % [int(rec.get("wins", 1)), _fmt_time(float(rec.get("best", sim.time)))], 16, UiTheme.MUTED))
 	for a in _feats:
 		rv.add_child(_wrap_label("Haut fait : %s · titre « %s »" % [str(a["name"]), str(a["title"])], 18, UiTheme.GOLD))
+	# Bestiaire : nouvelles fiches et paliers franchis.
+	var news: Array[String] = []
+	var tiers: Array = Profile.bestiary_db()["tier_names"]
+	for n in Profile.last_bestiary:
+		var nm := str((GameData.units().get(str(n["kind"]), {}) as Dictionary).get("name", n["kind"]))
+		if bool(n["new"]):
+			news.append("%s (nouvelle fiche)" % nm)
+		else:
+			news.append("%s : %s" % [nm, str(tiers[clampi(int(n["tier"]) - 1, 0, 2)])])
+	for pid in Profile.last_pets:
+		rv.add_child(_wrap_label("Nouveau familier : %s, %s !" % [str(Profile.pet_info(str(pid)).get("name", "")), str(Profile.pet_info(str(pid)).get("kind", "")).to_lower()], 18, Color("6fe39a")))
+	Profile.last_pets = []
+	if not news.is_empty():
+		var shown := news.slice(0, 4)
+		rv.add_child(_wrap_label("Bestiaire : %s%s" % [" · ".join(shown), " · +%d" % (news.size() - 4) if news.size() > 4 else ""], 16, Color("c8b48a")))
 	var ready := Profile.quests_claimable()
 	if ready > 0:
 		rv.add_child(_wrap_label("%d défi%s accompli%s : récompense à réclamer à Havre-Aube" % [ready, "s" if ready > 1 else "", "s" if ready > 1 else ""], 17, UiTheme.TEAL))
@@ -1577,14 +1599,20 @@ func _open_end() -> void:
 		_open_tower_end(win)
 		return
 	if _rewards.is_empty():
-		Story.on_battle(_present)
-		_rewards = Profile.apply_battle(level_id, win, sim.stars, sim.time, _present, sim.bonus_unique, sim.story_out)
+		var nm_run := bool(_opts.get("nightmare", false))
+		if not nm_run:
+			Story.on_battle(_present)
+		# Cauchemar : les récompenses du niveau, sans toucher à l'histoire ; le trophée la première fois.
+		_rewards = Profile.apply_battle(level_id, win, sim.stars, sim.time, _present, sim.bonus_unique, [] if nm_run else sim.story_out)
+		if nm_run and win:
+			_nm_out = Profile.nightmare_won(level_id, sim.time)
 		# Défis et hauts faits.
-		_feats = Profile.record_battle(level_id, win, {"kills": sim.kills, "spells": sim.spells_cast, "elems": sim.elem_casts,
+		_feats = Profile.record_battle(level_id, win, {"kills": sim.kills, "spells": sim.spells_cast, "elems": sim.elem_casts, "seen": sim.seen_kinds, "kinds": sim.kills_by_kind,
 			"barrier_low": sim.barrier_low, "stars": sim.stars, "gold": int(_rewards.get("gold", 0))})
 		if Cloud.instance != null:
 			Cloud.instance.push()
-	var v := _modal("VICTOIRE" if win else "DÉFAITE", sim.end_reason, UiTheme.GOLD if win else UiTheme.DANGER)
+	var nm_title := "CAUCHEMAR VAINCU" if win else "LE CAUCHEMAR L'EMPORTE"
+	var v := _modal(nm_title if sim.nightmare else ("VICTOIRE" if win else "DÉFAITE"), sim.end_reason, (Color("ff8ab0") if sim.nightmare else UiTheme.GOLD) if win else UiTheme.DANGER)
 	if win:
 		var stars := HBoxContainer.new()
 		stars.alignment = BoxContainer.ALIGNMENT_CENTER

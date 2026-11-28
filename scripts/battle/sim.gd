@@ -12,6 +12,7 @@ const CASTER_Y := 0.35
 const NEXUS_POS := Vector2(4.5, 15.0)
 const NEXUS_R := 0.8
 const HOMING_Y := 13.0
+const FURY_AT := 0.2 ## Cauchemar : le boss entre en furie sous 20 % de ses PV
 const EDGE_LINGER := 5.0 ## secondes au bord du couloir, sans cible, avant qu'une invocation se dissipe
 const MAX_ALLIES := 300
 const MAX_ENEMIES := 200
@@ -154,6 +155,9 @@ var objective := "nexus"
 var nexi: Array[Dictionary] = []
 var boss: Unit = null
 var boss_name := ""
+var nightmare := false ## Cauchemar (docs/design/49) : phase de furie, arène changée, ennemis plus forts
+var nightmare_k := 1.0 ## force des ennemis et PV du boss, réglés sur le niveau du joueur
+var fury := false ## le boss est entré en furie (dernière phase du Cauchemar)
 var boss_phase := 0
 var boss_timers: Dictionary = {}
 var boss_shield_t := 0.0
@@ -163,6 +167,8 @@ var escort_start_y := 1.6
 var escort_goal_y := 13.8
 var orbs: Array[Dictionary] = []
 var edge_lost := 0 ## invocations dissipées au bord du couloir faute de cible (filet de sécurité, tests)
+var seen_kinds: Dictionary = {} ## Bestiaire : types d'ennemis rencontrés pendant le combat
+var kills_by_kind: Dictionary = {} ## Bestiaire : ennemis vaincus, par type
 var orb_cfg: Dictionary = {}
 var telegraphs: Array[Dictionary] = []
 var end_reason := ""
@@ -290,6 +296,9 @@ var story_notes: Array[String] = []
 
 func setup(level_data: Dictionary, party: Dictionary, seed_value: int, opts: Dictionary = {}) -> void:
 	level = level_data
+	nightmare = bool(opts.get("nightmare", false)) and level_data.has("nightmare") and level_data.has("boss")
+	if nightmare:
+		_prepare_nightmare()
 	units_db = GameData.units()
 	spells_db = GameData.spells()
 	for k in spells_db.keys():
@@ -300,6 +309,14 @@ func setup(level_data: Dictionary, party: Dictionary, seed_value: int, opts: Dic
 	autoplay = bool(opts.get("autoplay", false))
 	solo = bool(opts.get("solo", false)) or bool(level.get("solo", false))
 	enemy_mult = pow(1.045, float(level.get("global_level", 1)) - 1.0)
+	if nightmare:
+		# Le Cauchemar se règle sur le héros : au moins 3 niveaux au-dessus du lieu, puis il suit la moitié de son avance
+		# (un héros plus fort le bat plus facilement, mais il reste un défi).
+		var gl := float(level.get("global_level", 1))
+		var nl := gl + 3.0 + maxf(0.0, float(opts.get("player_level", gl)) - gl - 3.0) * 0.5
+		nightmare_k = pow(1.045, nl - gl)
+		# Le boss suit toute la hausse ; ses troupes, moitié moins (la difficulté vient de la furie et de l'arène).
+		enemy_mult *= sqrt(nightmare_k) * float((level["nightmare"] as Dictionary).get("enemy", 1.0))
 	diff = clampf(float(opts.get("difficulty", 1.0)), 0.25, 5.0)
 	objective = str(level.get("objective", "nexus"))
 	par_time = float(level.get("par_time", 150))
@@ -344,10 +361,13 @@ func _setup_objective() -> void:
 		var bd: Dictionary = level["boss"]
 		boss = _make_unit(str(bd["kind"]), 1, Vector2(float(bd.get("x", 4.5)), float(bd.get("y", 14.4))))
 		boss.hp = float(bd["hp"]) * OBJECTIVE_HP_MULT * diff
+		if nightmare:
+			boss.hp *= nightmare_k * float((level["nightmare"] as Dictionary).get("hp", 1.5))
 		boss.max_hp = boss.hp
 		boss.hold_y = boss.pos.y
 		boss.elite = true
 		boss_name = str(units_db[boss.kind].get("name", "Boss"))
+		seen_kinds[boss.kind] = true
 		_pending_enemies.append(boss)
 		_enter_phase(0)
 	elif objective == "escort":
@@ -1934,9 +1954,44 @@ func _enter_phase(i: int) -> void:
 	if i < onp.size():
 		for ab in onp[i]:
 			_boss_ability(ab)
-	if i > 0:
+	if nightmare and i == 3:
+		fury = true
+		_log("%s entre en FURIE !" % boss_name)
+		_event({"t": "ring", "pos": boss.pos, "r": 4.2, "color": "FF3A6A", "dur": 1.0})
+		_event({"t": "text", "pos": boss.pos + Vector2(0.0, -1.2), "text": "FURIE !", "color": "FF5A8A"})
+		_event({"t": "shake"})
+	elif i > 0:
 		_log("%s entre en phase %d !" % [boss_name, i + 1])
 		_event({"t": "ring", "pos": boss.pos, "r": 3.0, "color": "D93CF2", "dur": 0.8})
+
+
+## Cauchemar : une copie du niveau (le niveau en cache n'est jamais modifié), l'arène changée, et une phase de
+## furie sous FURY_AT : la dernière phase, un peu plus rapide, aux attaques renforcées.
+func _prepare_nightmare() -> void:
+	level = level.duplicate(true)
+	var nm: Dictionary = level["nightmare"]
+	var arena: Dictionary = nm.get("arena", {})
+	for k in arena.keys():
+		level[k] = arena[k]
+	var phases: Array = level["boss"].get("phases", [])
+	if phases.is_empty():
+		return
+	var last: Array = (phases[phases.size() - 1] as Array).duplicate(true)
+	for ab in last:
+		ab["cd"] = float(ab.get("cd", 10.0)) * 0.9
+	# Les attaques de furie remplacent celles du même type (renforcées), sinon s'ajoutent.
+	for ab2 in nm.get("fury", []):
+		var f2: Dictionary = (ab2 as Dictionary).duplicate(true)
+		var done := false
+		for j in range(last.size()):
+			if str((last[j] as Dictionary).get("type", "")) == str(f2.get("type", "")):
+				last[j] = f2
+				done = true
+				break
+		if not done:
+			last.append(f2)
+	phases.append(last)
+	level["par_time"] = float(level.get("par_time", 150)) * 1.3
 
 
 func _update_boss() -> void:
@@ -1953,9 +2008,11 @@ func _update_boss() -> void:
 			_event({"t": "shake"})
 	var ratio := boss.hp / boss.max_hp
 	var want := 2 if ratio <= 0.33 else (1 if ratio <= 0.66 else 0)
+	var phases: Array = level["boss"].get("phases", [])
+	if nightmare and ratio <= FURY_AT and phases.size() > 3:
+		want = 3
 	if want > boss_phase:
 		_enter_phase(want)
-	var phases: Array = level["boss"].get("phases", [])
 	if boss_phase >= phases.size():
 		return
 	var list: Array = phases[boss_phase]
@@ -2668,6 +2725,8 @@ func _kill(u: Unit) -> void:
 			_log("Tête tranchée : brûle la plaie avant 5 s, sinon deux têtes repoussent !")
 	if u.team == 1:
 		kills += 1
+		kills_by_kind[u.kind] = int(kills_by_kind.get(u.kind, 0)) + 1
+		seen_kinds[u.kind] = true
 		var big := u.role in ["brute", "bouclier", "lanceur", "soigneur"] or u.elite
 		surge = minf(100.0, surge + (SURGE_PER_BIG if big else SURGE_PER_KILL) * (1.0 + _mod("surge_gain")))
 		if _mod("kill_mana") > 0.0:
@@ -2703,6 +2762,8 @@ func _flush() -> void:
 		allies.append_array(_pending_allies)
 		_pending_allies.clear()
 	if not _pending_enemies.is_empty():
+		for e in _pending_enemies:
+			seen_kinds[e.kind] = true
 		enemies.append_array(_pending_enemies)
 		_pending_enemies.clear()
 	_compact(allies)
@@ -3740,7 +3801,7 @@ func objective_ratio() -> float:
 func objective_title() -> String:
 	match objective:
 		"boss":
-			return boss_name.to_upper()
+			return (boss_name + (" · CAUCHEMAR" if nightmare else "")).to_upper()
 		"escort":
 			return str(units_db.get(escort.kind, {}).get("name", "Escorte")).to_upper() if escort != null else "ESCORTE"
 	return "NEXUS" if nexi.size() <= 1 else "%d NEXUS" % nexi.size()
@@ -3762,7 +3823,10 @@ func objective_info() -> String:
 		"boss":
 			if boss != null:
 				parts.append("%d / %d" % [int(ceil(maxf(0.0, boss.hp))), int(boss.max_hp)])
-				parts.append("phase %d/3" % (boss_phase + 1))
+				if fury:
+					parts.append("FURIE")
+				else:
+					parts.append("phase %d/3" % (boss_phase + 1))
 				if boss_shield_t > 0.0:
 					parts.append("%s : seul le %s blesse" % [shield_word().to_upper(), str(ELEM_NAMES.get(boss_shield_elem, boss_shield_elem))])
 				if banners_alive() > 0:

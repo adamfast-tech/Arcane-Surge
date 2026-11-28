@@ -158,5 +158,6 @@
       "salamander": 2
     }
   },
-  "initial_enemies": []
+  "initial_enemies": [],
+  "nightmare": {"name": "Cauchemar du Drake", "desc": "Le ciel est rouge de braise : des dragons mitraillent la clairière. En furie, le Drake s'envole bien plus souvent.", "reward": "trophee_drake.dos", "hp": 1.25, "enemy": 1.0, "arena": {"dragons": {"first": 10, "every": [14, 18], "warn": 1.7, "dmg": 46, "band": 1.4, "patches": 2}}, "fury": [{"type": "take_off", "cd": 18, "dur": 7}, {"type": "row_sweep", "cd": 9, "delay": 1.5, "dmg": 52, "width": 1.3, "barrier": 0.5, "dragon": true, "log": "%s mitraille la clairière !", "count": 2}]}
 }

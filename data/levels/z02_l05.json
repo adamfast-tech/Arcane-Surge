@@ -126,5 +126,6 @@
     "warn": 1.6,
     "dur": 2.4,
     "force": 1.0
-  }
+  },
+  "nightmare": {"name": "Cauchemar de Varg", "desc": "Un vent furieux balaie les collines et pousse tes invocations hors de leur couloir. En furie, Varg hurle sans cesse et ses cavaliers chargent par meutes entières.", "reward": "trophee_varg.dos", "hp": 1.3, "enemy": 1.0, "arena": {"wind": {"first": 8, "every": [9, 12], "warn": 1.4, "dur": 3.0, "force": 1.4}}, "fury": [{"type": "summon", "cd": 9, "kind": "wolf_rider", "count": 6}, {"type": "cry", "cd": 9, "dur": 6}]}
 }

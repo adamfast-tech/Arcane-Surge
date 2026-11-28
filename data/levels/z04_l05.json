@@ -155,5 +155,6 @@
       "budget_mult": 0.85,
       "log": "Forteresse scellée : les Pics sont plus calmes, vagues réduites de 15 %."
     }
-  ]
+  ],
+  "nightmare": {"name": "Cauchemar de la Sentinelle", "desc": "Le blizzard couvre le col de glace et la montagne gronde. En furie, la Sentinelle lève son bouclier runique sans cesse : seule la Foudre le traverse.", "reward": "trophee_sentinelle.dos", "hp": 1.0, "enemy": 1.0, "arena": {"ice": [{"x": 2.4, "y": 8.0, "r": 1.4}, {"x": 6.6, "y": 8.4, "r": 1.4}, {"x": 4.5, "y": 10.4, "r": 1.2}], "avalanche": {"first": 12, "every": [14, 18], "warn": 1.8, "band": 1.6, "dmg": 44}}, "fury": [{"type": "shield", "cd": 12, "dur": 5, "element": "foudre"}, {"type": "lane_strike", "cd": 6, "delay": 1.2, "dmg": 62, "width": 1.5, "count": 3}]}
 }

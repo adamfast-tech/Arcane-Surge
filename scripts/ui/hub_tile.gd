@@ -21,7 +21,7 @@ var accent := UiTheme.TEAL
 var big := false
 var badge := "" ## pastille en haut à droite ("" : aucune)
 var locked := false
-var keepers: Array = [] ## [HeroModel, yaw, x (part de la largeur), lumière]
+var keepers: Array = [] ## [HeroModel, yaw, x (part de la largeur), lumière, taille d'un pixel (facultatif)]
 var particles := "" ## embers, dust, fireflies, sparks, echoes, motes, beam, ""
 var pedestal := false ## socle lumineux sous le gardien (Équipement)
 var gesture := "cast" ## geste du gardien au toucher
@@ -163,7 +163,7 @@ func _process(delta: float) -> void:
 func _add_keeper(k: Array) -> void:
 	var tt := HeroTurntable.new()
 	tt.interactive = false
-	tt.px_scale = 4 if big else 3
+	tt.px_scale = int(k[4]) if k.size() > 4 else (4 if big else 3)
 	tt.light = str(k[3]) if k.size() > 3 else "jour"
 	tt.yaw = float(k[1])
 	tt.setup_model(k[0])

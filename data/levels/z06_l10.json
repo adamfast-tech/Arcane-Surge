@@ -190,5 +190,6 @@
       "wyvernling": 0.8
     }
   },
-  "initial_enemies": []
+  "initial_enemies": [],
+  "nightmare": {"name": "Cauchemar du Wyrm", "desc": "Cendres éternelles : des coulées de lave et un incendie barrent l'arène. En furie, le Wyrm pond ses œufs par quatre.", "reward": "trophee_wyrm.arme", "hp": 1.25, "enemy": 1.0, "arena": {"lava": [{"x": 1.0, "y": 7.4, "r": 0.6}, {"x": 8.0, "y": 9.2, "r": 0.6}, {"x": 4.5, "y": 11.8, "r": 0.5}], "wildfire": {"first": 16, "every": [24, 30], "max": 1, "speed": 0.4, "life": 18, "dps": 8}}, "fury": [{"type": "eggs", "cd": 20, "count": 4}, {"type": "lane_strike", "cd": 7, "delay": 1.2, "dmg": 60, "width": 1.5, "count": 3, "barrier": 1.0, "fire": true, "log": "%s crache un torrent de flammes !"}]}
 }

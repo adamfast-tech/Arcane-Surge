@@ -218,6 +218,10 @@ func _build_environment() -> void:
 		_env.fog_light_color = Color("5a2a1e")
 	elif abyss:
 		_env.fog_light_color = Color("0e4a6a")
+	if sim.nightmare:
+		# Cauchemar : une lumière de sang, une brume pourpre.
+		_env.ambient_light_color = _env.ambient_light_color.lerp(Color("d0304a"), 0.62)
+		_env.fog_light_color = _env.fog_light_color.lerp(Color("6a0a2a"), 0.8)
 	_storm = WorldArt.scene in WorldArt.STORM_SCENES
 	if _storm:
 		# Orage sur les Collines : lumière grise et froide, brume sombre.
@@ -2860,6 +2864,10 @@ func _put_shadow(u: Unit, sn: int) -> int:
 func _tint(u: Unit) -> Color:
 	if u.fogged and u.flash_t <= 0.0:
 		return Color(0.38, 0.44, 0.42)
+	if u == sim.boss and sim.nightmare and u.flash_t <= 0.0 and sim.boss_shield_t <= 0.0:
+		# Boss du Cauchemar : rougi, et qui palpite en furie.
+		var pk := 0.12 + (0.18 * absf(sin(t * 5.0)) if sim.fury else 0.0)
+		return Color(1.15 + pk, 0.72 - pk * 0.5, 0.82 - pk * 0.5)
 	if u == sim.boss and sim.boss_shield_t > 0.0:
 		return Color(0.95, 0.7, 0.45) if u.flash_t <= 0.0 else Color(1.3, 1.0, 0.7)
 	if u.flash_t > 0.0:

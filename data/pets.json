@@ -1,0 +1,12 @@
+{
+  "_doc": "Familiers de compagnie (docs/design/49-bestiaire-cauchemars-familiers.md) : petites créatures cosmétiques qui suivent le héros à Havre-Aube, dans les cinématiques et sur la carte. Chacun se gagne par les défis (compteurs de défis réclamés) ou la Tour des Échos (record d'étage). « fly » : il vole.",
+  "order": ["moussin", "lucion", "braisillon", "plumelune", "cristalou", "ecumeur"],
+  "pets": {
+    "moussin": {"name": "Moussin", "kind": "Hérisson de mousse", "desc": "Un hérisson dont les piquants sont de la mousse tendre, piquée de fleurs. Il dort beaucoup, mange des baies et ronronne quand on le gratte.", "need": {"kind": "daily_done", "n": 5}, "how": "Réclame 5 défis du jour", "color": "6fbf4a"},
+    "lucion": {"name": "Lucion", "kind": "Luciole-lanterne", "desc": "Une luciole du Bois des Lucioles, grosse comme un poing, dont l'abdomen éclaire le chemin. Elle tourne autour de la tête de qui lui plaît.", "need": {"kind": "weekly_done", "n": 2}, "how": "Réclame 2 défis de la semaine", "color": "f2e28b", "fly": true},
+    "braisillon": {"name": "Braisillon", "kind": "Renardeau de braise", "desc": "Un renardeau né d'une braise de la Forêt Cendrée qui refusait de s'éteindre. Le bout de sa queue rougeoie quand il est content.", "need": {"kind": "tower_best", "n": 10}, "how": "Atteins l'étage 10 de la Tour des Échos", "color": "ff8a3a"},
+    "plumelune": {"name": "Plumelune", "kind": "Chouette lunaire", "desc": "Une chouette au plumage couleur de lune, qui porte un croissant d'or sur la poitrine. Elle voit dans le noir et ne dit jamais rien, mais elle écoute tout.", "need": {"kind": "daily_done", "n": 25}, "how": "Réclame 25 défis du jour", "color": "b8c4dc", "fly": true},
+    "cristalou": {"name": "Cristalou", "kind": "Petit golem de cristal", "desc": "Un éclat de cristal des Pics Gelés qui s'est mis à marcher. Son cœur bat d'une lueur bleue ; il collectionne les cailloux brillants.", "need": {"kind": "tower_best", "n": 20}, "how": "Atteins l'étage 20 de la Tour des Échos", "color": "8a6ad8"},
+    "ecumeur": {"name": "Écumeur", "kind": "Dragonnet d'écume", "desc": "Un dragonnet de la Cité Engloutie, aux nageoires d'écume. Il flotte dans l'air comme dans l'eau et sent le sel.", "need": {"kind": "tower_best", "n": 35}, "how": "Atteins l'étage 35 de la Tour des Échos", "color": "3ab8b0", "fly": true}
+  }
+}

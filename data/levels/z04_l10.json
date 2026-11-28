@@ -209,5 +209,6 @@
       "budget_mult": 0.85,
       "log": "Forteresse scellée : les Pics sont plus calmes, vagues réduites de 15 %."
     }
-  ]
+  ],
+  "nightmare": {"name": "Cauchemar du Colosse", "desc": "Avalanche éternelle : la montagne s'effondre sans répit sur le champ de bataille glacé. En furie, le Colosse change ses runes deux fois plus vite.", "reward": "trophee_colosse.arme", "hp": 1.25, "enemy": 1.0, "arena": {"ice": [{"x": 3.0, "y": 8.0, "r": 1.4}, {"x": 6.0, "y": 8.0, "r": 1.4}], "avalanche": {"first": 10, "every": [12, 16], "warn": 1.8, "band": 1.6, "dmg": 46}}, "fury": [{"type": "rotate_runes", "cd": 8}, {"type": "avalanche", "cd": 12, "band": 1.6, "dmg": 44}]}
 }

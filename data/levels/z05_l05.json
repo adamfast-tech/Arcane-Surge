@@ -156,5 +156,6 @@
     "night": 20,
     "start": "jour"
   },
-  "initial_enemies": []
+  "initial_enemies": [],
+  "nightmare": {"name": "Cauchemar du Scarabée", "desc": "Un jour sans fin écrase les dunes : la nuit ne dure qu'un instant. En furie, le Scarabée embrase deux rangées d'un coup.", "reward": "trophee_scarabee.dos", "hp": 1.3, "enemy": 1.0, "arena": {"daynight": {"day": 40, "night": 10, "start": "jour"}}, "fury": [{"type": "row_sweep", "cd": 8, "delay": 1.6, "dmg": 52, "width": 1.2, "sun": true, "log": "%s embrase les dunes !", "count": 2}, {"type": "summon", "cd": 10, "kind": "sandstone_golem", "count": 3}]}
 }

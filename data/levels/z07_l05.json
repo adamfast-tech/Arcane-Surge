@@ -156,5 +156,6 @@
     "low_y": 2.0,
     "high_y": 5.6
   },
-  "initial_enemies": []
+  "initial_enemies": [],
+  "nightmare": {"name": "Cauchemar du Kraken", "desc": "Les abysses montent : des courants traversent l'arène et une brume salée la couvre. En furie, le Kraken creuse ses tourbillons sans répit.", "reward": "trophee_kraken.dos", "hp": 1.25, "enemy": 1.0, "arena": {"currents": [{"y": 7.8, "h": 1.4, "dir": 1, "speed": 0.9, "flip": 14}, {"y": 11.2, "h": 1.2, "dir": -1, "speed": 0.8, "flip": 14}], "fog": {"count": 1, "r": 2.0, "speed": 0.25, "y_min": 7, "y_max": 11}}, "fury": [{"type": "whirlpool", "cd": 12, "dur": 8, "r": 1.8}, {"type": "lane_strike", "cd": 6, "delay": 1.4, "dmg": 56, "width": 1.4, "count": 3, "barrier": 1.0, "tentacle": true, "log": "Des tentacules jaillissent de l'eau !"}]}
 }

@@ -216,5 +216,6 @@
       "log": "Les sirènes délivrées chantent pour la Barrière : bouclier +25."
     }
   ],
-  "initial_enemies": []
+  "initial_enemies": [],
+  "nightmare": {"name": "Cauchemar du Léviathan", "desc": "Déluge : la marée monte plus vite et des courants tirent tes troupes de côté. En furie, le Léviathan avale tes invocations deux fois plus souvent.", "reward": "trophee_leviathan.arme", "hp": 1.25, "enemy": 1.0, "arena": {"currents": [{"y": 8.4, "h": 1.4, "dir": 1, "speed": 0.9, "flip": 14}], "tide": {"first": 14, "low": 14, "high": 12, "move": 4, "low_y": 2.0, "high_y": 6.4}}, "fury": [{"type": "swallow", "cd": 10, "dur": 10}, {"type": "whirlpool", "cd": 14, "dur": 10, "r": 2.0, "center": true}]}
 }

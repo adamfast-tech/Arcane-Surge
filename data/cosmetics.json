@@ -49,6 +49,20 @@
       "bonus2": {"stats": {"pou": 4, "vig": 4, "esp": 4, "cel": 4, "des": 4}, "text": "+4 à toutes les stats"},
       "bonus4": {"mods": {"barrier_flat": 100, "surge_gain": 0.15}, "text": "Barrière +100 points de vie et Surge +15 %"},
       "pieces": {"tete": "Couronne d'étoiles", "tenue": "Robe constellée", "dos": "Cape de la nuit", "arme": "Sceptre-comète"}
-    }
+    },
+    "trophee_cerf": {"name": "Trophée du Grand Cerf", "theme": "Cauchemar du Grand Cerf", "color": "d93cf2", "price": 0, "trophy": "z01_l05", "pieces": {"tete": "Bois du Grand Cerf"}},
+    "trophee_sylvarche": {"name": "Trophée de la Sylvarche", "theme": "Cauchemar de la Sylvarche", "color": "6fbf4a", "price": 0, "trophy": "z01_l10", "pieces": {"dos": "Manteau d'écorce"}},
+    "trophee_varg": {"name": "Trophée de Varg", "theme": "Cauchemar de Varg", "color": "c8c0b0", "price": 0, "trophy": "z02_l05", "pieces": {"dos": "Pelisse du chef pillard"}},
+    "trophee_gharok": {"name": "Trophée de Gharok", "theme": "Cauchemar de Gharok", "color": "f0d23c", "price": 0, "trophy": "z02_l10", "pieces": {"tete": "Masque de guerre Croc-Tonnerre"}},
+    "trophee_liche": {"name": "Trophée de la Liche", "theme": "Cauchemar du Crocodile-liche", "color": "8ff07a", "price": 0, "trophy": "z03_l05", "pieces": {"arme": "Phylactère de la Liche"}},
+    "trophee_hydre": {"name": "Trophée de l'Hydre", "theme": "Cauchemar de l'Hydre", "color": "4aa07a", "price": 0, "trophy": "z03_l10", "pieces": {"tenue": "Écailles de l'Hydre"}},
+    "trophee_sentinelle": {"name": "Trophée de la Sentinelle", "theme": "Cauchemar de la Sentinelle runique", "color": "7fd0ff", "price": 0, "trophy": "z04_l05", "pieces": {"dos": "Pierre runique flottante"}},
+    "trophee_colosse": {"name": "Trophée du Colosse", "theme": "Cauchemar du Colosse runique", "color": "f0d23c", "price": 0, "trophy": "z04_l10", "pieces": {"arme": "Marteau runique du Colosse"}},
+    "trophee_scarabee": {"name": "Trophée du Scarabée", "theme": "Cauchemar du Scarabée-soleil", "color": "ffb84a", "price": 0, "trophy": "z05_l05", "pieces": {"dos": "Élytres solaires"}},
+    "trophee_sphinx": {"name": "Trophée du Sphinx", "theme": "Cauchemar du Sphinx de verre", "color": "8e62e0", "price": 0, "trophy": "z05_l10", "pieces": {"tete": "Diadème du Sphinx"}},
+    "trophee_drake": {"name": "Trophée du Drake", "theme": "Cauchemar du Drake ancien", "color": "ff6a3a", "price": 0, "trophy": "z06_l05", "pieces": {"dos": "Ailes de drake"}},
+    "trophee_wyrm": {"name": "Trophée du Wyrm", "theme": "Cauchemar du Wyrm de cendre", "color": "ff8a3a", "price": 0, "trophy": "z06_l10", "pieces": {"arme": "Lame de cendre"}},
+    "trophee_kraken": {"name": "Trophée du Kraken", "theme": "Cauchemar du Kraken juvénile", "color": "b07cff", "price": 0, "trophy": "z07_l05", "pieces": {"dos": "Tentacules du Kraken"}},
+    "trophee_leviathan": {"name": "Trophée du Léviathan", "theme": "Cauchemar du Léviathan", "color": "4fe3d2", "price": 0, "trophy": "z07_l10", "pieces": {"arme": "Trident du Léviathan"}}
   }
 }

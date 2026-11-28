@@ -106,5 +106,6 @@
       "rabbit": 3
     }
   },
-  "initial_enemies": []
+  "initial_enemies": [],
+  "nightmare": {"name": "Cauchemar du Grand Cerf", "desc": "La clairière se noie dans une brume noire où la harde se cache. Sous 20 % de ses PV, le Cerf entre en furie : ses charges tombent par trois et les Lapins-épines déferlent.", "reward": "trophee_cerf.tete", "hp": 1.3, "enemy": 1.0, "arena": {"fog": {"count": 2, "r": 2.0, "speed": 0.3, "y_min": 6, "y_max": 12}}, "fury": [{"type": "lane_strike", "cd": 5, "delay": 1.1, "dmg": 55, "width": 1.6, "count": 3}, {"type": "summon", "cd": 8, "kind": "rabbit", "count": 10}]}
 }

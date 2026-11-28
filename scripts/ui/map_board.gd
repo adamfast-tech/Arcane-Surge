@@ -54,6 +54,9 @@ var _hero_i := -1 ## niveau près duquel il se tient
 var _walk := PackedVector2Array() ## trajet en cours (pieds), vide s'il ne marche pas
 var _walk_d := 0.0 ## distance parcourue sur le trajet
 var _walk_to := -1
+var _pet: HeroTurntable ## le familier emmené, qui suit le héros (docs/design/49)
+var _pet_foot := Vector2.ZERO
+const PET_REST := Vector2(-30, 3) ## au repos, à côté du héros
 const WALK_SPEED := 300.0 ## px par seconde
 const IDLE_YAW := PI + 0.45 ## au repos : de trois quarts face
 var _runs: Array = [] ## étapes du chemin, calculées une fois : [état, points]
@@ -203,12 +206,25 @@ func _step_walk(delta: float) -> void:
 	_hero_foot = pos
 	var tt := _hero as HeroTurntable
 	_hero.position = Vector2(_hero_foot.x - _hero.size.x * 0.5, _hero_foot.y - _hero.size.y)
+	if _pet != null:
+		# Le familier trotte derrière le héros.
+		var behind := _hero_foot - (dir if dir.length() > 0.1 else Vector2(0, 1)) * 26.0 + Vector2(0, 2)
+		_pet_foot = _pet_foot.lerp(behind, minf(1.0, delta * 7.0))
+		_pet.yaw = tt.yaw
+		if _pet.current_anim() != "walk":
+			_pet.play("walk")
+		_place_pet()
 	if done:
 		_walk = PackedVector2Array()
 		_hero_i = _walk_to
 		_walk_to = -1
 		tt.yaw = IDLE_YAW
 		tt.play("idle")
+		if _pet != null:
+			_pet_foot = _hero_foot + PET_REST
+			_pet.yaw = IDLE_YAW + 0.4
+			_pet.play("victory")
+			_place_pet()
 		set_process(_anim)
 		if _dyn != null:
 			_dyn.queue_redraw()
@@ -660,6 +676,24 @@ func _build_medals() -> void:
 		_walk_to = -1
 		_hero_foot = _stand_of(hero_i)
 		_hero.position = Vector2(_hero_foot.x - _hero.size.x * 0.5, _hero_foot.y - _hero.size.y)
+		var pid := Profile.active_pet()
+		if pid != "":
+			_pet = HeroTurntable.new()
+			_pet.interactive = false
+			_pet.px_scale = 3
+			_pet.yaw = IDLE_YAW + 0.4
+			_pet.light = tt.light
+			_pet.setup_model(HeroModel.of_pet(pid))
+			add_child(_pet)
+			move_child(_pet, _hero.get_index())
+			_pet.size = _pet.custom_minimum_size
+			_pet_foot = _hero_foot + PET_REST
+			_place_pet()
+
+
+func _place_pet() -> void:
+	if _pet != null:
+		_pet.position = Vector2(_pet_foot.x - _pet.size.x * 0.5, _pet_foot.y - _pet.size.y)
 
 
 func _outlined(text: String, fs: int, c: Color) -> Label:

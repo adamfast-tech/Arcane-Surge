@@ -6,7 +6,7 @@ extends RefCounted
 ## La Carte reprend les planches de zone de StoryArt.
 
 const ZONE_PLATES := {1: "foret", 2: "steppe", 3: "marais", 4: "pics", 5: "dunes", 6: "cendres", 7: "cite"}
-const KINDS := ["forge", "armurerie", "entrainement", "meditation", "bibliotheque", "cercle", "archives", "atelier", "creation", "camp"]
+const KINDS := ["forge", "armurerie", "entrainement", "meditation", "bibliotheque", "cercle", "archives", "atelier", "creation", "camp", "bestiaire"]
 
 static var _cache: Dictionary = {}
 
@@ -46,6 +46,8 @@ static func scene(kind: String, size: Vector2i) -> ImageTexture:
 			_archives(img, rng)
 		"atelier":
 			_atelier(img, rng)
+		"bestiaire":
+			_bestiaire(img, rng)
 		"creation":
 			_creation(img, rng)
 		_:
@@ -813,6 +815,90 @@ static func _archives(img: Image, rng: RandomNumberGenerator) -> void:
 	for k in range(10):
 		var a := float(k) * TAU / 10.0
 		_px(img, cx + int(cos(a) * s * 0.17), gy + int(sin(a) * s * 0.05), Color("bff6ff"))
+
+
+## Bestiaire (Archives) : cabinet de curiosités. Boiseries, étagères de bocaux où luisent des spécimens, trophée
+## de bois de cerf au mur, lanternes suspendues, grand livre ouvert sur son lutrin au premier plan.
+static func _bestiaire(img: Image, rng: RandomNumberGenerator) -> void:
+	var w := img.get_width()
+	var h := img.get_height()
+	var s := mini(w, h)
+	var u := maxi(1, s / 60)
+	var cx := w / 2
+	var floor_y := int(h * 0.72)
+	# Boiseries sombres, lambris en bas, plancher.
+	for y in range(floor_y):
+		var k := float(y) / float(floor_y)
+		_rect(img, 0, y, w, 1, Color("2a1c18").lerp(Color("3a2820"), k))
+	var x := 0
+	while x < w:
+		_rect(img, x, 0, 1, floor_y, Color("1c120e"))
+		x += u * 14
+	_rect(img, 0, floor_y - int(s * 0.12), w, u, Color("5a4030"))
+	_planks(img, rng, floor_y, Color("3a2618"))
+	# Étagères de bocaux, de part et d'autre du trophée.
+	var jar_cols := [Color("6fe39a"), Color("b07cff"), Color("4fe3d2"), Color("ff9b4a"), Color("f2c46b"), Color("8fd8ff")]
+	for row in range(3):
+		var sy := int(h * 0.18) + row * int(s * 0.17)
+		for side: int in [-1, 1]:
+			var x0 := cx + side * int(s * 0.2) if side > 0 else 0
+			var x1 := w if side > 0 else cx - int(s * 0.2)
+			_rect(img, x0, sy, x1 - x0, u * 2, Color("6a4a32"))
+			_rect(img, x0, sy + u * 2, x1 - x0, u, Color("1a100c"))
+			var jx := x0 + u * 3
+			while jx < x1 - u * 6:
+				var jh := u * rng.randi_range(5, 8)
+				var jw := u * rng.randi_range(3, 5)
+				var c: Color = jar_cols[rng.randi_range(0, jar_cols.size() - 1)]
+				_glow(img, jx + jw / 2, sy - jh / 2, jw * 2, c, 0.18)
+				_rect(img, jx, sy - jh, jw, jh, Color(c, 0.55).darkened(0.35))
+				_rect(img, jx + 1, sy - jh + u, maxi(1, jw / 3), jh - u * 2, Color(c.lightened(0.4), 0.7))
+				# Silhouette du spécimen.
+				_rect(img, jx + jw / 2 - u, sy - jh / 2 - u, u * 2, u * 2, c.darkened(0.6))
+				_rect(img, jx - u / 2, sy - jh - u, jw + u, u, Color("8a6a48"))
+				jx += jw + u * rng.randi_range(2, 4)
+	# Trophée : crâne et bois du Grand Cerf sur son écusson.
+	var ty := int(h * 0.3)
+	_ellipse(img, cx, ty, int(s * 0.1), int(s * 0.12), Color("4a3020"))
+	_ring(img, cx, ty, int(s * 0.1), int(s * 0.12), Color("8a6a48"))
+	_ellipse(img, cx, ty + u * 2, u * 4, u * 6, Color("e8dcc0"))
+	_rect(img, cx - u * 2, ty + u * 2, u, u, Color("1a100c"))
+	_rect(img, cx + u, ty + u * 2, u, u, Color("1a100c"))
+	for side: int in [-1, 1]:
+		var bx := cx + side * u * 3
+		var by := ty - u * 3
+		for k in range(4):
+			var nx := bx + side * u * (3 + k * 3)
+			var ny := by - u * (3 + k * 2)
+			_line(img, bx, by, nx, ny, Color("d8c8a0"))
+			_line(img, bx, by - 1, nx, ny - 1, Color("b8a880"))
+			_line(img, nx, ny, nx + side * u * 2, ny - u * 4, Color("e8dcc0"))
+			bx = nx
+			by = ny
+	_glow(img, cx, ty, int(s * 0.2), Color("6fe39a"), 0.12)
+	# Lanternes suspendues.
+	for lx: int in [cx - int(s * 0.34), cx + int(s * 0.34)]:
+		_rect(img, lx, 0, 1, int(h * 0.1), Color("1a100c"))
+		_glow(img, lx, int(h * 0.12), u * 14, Color("ffc870"), 0.3)
+		_rect(img, lx - u * 2, int(h * 0.1), u * 4, u * 5, Color("ffd890"))
+		_rect(img, lx - u * 3, int(h * 0.1) - u, u * 6, u, Color("4a3424"))
+		_rect(img, lx - u * 3, int(h * 0.1) + u * 5, u * 6, u, Color("4a3424"))
+	# Lutrin et grand livre ouvert, qui luit.
+	var ly := floor_y + int((h - floor_y) * 0.4)
+	_rect(img, cx - u * 2, ly - u * 8, u * 4, u * 10, Color("4a3020"))
+	_rect(img, cx - u * 8, ly + u * 2, u * 16, u * 2, Color("3a2418"))
+	var by2 := ly - u * 12
+	_glow(img, cx, by2, int(s * 0.16), Color("f2e0a0"), 0.3)
+	_rect(img, cx - u * 12, by2, u * 24, u * 5, Color("6a3a2a"))
+	_rect(img, cx - u * 11, by2 - u, u * 11, u * 5, Color("f2e8d0"))
+	_rect(img, cx + 1, by2 - u, u * 11, u * 5, Color("e8dcc0"))
+	for k in range(3):
+		_rect(img, cx - u * 9, by2 + k * u, u * 7, 1, Color("8a7a60"))
+		_rect(img, cx + u * 2, by2 + k * u, u * 7, 1, Color("8a7a60"))
+	_rect(img, cx, by2 - u, 1, u * 5, Color("8a6a48"))
+	for k in range(6):
+		var a := float(k) * TAU / 6.0 + 0.3
+		_px(img, cx + int(cos(a) * s * 0.1), by2 - u * 4 + int(sin(a) * s * 0.03), Color("fff6c8"))
 
 
 ## Atelier (options) : engrenages de laiton au mur, sphère armillaire sur le bureau, fioles et chandelles.

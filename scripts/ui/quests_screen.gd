@@ -176,6 +176,9 @@ func _claim(weekly: bool, i: int) -> void:
 		parts.append(Profile.rune_name(got["rune"]))
 	if got.has("cosmetic"):
 		parts.append("curiosité : %s" % str(Profile.cosmetic_info(str(got["cosmetic"])).get("name", "")))
+	if got.has("pet"):
+		parts.append("nouveau familier : %s !" % str(Profile.pet_info(str(got["pet"])).get("name", "")))
+		Profile.last_pets = []
 	_msg = "Récompense : " + " · ".join(parts)
 	_msg_col = UiTheme.GOLD
 	_save()

@@ -55,7 +55,14 @@
     {"id": "tour25", "kind": "tower_best", "n": 25, "name": "Écho vivant", "title": "Écho vivant"},
     {"id": "tour50", "kind": "tower_best", "n": 50, "name": "Maître de la Tour", "title": "Maître de la Tour"},
     {"id": "assidu", "kind": "daily_done", "n": 21, "name": "Assidu", "title": "Assidu"},
-    {"id": "aguerri", "kind": "level", "n": 30, "name": "Canalisateur aguerri", "title": "Canalisateur aguerri"}
+    {"id": "aguerri", "kind": "level", "n": 30, "name": "Canalisateur aguerri", "title": "Canalisateur aguerri"},
+    {"id": "chroniqueur", "kind": "bestiary_seen", "n": 25, "name": "Chroniqueur", "title": "Chroniqueur des Archives"},
+    {"id": "archiviste", "kind": "bestiary_seen", "n": 75, "name": "Archiviste", "title": "Archiviste de Valdrune"},
+    {"id": "fleau_des_betes", "kind": "bestiary_gold", "n": 10, "name": "Fléau des bêtes", "title": "Fléau des bêtes"},
+    {"id": "chasseur_legendes", "kind": "bestiary_boss", "n": 15, "name": "Chasseur de légendes", "title": "Chasseur de légendes"},
+    {"id": "menagerie", "kind": "pets", "n": 6, "name": "Ménagerie", "title": "Ami des bêtes"},
+    {"id": "reveur", "kind": "nightmares", "n": 1, "name": "Premier Cauchemar", "title": "Briseur de rêves"},
+    {"id": "insomnie", "kind": "nightmares", "n": 14, "name": "Insomnie", "title": "Maître des Cauchemars"}
   ],
   "elements": {"feu": "Feu", "givre": "Givre", "foudre": "Foudre", "nature": "Nature", "ombre": "Ombre", "lumiere": "Lumière", "arcane": "Arcane"}
 }

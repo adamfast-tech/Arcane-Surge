@@ -808,6 +808,9 @@ func _run() -> void:
 	if not _boss_summons_ok():
 		quit(1)
 		return
+	if not await _archives_ok():
+		quit(1)
+		return
 	# Bibliothèque, onglet Classes : Ultime, sorts d'arbre et sorts de compagnon de chaque classe.
 	var cs := LibraryScreen.class_spells("chevalier")
 	var tree_ids: Array[String] = []
@@ -1773,6 +1776,11 @@ func _armory_ok() -> bool:
 	if kits.size() < 8:
 		errs.append("%d kits seulement" % kits.size())
 	for kit in kits.keys():
+		if (kits[kit] as Dictionary).has("trophy"):
+			# Trophée de Cauchemar : une seule pièce, jamais à vendre.
+			if (kits[kit]["pieces"] as Dictionary).size() != 1 or Profile.cosmetic_buy_block("%s.%s" % [kit, (kits[kit]["pieces"] as Dictionary).keys()[0]]) == "":
+				errs.append("trophée %s achetable ou mal formé" % kit)
+			continue
 		if (kits[kit]["pieces"] as Dictionary).size() != 4:
 			errs.append("kit %s incomplet" % kit)
 	Profile.data["gold"] = 100000
@@ -2374,6 +2382,93 @@ func _boss_summons_ok() -> bool:
 		push_error("invocations face au boss : %s" % [errs])
 		return false
 	print("boss : les invocations qui le dépassent reviennent le frapper (aucune coincée, aucune fusion)")
+	return true
+
+
+## Bestiaire, familiers et Cauchemars (docs/design/49) : paliers et fiches, familiers gagnés par les défis et la Tour,
+## et pour chaque boss son Cauchemar (4 phases, furie, trophée qui se porte).
+func _archives_ok() -> bool:
+	var keep: Dictionary = Profile.data.duplicate(true)
+	var errs: Array[String] = []
+	# Bestiaire.
+	Profile.data.erase("bestiary")
+	Profile.bestiary_record({"mushroom": true, "stag": true, "bear": true}, {"mushroom": 120, "stag": 1, "bear": 4})
+	if Profile.bestiary_tier("mushroom") != 2 or Profile.bestiary_tier("stag") != 1 or Profile.bestiary_tier("bear") != 0 or Profile.bestiary_count_seen() != 3:
+		errs.append("paliers du bestiaire")
+	if Profile.bestiary_list().size() != (Profile.bestiary_db()["entries"] as Dictionary).size():
+		errs.append("fiches sans zone")
+	for e in Profile.bestiary_list():
+		if not GameData.units().has(str(e["kind"])):
+			errs.append("fiche inconnue %s" % e["kind"])
+	var bs := BestiaryScreen.new()
+	root.add_child(bs)
+	await _frames(2)
+	bs.kind = "stag"
+	bs._rebuild()
+	await _frames(2)
+	bs.queue_free()
+	# Le combat compte les ennemis rencontrés et vaincus.
+	var sim := BattleSim.new()
+	sim.setup(GameData.level("z01_l02"), GameData.party(), 5, {"solo": false, "player_level": 6})
+	sim.set_player_firing(true)
+	while sim.state == "running" and sim.time < 40.0:
+		sim.step()
+	if sim.kills_by_kind.is_empty() or sim.seen_kinds.is_empty():
+		errs.append("combat : ennemis non comptés pour le bestiaire")
+	# Familiers.
+	Profile.data.erase("pets")
+	(Profile._q()["counters"] as Dictionary)["daily_done"] = 5
+	Profile._tw()["best"] = 10
+	var got := Profile.pets_check()
+	if not ("moussin" in got and "braisillon" in got) or Profile.active_pet() == "":
+		errs.append("familiers gagnés : %s" % [got])
+	for pid in Profile.pets_db()["order"]:
+		var img := HeroModel.of_pet(str(pid)).frame_at(PI - 0.7, "walk", 2, "jour")
+		if img == null or img.get_used_rect().size.x < 6:
+			errs.append("familier %s invisible" % pid)
+	var ps := PetsScreen.new()
+	root.add_child(ps)
+	await _frames(2)
+	ps.queue_free()
+	# Cauchemars : chaque boss a le sien, avec sa furie et son trophée.
+	var n := 0
+	for z in GameData.level_index()["zones"]:
+		for lid in z["levels"]:
+			var lv := GameData.level(str(lid))
+			if not lv.has("nightmare"):
+				continue
+			n += 1
+			var rw := Profile.nightmare_reward(str(lid))
+			if Profile.cosmetic_info(rw).get("trophy", "") != str(lid):
+				errs.append("%s : trophée %s" % [lid, rw])
+			var s2 := BattleSim.new()
+			s2.setup(lv, GameData.party(), 9, {"solo": false, "player_level": int(lv.get("global_level", 1)) + 6, "nightmare": true})
+			var phases: Array = s2.level["boss"]["phases"]
+			if not s2.nightmare or phases.size() != 4 or (GameData.level(str(lid))["boss"]["phases"] as Array).size() != 3:
+				errs.append("%s : phases du Cauchemar" % lid)
+			s2.boss.hp = s2.boss.max_hp * 0.1
+			for k in range(10):
+				s2.step()
+			if not s2.fury:
+				errs.append("%s : pas de furie" % lid)
+			var slot := str((Profile.cosmetics_db()["kits"][rw.get_slice(".", 0)]["pieces"] as Dictionary).keys()[0])
+			var hm := HeroModel.new()
+			hm.build(Profile.look(), Profile.race(), "mage", {slot: rw}, {})
+			var hb := HeroModel.new()
+			hb.build(Profile.look(), Profile.race(), "mage", {}, {})
+			if hm.image_at(PI + 0.4).get_data() == hb.image_at(PI + 0.4).get_data() and hm.image_at(0.4).get_data() == hb.image_at(0.4).get_data():
+				errs.append("%s : trophée invisible sur le héros" % rw)
+	if n != 14:
+		errs.append("%d Cauchemars au lieu de 14" % n)
+	Profile.data["nightmares"] = {}
+	var w := Profile.nightmare_won("z01_l05", 120.0)
+	if str(w.get("reward", "")) != "trophee_cerf.tete" or not Profile.cosmetic_owned("trophee_cerf.tete"):
+		errs.append("trophée du Cauchemar non donné")
+	Profile.data = keep
+	if not errs.is_empty():
+		push_error("archives : %s" % [errs])
+		return false
+	print("archives : bestiaire (%d fiches, paliers), %d familiers, %d Cauchemars avec furie et trophée" % [Profile.bestiary_list().size(), (Profile.pets_db()["order"] as Array).size(), n])
 	return true
 
 

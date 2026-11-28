@@ -8,6 +8,8 @@ signal open_equipment
 signal open_forge
 signal open_armory
 signal open_quests
+signal open_bestiary
+signal open_pets
 signal open_tower
 signal open_login
 signal open_save
@@ -80,11 +82,19 @@ func _ready() -> void:
 		if int(z["id"]) == zid:
 			zname = str(z["name"])
 	var hero := HeroModel.of(Profile.look(), Profile.race(), Profile.player_class(), Profile.visible_cosmetics(), Profile.gear_look())
+	# Le familier emmené suit le héros, à ses pieds.
+	var pet := Profile.active_pet()
+	var pm: HeroModel = HeroModel.of_pet(pet) if pet != "" else null
+	var map_k: Array = [[hero, 0.45, 0.72, "aube"]]
+	var eq_k: Array = [[hero, PI + 0.45, 0.68, "jour"]]
+	if pm != null:
+		map_k.append([pm, 0.9, 0.42, "aube"])
+		eq_k.append([pm, PI - 0.9, 0.9, "jour"])
 	grid.add_child(_dio({"art": "zone%d" % zid, "title": "CARTE DU MONDE", "line": "%s · %d / %d étoiles" % [zname, Profile.stars_total(), total],
-		"line_col": UiTheme.TEAL, "icon": "map", "accent": UiTheme.TEAL, "big": true, "keepers": [[hero, 0.45, 0.72, "aube"]], "fx": "fireflies", "gesture": "walk"},
+		"line_col": UiTheme.TEAL, "icon": "map", "accent": UiTheme.TEAL, "big": true, "keepers": map_k, "fx": "fireflies", "gesture": "walk"},
 		func() -> void: open_map.emit()))
 	grid.add_child(_dio({"art": "creation", "title": "ÉQUIPEMENT", "line": _gear_line(), "line_col": UiTheme.GOOD if Profile.better_items("player").size() > 0 else UiTheme.MUTED,
-		"icon": "baton_chene", "accent": UiTheme.FIRE, "big": true, "keepers": [[hero, PI + 0.45, 0.68, "jour"]], "fx": "beam", "pedestal": true, "gesture": "victory",
+		"icon": "baton_chene", "accent": UiTheme.FIRE, "big": true, "keepers": eq_k, "fx": "beam", "pedestal": true, "gesture": "victory",
 		"badge": ("%d mieux !" % Profile.better_items("player").size()) if Profile.better_items("player").size() > 0 else ""},
 		func() -> void: open_equipment.emit()))
 	var rooms := GridContainer.new()
@@ -119,6 +129,29 @@ func _ready() -> void:
 	rooms.add_child(_dio({"art": "archives", "title": "DÉFIS", "line": ("%d à réclamer !" % ready) if ready > 0 else "Aujourd'hui %d / %d" % [dn, (qs["daily"] as Array).size()],
 		"line_col": UiTheme.GOLD if ready > 0 else UiTheme.MUTED, "icon": "star", "accent": Color("8fd8ff"), "fx": "sparks", "badge": ("%d !" % ready) if ready > 0 else ""},
 		func() -> void: open_quests.emit()))
+	# Archives : le Bestiaire ; en vitrine, la figurine du dernier boss rencontré.
+	var seen_n := Profile.bestiary_count_seen()
+	var trophy := "mushroom"
+	var best_k := -1
+	for e in Profile.bestiary_list():
+		var bk := str(e["kind"])
+		if Profile.bestiary_rank(bk) == "boss" and Profile.bestiary_kills(bk) >= best_k and Profile.bestiary_kills(bk) > 0:
+			best_k = Profile.bestiary_kills(bk)
+			trophy = bk
+	var timg := SpriteAtlas.single(str((GameData.units().get(trophy, {}) as Dictionary).get("sprite", trophy))).get_image()
+	rooms.add_child(_dio({"art": "bestiaire", "title": "ARCHIVES", "line": "Bestiaire %d / %d" % [seen_n, Profile.bestiary_list().size()],
+		"line_col": Color("c8b48a"), "icon": "book", "accent": Color("c8b48a"), "keepers": [[HeroModel.from_icon(timg, 3), 0.4, 0.7, "lampe", clampi(int(60.0 / float(maxi(1, timg.get_height()))), 2, 5)]], "fx": "motes"},
+		func() -> void: open_bestiary.emit()))
+	# Familiers : ceux qu'on a gagnés ; celui qu'on emmène attend devant la porte.
+	var order: Array = Profile.pets_db()["order"]
+	var fresh := Profile.pets_new()
+	var shown_pet := pet if pet != "" else (str(Profile._pets()["owned"][0]) if Profile.pets_count() > 0 else str(order[0]))
+	var pet_line := ("Nouveau : %s !" % str(Profile.pet_info(str(fresh[0])).get("name", ""))) if not fresh.is_empty() else ("%d / %d · %s" % [Profile.pets_count(), order.size(), str(Profile.pet_info(pet).get("name", "")) if pet != "" else "aucun emmené"])
+	rooms.add_child(_dio({"art": "camp", "title": "FAMILIERS", "line": pet_line if Profile.pets_count() > 0 else "Défis et Tour des Échos",
+		"line_col": UiTheme.GOLD if not fresh.is_empty() else Color("8fe08a"), "icon": "circle", "accent": Color("8fe08a"),
+		"keepers": [[HeroModel.of_pet(shown_pet), PI - 0.8, 0.62, "camp", 5]], "fx": "fireflies", "gesture": "victory",
+		"badge": "Nouveau !" if not fresh.is_empty() else ""},
+		func() -> void: open_pets.emit()))
 	# Tour des Échos : ascension sans fin (après l'acte 1).
 	var tw_open := Profile.tower_unlocked()
 	rooms.add_child(_dio({"art": "zone7", "tint": Color(0.78, 0.62, 1.0), "title": "TOUR DES ÉCHOS",

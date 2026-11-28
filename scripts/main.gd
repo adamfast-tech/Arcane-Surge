@@ -25,6 +25,23 @@ func _ready() -> void:
 	if str(_query().get("hour", "")) != "":
 		# Aperçu de Havre-Aube à une autre heure (« &hour=22 »).
 		Ambience.hour_override = int(str(_query().get("hour", "")))
+	if str(_query().get("pet", "")) != "":
+		# Aperçu : tous les familiers gagnés, celui-ci emmené (« &pet=braisillon »).
+		for pid in Profile.pets_db()["order"]:
+			if not Profile.pet_owned(str(pid)):
+				(Profile._pets()["owned"] as Array).append(str(pid))
+		Profile.set_active_pet(str(_query().get("pet", "")))
+	if _url_flag("best"):
+		# Aperçu : un Bestiaire déjà bien rempli (« &best=1 »).
+		var seen := {}
+		var kills := {}
+		var i := 0
+		for e in Profile.bestiary_list():
+			if int(e["zone"]) <= 3 or i % 3 == 0:
+				seen[str(e["kind"])] = true
+				kills[str(e["kind"])] = [0, 3, 12, 60, 140, 520][i % 6] if Profile.bestiary_rank(str(e["kind"])) != "boss" else [1, 6, 16][i % 3]
+			i += 1
+		Profile.bestiary_record(seen, kills)
 	var scene := str(_query().get("scene", ""))
 	if Dialogues.has_scene(scene):
 		# Aperçu d'une scène de dialogue (« ?scene=z01_l10_outro »).
@@ -51,7 +68,7 @@ func _ready() -> void:
 		_preview_progress(maxi(10, int(str(_query().get("prog", "10")))))
 		_show_tower()
 		return
-	if room in ["meditation", "circle", "skills", "library", "options", "armory", "quests"]:
+	if room in ["meditation", "circle", "skills", "library", "options", "armory", "quests", "bestiary", "pets"]:
 		# Aperçu d'une salle (« ?room=meditation », « ?room=library&tab=classes&class=archer »), sans écran de chargement.
 		if str(_query().get("class", "")) != "":
 			Profile.data["player"]["class"] = str(_query().get("class", ""))
@@ -90,6 +107,9 @@ func _ready() -> void:
 	var direct := _level_from_url()
 	if direct != "":
 		var extra := {"healed": true} if _url_flag("healed") else {}
+		if _url_flag("nm"):
+			# Aperçu : le Cauchemar du boss (« &nm=1 »).
+			extra["nightmare"] = true
 		if _url_flag("krag"):
 			# Aperçu : Krag dans l'équipe (« &krag=1 »).
 			var fl := Story.active_flags()
@@ -289,6 +309,8 @@ func _show_hub() -> void:
 	h.open_forge.connect(func() -> void: _show_forge())
 	h.open_armory.connect(_show_room.bind("armory"))
 	h.open_quests.connect(_show_room.bind("quests"))
+	h.open_bestiary.connect(_show_room.bind("bestiary"))
+	h.open_pets.connect(_show_room.bind("pets"))
 	h.open_tower.connect(_show_tower)
 	h.open_skills.connect(_show_room.bind("skills"))
 	h.open_library.connect(_show_room.bind("library"))
@@ -339,6 +361,12 @@ func _show_room(which: String) -> void:
 			s = ArmoryScreen.new()
 		"quests":
 			s = QuestsScreen.new()
+		"pets":
+			s = PetsScreen.new()
+		"bestiary":
+			var bs := BestiaryScreen.new()
+			bs.nightmare.connect(func(lid: String) -> void: _play(lid, false, true, true))
+			s = bs
 		_:
 			var cs := CircleScreen.new()
 			cs.open_equipment.connect(func(who: String) -> void: _show_equipment(who, true))
@@ -469,12 +497,41 @@ func _show_dialogue(ids: Array, then: Callable, replay: bool = false) -> void:
 
 ## Avant un niveau : le prologue (toute première partie), puis l'intro du niveau si elle n'a jamais été vue.
 ## Avant un combat : écran de préparation (Deck ou Tiroir), puis dialogues d'introduction et combat.
-func _play(level_id: String, solo: bool, from_hub: bool = false) -> void:
+func _play(level_id: String, solo: bool, from_hub: bool = false, nightmare: bool = false) -> void:
 	var p := PrepScreen.new()
 	p.level_id = level_id
+	p.nightmare = nightmare
 	p.back.connect(_show_hub if from_hub else _show_map)
-	p.start.connect(_launch.bind(level_id, solo))
+	p.start.connect(func() -> void:
+		if p.nightmare:
+			_start_nightmare(level_id, from_hub)
+		else:
+			_launch(level_id, solo))
 	_set_screen(p)
+
+
+## Cauchemar d'un boss déjà battu : pas de cinématiques, le combat directement (docs/design/49).
+func _start_nightmare(level_id: String, from_hub: bool = true) -> void:
+	var b := BattleScreen.new()
+	b.configure(level_id, false, Profile.battle_opts().merged({"nightmare": true}, true))
+	b.exit_requested.connect(_after_nightmare.bind(level_id, from_hub))
+	b.restart_requested.connect(func() -> void: _start_nightmare(level_id, from_hub))
+	_set_screen(b)
+
+
+func _after_nightmare(dest: String, level_id: String, from_hub: bool) -> void:
+	match dest:
+		"restart":
+			_start_nightmare(level_id, from_hub)
+		"hub":
+			_show_hub()
+		"equipment":
+			_show_equipment()
+		_:
+			if from_hub:
+				_show_room("bestiary")
+			else:
+				_show_map()
 
 
 func _launch(level_id: String, solo: bool) -> void:

@@ -2264,9 +2264,12 @@ static func claim_quest(weekly: bool, i: int) -> Dictionary:
 	if bool(rw.get("cosmetic", false)):
 		var missing: Array = []
 		for kit in (cosmetics_db()["kits"] as Dictionary).keys():
+			var kdq: Dictionary = cosmetics_db()["kits"][kit]
+			if kdq.has("trophy"):
+				continue ## trophées des Cauchemars : jamais au hasard
 			for slot in ["tete", "tenue", "dos", "arme"]:
 				var pid := "%s.%s" % [kit, slot]
-				if not cosmetic_owned(pid):
+				if (kdq["pieces"] as Dictionary).has(slot) and not cosmetic_owned(pid):
 					missing.append(pid)
 		if missing.is_empty():
 			data["gold"] = gold() + 1500
@@ -2277,6 +2280,11 @@ static func claim_quest(weekly: bool, i: int) -> Dictionary:
 			got["cosmetic"] = pid2
 	if not weekly:
 		quest_event("daily_done")
+	else:
+		quest_event("weekly_done")
+	var np := pets_check()
+	if not np.is_empty():
+		got["pet"] = np[0]
 	return got
 
 
@@ -2324,6 +2332,7 @@ static func record_battle(level_id: String, won: bool, st: Dictionary) -> Array:
 	var zone := int(lv.get("zone", st.get("zone", 0)))
 	var ctx := {"zone": zone}
 	var got: Array = []
+	bestiary_record(st.get("seen", {}), st.get("kinds", {}))
 	got.append_array(quest_event("kills", int(st.get("kills", 0)), ctx))
 	var elems: Dictionary = st.get("elems", {})
 	var total := int(st.get("spells", 0))
@@ -2351,6 +2360,7 @@ static func record_battle(level_id: String, won: bool, st: Dictionary) -> Array:
 		if int(st.get("gold", 0)) > 0:
 			got.append_array(quest_event("gold", int(st["gold"]), ctx))
 	got.append_array(check_achievements())
+	pets_check()
 	return got
 
 
@@ -2378,6 +2388,16 @@ static func _ach_progress(a: Dictionary) -> int:
 			return 0
 		"cosmetics":
 			return (_cos()["owned"] as Array).size()
+		"bestiary_seen":
+			return bestiary_count_seen()
+		"bestiary_gold":
+			return bestiary_count_tier(3)
+		"bestiary_boss":
+			return bestiary_count_tier(1, true)
+		"pets":
+			return pets_count()
+		"nightmares":
+			return nightmares_beaten()
 		"level":
 			return level()
 	return int(c.get(str(a["kind"]), 0))
@@ -2666,8 +2686,11 @@ static func cosmetic_info(id: String) -> Dictionary:
 	var kd: Dictionary = (cosmetics_db()["kits"] as Dictionary).get(kit, {})
 	if kd.is_empty() or not (kd["pieces"] as Dictionary).has(slot):
 		return {}
-	return {"id": id, "kit": kit, "slot": slot, "name": str(kd["pieces"][slot]), "price": int(kd["price"]), "color": str(kd["color"]),
+	var out := {"id": id, "kit": kit, "slot": slot, "name": str(kd["pieces"][slot]), "price": int(kd.get("price", 0)), "color": str(kd["color"]),
 		"kit_name": str(kd["name"])}
+	if kd.has("trophy"):
+		out["trophy"] = str(kd["trophy"])
+	return out
 
 
 static func cosmetic_owned(id: String) -> bool:
@@ -2678,6 +2701,8 @@ static func cosmetic_buy_block(id: String) -> String:
 	var info := cosmetic_info(id)
 	if info.is_empty():
 		return "Pièce inconnue"
+	if info.has("trophy"):
+		return "Trophée de Cauchemar"
 	if cosmetic_owned(id):
 		return "Déjà à toi"
 	if gold() < int(info["price"]):
@@ -2793,3 +2818,279 @@ static func cosmetic_mods() -> Dictionary:
 				out[k] = float(out.get(k, 0.0)) + float(md[k])
 	return out
 
+
+
+# ---------------------------------------------------------------- Bestiaire des Archives
+
+## docs/design/49-bestiaire-cauchemars-familiers.md : chaque ennemi rencontré a sa fiche ; les ennemis vaincus
+## font monter son palier (bronze, argent, or).
+const BESTIARY_FORT := ["brute", "bouclier", "soigneur", "lanceur", "banniere", "tete", "rune", "miroir", "oeuf"]
+static var _best_list: Array = []
+static var last_bestiary: Array = [] ## nouvelles du dernier combat : [{"kind", "new": bool, "tier": int}]
+
+
+static func bestiary_db() -> Dictionary:
+	return GameData.load_json("res://data/bestiary.json")
+
+
+static func _best() -> Dictionary:
+	if not (data.get("bestiary") is Dictionary):
+		data["bestiary"] = {"seen": {}, "kills": {}}
+	var b: Dictionary = data["bestiary"]
+	for k in ["seen", "kills"]:
+		if not (b.get(k) is Dictionary):
+			b[k] = {}
+	return b
+
+
+## Toutes les fiches, dans l'ordre des zones puis de première apparition : [{"kind", "zone"}].
+static func bestiary_list() -> Array:
+	if not _best_list.is_empty():
+		return _best_list
+	var entries: Dictionary = bestiary_db()["entries"]
+	var first := {}
+	var order := 0
+	for z in GameData.level_index()["zones"]:
+		for lid in z["levels"]:
+			var txt := JSON.stringify(GameData.level(str(lid)))
+			for kind in entries.keys():
+				if not first.has(kind) and txt.contains("\"%s\"" % kind):
+					first[kind] = [int(z["id"]), order]
+					order += 1
+	var out: Array = []
+	for kind in entries.keys():
+		var e: Dictionary = entries[kind]
+		var f: Array = first.get(kind, [int(e.get("zone", 7)), 9999])
+		if e.has("zone"):
+			f = [int(e["zone"]), int(first.get(kind, [0, 9998])[1])]
+		out.append({"kind": str(kind), "zone": int(f[0]), "o": int(f[1])})
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return int(a["zone"]) < int(b["zone"]) or (int(a["zone"]) == int(b["zone"]) and int(a["o"]) < int(b["o"])))
+	_best_list = out
+	return out
+
+
+static func bestiary_rank(kind: String) -> String:
+	var role := str((GameData.units().get(kind, {}) as Dictionary).get("role", ""))
+	if role == "boss":
+		return "boss"
+	return "fort" if role in BESTIARY_FORT else "normal"
+
+
+static func bestiary_seen(kind: String) -> bool:
+	return (_best()["seen"] as Dictionary).has(kind)
+
+
+static func bestiary_kills(kind: String) -> int:
+	return int((_best()["kills"] as Dictionary).get(kind, 0))
+
+
+## Seuils du bronze, de l'argent et de l'or pour cette fiche.
+static func bestiary_steps(kind: String) -> Array:
+	return (bestiary_db()["tiers"] as Dictionary).get(bestiary_rank(kind), [10, 100, 500])
+
+
+## Palier atteint : 0 (aucun) à 3 (or).
+static func bestiary_tier(kind: String) -> int:
+	var n := bestiary_kills(kind)
+	var t := 0
+	for s in bestiary_steps(kind):
+		if n >= int(s):
+			t += 1
+	return t
+
+
+## Combat terminé : nouvelles fiches et paliers franchis (gardés dans last_bestiary pour l'écran de fin).
+static func bestiary_record(seen: Dictionary, kills: Dictionary) -> Array:
+	var b := _best()
+	var out: Array = []
+	var entries: Dictionary = bestiary_db()["entries"]
+	for kind in seen.keys():
+		if entries.has(kind) and not (b["seen"] as Dictionary).has(kind):
+			(b["seen"] as Dictionary)[kind] = int(Time.get_unix_time_from_system())
+			out.append({"kind": str(kind), "new": true, "tier": 0})
+	for kind in kills.keys():
+		if not entries.has(kind):
+			continue
+		var before := bestiary_tier(str(kind))
+		(b["kills"] as Dictionary)[kind] = bestiary_kills(str(kind)) + int(kills[kind])
+		(b["seen"] as Dictionary)[kind] = (b["seen"] as Dictionary).get(kind, int(Time.get_unix_time_from_system()))
+		var after := bestiary_tier(str(kind))
+		if after > before:
+			out.append({"kind": str(kind), "new": false, "tier": after})
+	last_bestiary = out
+	return out
+
+
+static func bestiary_count_seen() -> int:
+	var n := 0
+	for e in bestiary_list():
+		if bestiary_seen(str(e["kind"])):
+			n += 1
+	return n
+
+
+## Fiches à un palier donné ou plus (« boss » : seulement les boss).
+static func bestiary_count_tier(tier: int, bosses_only: bool = false) -> int:
+	var n := 0
+	for e in bestiary_list():
+		var k := str(e["kind"])
+		if bosses_only and bestiary_rank(k) != "boss":
+			continue
+		if bestiary_tier(k) >= tier:
+			n += 1
+	return n
+
+
+# ---------------------------------------------------------------- Cauchemars
+
+## Un boss battu se rejoue en Cauchemar (bloc « nightmare » de son niveau) : phase de furie, arène changée,
+## trophée exclusif à la première victoire (docs/design/49-bestiaire-cauchemars-familiers.md).
+static func _nm() -> Dictionary:
+	if not (data.get("nightmares") is Dictionary):
+		data["nightmares"] = {}
+	return data["nightmares"]
+
+
+## Niveau dont ce boss est le gardien (« » s'il n'en a pas).
+static func boss_level_of(kind: String) -> String:
+	for z in GameData.level_index()["zones"]:
+		for lid in z["levels"]:
+			var lv := GameData.level(str(lid))
+			if str((lv.get("boss", {}) as Dictionary).get("kind", "")) == kind:
+				return str(lid)
+	return ""
+
+
+static func nightmare_info(level_id: String) -> Dictionary:
+	if level_id == "":
+		return {}
+	return GameData.level(level_id).get("nightmare", {})
+
+
+static func nightmare_available(level_id: String) -> bool:
+	return not nightmare_info(level_id).is_empty()
+
+
+## Ouvert une fois le boss battu dans l'histoire.
+static func nightmare_unlocked(level_id: String) -> bool:
+	return nightmare_available(level_id) and int(level_record(level_id)["clears"]) > 0
+
+
+static func nightmare_lock_text(level_id: String) -> String:
+	var lv := GameData.level(level_id)
+	return "Bats d'abord ce boss dans l'histoire (mission %s, %s) pour ouvrir son Cauchemar." % [str(lv.get("number", "")), str(lv.get("name", ""))]
+
+
+static func nightmare_reward(level_id: String) -> String:
+	return str(nightmare_info(level_id).get("reward", ""))
+
+
+static func nightmare_record(level_id: String) -> Dictionary:
+	return (_nm().get(level_id, {}) as Dictionary)
+
+
+static func nightmares_beaten() -> int:
+	var n := 0
+	for k in _nm().keys():
+		if int((_nm()[k] as Dictionary).get("wins", 0)) > 0:
+			n += 1
+	return n
+
+
+## Victoire en Cauchemar : record, et le trophée la première fois. Renvoie {"reward": id ou ""}.
+static func nightmare_won(level_id: String, time_s: float) -> Dictionary:
+	var rec: Dictionary = _nm().get(level_id, {})
+	rec["wins"] = int(rec.get("wins", 0)) + 1
+	var t := int(round(time_s))
+	rec["best"] = t if int(rec.get("best", 0)) <= 0 else mini(int(rec["best"]), t)
+	_nm()[level_id] = rec
+	var out := {"reward": ""}
+	var rw := nightmare_reward(level_id)
+	if rw != "" and not cosmetic_owned(rw):
+		(_cos()["owned"] as Array).append(rw)
+		out["reward"] = rw
+	quest_event("nightmares")
+	return out
+
+
+
+# ---------------------------------------------------------------- Familiers
+
+## Petites créatures cosmétiques (data/pets.json) : une seule suit le héros à la fois.
+static var last_pets: Array = [] ## familiers gagnés au dernier contrôle (pour l'annoncer)
+
+
+static func pets_db() -> Dictionary:
+	return GameData.load_json("res://data/pets.json")
+
+
+static func _pets() -> Dictionary:
+	if not (data.get("pets") is Dictionary):
+		data["pets"] = {"owned": [], "active": "", "new": []}
+	var p: Dictionary = data["pets"]
+	for k in ["owned", "new"]:
+		if not (p.get(k) is Array):
+			p[k] = []
+	if not p.has("active"):
+		p["active"] = ""
+	return p
+
+
+static func pet_info(id: String) -> Dictionary:
+	return (pets_db()["pets"] as Dictionary).get(id, {})
+
+
+static func pet_owned(id: String) -> bool:
+	return (_pets()["owned"] as Array).has(id)
+
+
+## Progression vers un familier : [valeur, objectif].
+static func pet_progress(id: String) -> Array:
+	var need: Dictionary = pet_info(id).get("need", {})
+	var c: Dictionary = _q()["counters"]
+	var kind := str(need.get("kind", ""))
+	var v := tower_best() if kind == "tower_best" else int(c.get(kind, 0))
+	return [mini(v, int(need.get("n", 1))), int(need.get("n", 1))]
+
+
+## Débloque les familiers mérités ; renvoie ceux qui viennent de l'être (et les garde dans last_pets).
+static func pets_check() -> Array:
+	var out: Array = []
+	for id in pets_db()["order"]:
+		var pid := str(id)
+		if pet_owned(pid):
+			continue
+		var pr := pet_progress(pid)
+		if int(pr[0]) >= int(pr[1]):
+			(_pets()["owned"] as Array).append(pid)
+			(_pets()["new"] as Array).append(pid)
+			if str(_pets()["active"]) == "":
+				_pets()["active"] = pid
+			out.append(pid)
+	if not out.is_empty():
+		last_pets = out
+	return out
+
+
+## Familier qui accompagne le héros (« » : aucun).
+static func active_pet() -> String:
+	var a := str(_pets()["active"])
+	return a if pet_owned(a) else ""
+
+
+static func set_active_pet(id: String) -> void:
+	if id == "" or pet_owned(id):
+		_pets()["active"] = id
+
+
+static func pets_new() -> Array:
+	return (_pets()["new"] as Array).duplicate()
+
+
+static func pets_seen() -> void:
+	_pets()["new"] = []
+
+
+static func pets_count() -> int:
+	return (_pets()["owned"] as Array).size()

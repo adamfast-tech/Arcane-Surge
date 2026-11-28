@@ -162,5 +162,6 @@
       "spitting_toad": 1
     }
   },
-  "initial_enemies": []
+  "initial_enemies": [],
+  "nightmare": {"name": "Cauchemar de l'Hydre", "desc": "Une marée noire envahit le marais : mares de poison et brume. En furie, l'Hydre inonde l'arène et crache son venin sans répit.", "reward": "trophee_hydre.tenue", "hp": 0.85, "enemy": 1.0, "arena": {"fog": {"count": 2, "r": 2.0, "speed": 0.25, "y_min": 6, "y_max": 11}, "pools": [{"x": 2.0, "y": 8.0, "r": 1.1}, {"x": 7.0, "y": 8.0, "r": 1.1}]}, "fury": [{"type": "flood", "cd": 18, "count": 4, "dur": 12}, {"type": "venom", "cd": 7, "delay": 1.2, "dmg": 60, "width": 1.5, "count": 3}]}
 }

@@ -26,6 +26,7 @@ var _cache: Dictionary = {}
 var _wx := 0 ## décalage horizontal de l'arme (main plus écartée)
 var _wy := 0 ## décalage vertical de l'arme (main plus basse)
 var _mirror := false ## arme dans la main gauche (archère)
+var pet := "" ## familier (PetArt) : ses propres poses
 
 static var _models: Dictionary = {}
 
@@ -39,10 +40,12 @@ const TENUE := {
 	"grenouille": ["1a4a1a", "2a6a2a", "4aa04a", "8fd06a", "d8e8a0"],
 	"sporelin": ["3a2410", "5a3a1a", "7a5230", "a07040", "d83a3a"],
 	"stellaire": ["0a1030", "14204a", "1e2e6a", "3a4a9a", "fff0a0"],
+	"trophee_hydre": ["0e2a1a", "1e4a2e", "3a7a4a", "6abf7a", "b07cff"],
 }
 ## Couvre-chefs : « hat » se pose sur les cheveux ; « full » couvre toute la tête ; « hood » remplace la coiffure.
 const HEAD_MODE := {"boulanger": "hat", "corsaire": "hat", "courge": "full", "carton": "full", "ruche": "full",
-	"grenouille": "hood", "sporelin": "hat", "stellaire": "hat"}
+	"grenouille": "hood", "sporelin": "hat", "stellaire": "hat",
+	"trophee_cerf": "hat", "trophee_gharok": "hat", "trophee_sphinx": "hood"}
 
 ## Compagnons qui ont leur modèle en volume (les autres gardent leur sprite).
 const COMPANIONS := ["brann", "sylwen", "krag", "nyx", "ignara", "ssareth"]
@@ -56,6 +59,19 @@ static func of(look: Dictionary, race: String, cls: String, cos: Dictionary = {}
 			_models.clear()
 		var m := HeroModel.new()
 		m.build(look, race, cls, cos, gear)
+		_models[key] = m
+	return _models[key]
+
+
+## Familier (docs/design/49) : petite créature en volume, mêmes rendus et animations que le héros.
+static func of_pet(kind: String) -> HeroModel:
+	var key := "pet|" + kind
+	if not _models.has(key):
+		if _models.size() > 10:
+			_models.clear()
+		var m := HeroModel.new()
+		m.pet = kind
+		PetArt.build(m, kind)
 		_models[key] = m
 	return _models[key]
 
@@ -271,7 +287,7 @@ func build(look: Dictionary, race: String, cls: String, cos: Dictionary = {}, ge
 	if gear.has("charm"):
 		HeroGear.charm(self, gear["charm"])
 	if k_dos != "":
-		_part = "cape" if k_dos in ["courge", "carton", "stellaire"] else "back"
+		_part = "cape" if k_dos in ["courge", "carton", "stellaire", "trophee_sylvarche", "trophee_varg"] else "back"
 		_cos_back(k_dos, sk)
 	_part = "hand"
 	if k_arme != "":
@@ -498,6 +514,9 @@ func _ring(y: int, rx: float, rz: float, w: float, c: Color, cz: float = 0.0) ->
 ## Couvre-chefs des kits.
 func _cos_head(kit: String) -> void:
 	_part = "head"
+	if kit.begins_with("trophee_"):
+		_trophy_head(kit)
+		return
 	match kit:
 		"boulanger":
 			# Toque blanche : bandeau, fût, puis le bouffant du dessus.
@@ -594,6 +613,9 @@ func _cos_head(kit: String) -> void:
 
 ## Motifs des tenues (la palette est déjà appliquée au corps).
 func _cos_tenue(kit: String, y0: int) -> void:
+	if kit.begins_with("trophee_"):
+		_trophy_tenue(kit, y0)
+		return
 	match kit:
 		"boulanger":
 			# Tablier crème taché de farine.
@@ -651,6 +673,9 @@ func _cos_tenue(kit: String, y0: int) -> void:
 
 ## Pièces de dos.
 func _cos_back(kit: String, sk: Array) -> void:
+	if kit.begins_with("trophee_"):
+		_trophy_back(kit)
+		return
 	match kit:
 		"boulanger":
 			# Sac de farine, rayé de bleu, noué en haut.
@@ -723,6 +748,9 @@ func _cos_back(kit: String, sk: Array) -> void:
 
 ## Armes cosmétiques (par-dessus l'arme de la classe), dans la main droite.
 func _cos_weapon(kit: String) -> void:
+	if kit.begins_with("trophee_"):
+		_trophy_weapon(kit)
+		return
 	match kit:
 		"boulanger":
 			# Baguette dorée, entaillée.
@@ -796,6 +824,197 @@ func _cos_weapon(kit: String) -> void:
 
 
 # ---------------------------------------------------------------- compagnons
+
+# ---------------------------------------------------------------- trophées des Cauchemars
+
+## Couvre-chefs des trophées (docs/design/49) : bois du Grand Cerf, masque de Gharok, diadème du Sphinx.
+func _trophy_head(kit: String) -> void:
+	match kit:
+		"trophee_cerf":
+			# Bandeau de mousse, puis deux bois ramifiés couleur d'os, aux pointes corrompues qui luisent.
+			_ring(22, 3.9, 3.5, 0.3, Color("3a5a2a"))
+			var bone := Color("d8c8a0")
+			var dark := Color("b8a880")
+			for side: int in [-1, 1]:
+				var main := [Vector3i(2, 23, 0), Vector3i(3, 24, 0), Vector3i(4, 25, 1), Vector3i(4, 26, 1), Vector3i(5, 27, 1), Vector3i(5, 28, 2), Vector3i(6, 29, 2)]
+				for i in range(main.size()):
+					var q: Vector3i = main[i]
+					_put(side * q.x, q.y, q.z, bone if i % 2 == 0 else dark)
+				for q in [Vector3i(3, 25, -1), Vector3i(3, 26, -2), Vector3i(5, 26, 0), Vector3i(5, 27, -1), Vector3i(6, 28, 1), Vector3i(7, 29, 1)]:
+					_put(side * q.x, q.y, q.z, bone)
+				for q in [Vector3i(3, 27, -2), Vector3i(5, 28, -1), Vector3i(7, 30, 1), Vector3i(6, 30, 2)]:
+					_put(side * q.x, q.y, q.z, Color("e070f0"), true)
+		"trophee_gharok":
+			# Masque de guerre d'os sur le visage : bandes rouges, éclair d'orage, défenses, plumes.
+			for y in range(16, 22):
+				for x in range(-3, 4):
+					var z := _front(x, y) - 1
+					var c := Color("e8dcc0")
+					if y == 18 and absi(x) <= 2:
+						c = Color("c83a2a")
+					_put(x, y, z, c)
+			for q in [Vector2i(0, 21), Vector2i(1, 20), Vector2i(0, 19), Vector2i(1, 18), Vector2i(0, 17)]:
+				_put(q.x, q.y, _front(q.x, q.y) - 1, Color("f0d23c"), true)
+			for side: int in [-1, 1]:
+				_put(side, 19, _front(side, 19) - 1, Color("1a1014"))
+				_put(side * 2, 15, _front(side * 2, 15) - 1, IVORY)
+				_put(side * 2, 14, _front(side * 2, 15) - 1, IVORY)
+				for y in range(22, 26):
+					_put(side * 3, y, 1, Color("c83a2a") if y % 2 == 0 else Color("1a1014"))
+		"trophee_sphinx":
+			# Coiffe rayée bleu et or qui tombe sur les épaules, bandeau d'or, joyau violet au front.
+			for y in range(19, 25):
+				var k := 1.0 - maxf(0.0, float(y - 21)) / 4.0
+				_disc(y, 0.0, 0.4, 3.9 * k + 0.4, 3.6 * k + 0.4, Color("e0b850") if y % 2 == 0 else Color("2a3a8a"))
+			_ring(21, 4.1, 3.8, 0.3, Color("e0b850"))
+			_put(0, 21, _front(0, 21) - 1, Color("b07cff"), true)
+			_put(0, 22, _front(0, 22) - 1, Color("e0b850"))
+			for side: int in [-1, 1]:
+				for y in range(13, 21):
+					for z in range(-1, 2):
+						_put(side * 4, y, z, Color("e0b850") if y % 2 == 0 else Color("2a3a8a"))
+
+
+## Tenue des trophées : écailles de l'Hydre (vert d'eau, trois yeux violets sur la poitrine).
+func _trophy_tenue(kit: String, y0: int) -> void:
+	match kit:
+		"trophee_hydre":
+			for x in range(-6, 7):
+				for z in range(-4, 5):
+					for y in range(y0, 15):
+						if vox.has(Vector3i(x, y, z)) and (x + y + z) % 2 == 0:
+							_put(x, y, z, Color("8fd8a0") if (x * 3 + y) % 5 == 0 else Color("4a9a5a"))
+			for x in [-2, 0, 2]:
+				_put(x, 12, _front(x, 12), Color("b07cff"), true)
+
+
+## Pièces de dos des trophées.
+func _trophy_back(kit: String) -> void:
+	match kit:
+		"trophee_sylvarche":
+			# Manteau d'écorce : plaques, mousse, et des lucioles prises dans l'écorce.
+			for y in range(2, 15):
+				var half := 4 if y < 12 else 3
+				for x in range(-half, half + 1):
+					var bark: Array = [Color("5a3a20"), Color("7a5230"), Color("4a2e18")]
+					var c: Color = bark[(x * 5 + y * 3) % 3]
+					var glow := false
+					if (x * 7 + y * 11) % 13 == 0:
+						c = Color("4f8a34")
+					if (x * 13 + y * 7) % 23 == 0:
+						c = Color("fff2a0")
+						glow = true
+					_put(x, y, 3 if y >= 8 else 4, c, glow)
+		"trophee_varg":
+			# Pelisse de loup gris sur les épaules, la tête du loup posée sur l'épaule droite.
+			for y in range(4, 16):
+				var half2 := 4 if y < 13 else 5
+				for x in range(-half2, half2 + 1):
+					var fur: Array = [Color("8a8478"), Color("b8b0a0"), Color("6a645a")]
+					_put(x, y, 3 if y >= 8 else 4, fur[(x * 3 + y * 7) % 3])
+			for q in [Vector3i(4, 15, 0), Vector3i(5, 15, 0), Vector3i(4, 16, 0), Vector3i(5, 16, 0), Vector3i(4, 16, -1), Vector3i(5, 16, -1), Vector3i(5, 17, 0)]:
+				_put(q.x, q.y, q.z, Color("9a9488"))
+			_put(5, 15, -2, Color("6a645a"))
+			_put(5, 15, -3, Color("1a1014"))
+			_put(5, 17, -1, Color("f0d23c"), true)
+			_put(4, 18, 0, Color("6a645a"))
+			_put(5, 18, 0, Color("6a645a"))
+		"trophee_sentinelle":
+			# Pierre runique qui flotte derrière la tête, gravée de runes qui luisent.
+			for x in range(-2, 3):
+				for y in range(15, 22):
+					for z in range(6, 8):
+						var edge := absi(x) == 2 or y == 15 or y == 21
+						_put(x, y, z, Color("5a6a7a") if edge else Color("7a8a9a"))
+			for q in [Vector2i(0, 16), Vector2i(0, 17), Vector2i(0, 18), Vector2i(-1, 19), Vector2i(1, 19), Vector2i(0, 20)]:
+				_put(q.x, q.y, 8, Color("7fd0ff"), true)
+				_put(q.x, q.y, 5, Color("7fd0ff"), true)
+			for q in [Vector3i(-4, 18, 6), Vector3i(4, 17, 7), Vector3i(0, 23, 6)]:
+				_put(q.x, q.y, q.z, Color("a0e8ff"), true)
+		"trophee_scarabee":
+			# Élytres d'or, entrouvertes, un soleil gravé sur chacune.
+			for side: int in [-1, 1]:
+				for y in range(7, 16):
+					for k in range(4):
+						var c2 := Color("ffd070") if k == 0 else (Color("8a5a10") if k == 3 or y == 7 else Color("e8a030"))
+						_put(side * (1 + k), y, 3 + k / 2 + (1 if y < 10 else 0), c2)
+				_put(side * 2, 12, 5, Color("fff0a0"), true)
+				_put(side * 3, 12, 5, Color("ffb84a"), true)
+		"trophee_drake":
+			# Grandes ailes de drake : os sombres, membrane rouge braise.
+			for side: int in [-1, 1]:
+				for y in range(6, 21):
+					var span := 7 - absi(y - 13) / 2
+					for k in range(span):
+						var edge2 := k == span - 1 or y == 6 or y == 20 or k % 3 == 2
+						_put(side * (2 + k), y, 3 + k / 2, Color("3a1a14") if edge2 else Color("e84a2a"), not edge2 and k > span / 2)
+		"trophee_kraken":
+			# Quatre tentacules violets aux ventouses claires, qui sortent du dos et ondulent.
+			for i in range(4):
+				var side3 := -1 if i % 2 == 0 else 1
+				var by := 13 if i < 2 else 9
+				for t in range(8):
+					var px := side3 * int(round(1.0 + float(t) * 0.7))
+					var py := by + int(round(sin(float(t) * 0.8 + float(i)) * 1.5)) - (t / 3 if i >= 2 else 0)
+					var pz := 4 + t / 2
+					_put(px, py, pz, Color("8e62e0"))
+					if t % 2 == 1:
+						_put(px, py - 1, pz, Color("f2c8e8"))
+
+
+## Armes des trophées (dans la main droite, par-dessus l'arme de la classe).
+func _trophy_weapon(kit: String) -> void:
+	match kit:
+		"trophee_liche":
+			# Bâton d'os, crâne de crocodile aux yeux verts, phylactère suspendu.
+			for y in range(3, 18):
+				_pw(6, y, -1, Color("c8c0a0") if y % 4 else Color("8a8270"))
+			for x in range(5, 8):
+				for y in range(18, 21):
+					for z in range(-3, 0):
+						_pw(x, y, z, Color("e8dcc0"))
+			for z in range(-6, -3):
+				_pw(6, 19, z, Color("d8ccb0"))
+				_pw(6, 18, z, Color("b8ac90") if z % 2 == 0 else Color("e8dcc0"))
+			_pw(5, 20, -2, Color("8ff07a"), true)
+			_pw(7, 20, -2, Color("8ff07a"), true)
+			_pw(6, 16, -3, Color("6fbf4a"))
+			_pw(6, 15, -3, Color("8ff07a"), true)
+		"trophee_colosse":
+			# Marteau runique : manche cerclé d'or, tête de pierre gravée de runes bleues.
+			for y in range(3, 17):
+				_pw(6, y, -1, Color("6a5a4a") if y != 16 else Color("f0d23c"))
+			for x in range(4, 9):
+				for y in range(17, 22):
+					for z in range(-3, 2):
+						var edge := x == 4 or x == 8 or y == 17 or y == 21
+						_pw(x, y, z, Color("5a5a6a") if edge else Color("7a7a8a"))
+			for q in [Vector3i(6, 19, -4), Vector3i(5, 18, -4), Vector3i(7, 20, -4), Vector3i(6, 19, 2)]:
+				_pw(q.x, q.y, q.z, Color("7fd0ff"), true)
+		"trophee_wyrm":
+			# Lame d'obsidienne au fil de braise, poignée sombre, garde rougeoyante.
+			for y in range(5, 8):
+				_pw(6, y, -1, Color("2a1a1a"))
+			for x in range(5, 8):
+				_pw(x, 8, -1, Color("8a3a1a"))
+			for y in range(9, 23):
+				_pw(6, y, -1, Color("2a1a2a"))
+				_pw(6, y, -2, Color("ff8a3a") if y % 2 == 0 else Color("ffb04a"), true)
+			_pw(6, 23, -1, Color("ffd070"), true)
+		"trophee_leviathan":
+			# Trident du gardien : hampe turquoise cerclée d'or, trois pointes d'écume.
+			for y in range(2, 21):
+				_pw(6, y, -1, Color("e0b850") if y % 5 == 0 else Color("2a9a98"))
+			for z in range(-3, 2):
+				_pw(6, 20, z, Color("e0b850"))
+			for y in range(21, 26):
+				_pw(6, y, -1, Color("c8f0f8"))
+			for z2: int in [-3, 1]:
+				for y in range(21, 24):
+					_pw(6, y, z2, Color("c8f0f8"))
+				_pw(6, 24, z2, Color("8ff8ff"), true)
+			_pw(6, 26, -1, Color("8ff8ff"), true)
+
 
 func build_companion(who: String, cls: String) -> void:
 	vox.clear()
@@ -1776,7 +1995,7 @@ func frame_at(yaw: float, anim: String, f: int, light: String = "jour") -> Image
 	if not _cache.has(key):
 		if _cache.size() > 600:
 			_cache.clear()
-		_cache[key] = render(float(step) / float(STEPS) * TAU, pose(anim, f), light)
+		_cache[key] = render(float(step) / float(STEPS) * TAU, PetArt.pose(pet, anim, f) if pet != "" else pose(anim, f), light)
 	return _cache[key]
 
 

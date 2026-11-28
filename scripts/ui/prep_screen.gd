@@ -7,6 +7,7 @@ signal start
 signal back
 
 var level_id := ""
+var nightmare := false ## Cauchemar du boss (docs/design/49)
 var _msg := ""
 
 
@@ -31,14 +32,32 @@ func _rebuild() -> void:
 	var tv := VBoxContainer.new()
 	tv.add_theme_constant_override("separation", 0)
 	col.add_child(tv)
-	tv.add_child(UiTheme.title("PRÉPARATION", 46, UiTheme.GOLD))
-	tv.add_child(UiTheme.title(("%s · %s" % [str(lv.get("number", "")), str(lv.get("name", ""))]).to_upper(), 24, UiTheme.TEXT))
-	col.add_child(UiTheme.wrap(str(lv.get("desc", "")), 18, UiTheme.MUTED))
+	var nm := Profile.nightmare_info(level_id)
+	if nightmare:
+		tv.add_child(UiTheme.title("CAUCHEMAR", 46, Color("ff5a8a")))
+		tv.add_child(UiTheme.title(str(nm.get("name", "")).to_upper(), 24, UiTheme.TEXT))
+		col.add_child(UiTheme.wrap(str(nm.get("desc", "")), 18, Color("ffc0d0")))
+	else:
+		tv.add_child(UiTheme.title("PRÉPARATION", 46, UiTheme.GOLD))
+		tv.add_child(UiTheme.title(("%s · %s" % [str(lv.get("number", "")), str(lv.get("name", ""))]).to_upper(), 24, UiTheme.TEXT))
+		col.add_child(UiTheme.wrap(str(lv.get("desc", "")), 18, UiTheme.MUTED))
 	col.add_child(UiTheme.section("Sorts pour ce combat"))
 	var mode := Profile.spell_mode()
 	col.add_child(_mode_card("deck", mode == "deck"))
 	col.add_child(_mode_card("drawer", mode == "drawer"))
-	if Profile.can_replay_scenes(level_id):
+	if Profile.nightmare_unlocked(level_id):
+		# Boss déjà battu : l'histoire, ou son Cauchemar.
+		col.add_child(UiTheme.section("Version du combat"))
+		var nrow := HBoxContainer.new()
+		nrow.add_theme_constant_override("separation", 12)
+		col.add_child(nrow)
+		nrow.add_child(_nm_card(false))
+		nrow.add_child(_nm_card(true))
+		var rw := Profile.nightmare_reward(level_id)
+		if nightmare and rw != "":
+			var got := Profile.cosmetic_owned(rw)
+			col.add_child(UiTheme.wrap(("Trophée déjà gagné : %s" if got else "Trophée à la première victoire : %s") % str(Profile.cosmetic_info(rw).get("name", rw)), 17, UiTheme.GOOD if got else UiTheme.GOLD))
+	if Profile.can_replay_scenes(level_id) and not nightmare:
 		# Mission déjà réussie : revoir ou passer l'intro et la fin.
 		col.add_child(UiTheme.section("Cinématiques"))
 		var row := HBoxContainer.new()
@@ -110,6 +129,28 @@ func _mode_card(m: String, on: bool) -> Button:
 		Profile.set_spell_mode(m)
 		Profile.save_local()
 		_msg = "Mode Deck : 7 sorts." if m == "deck" else "Mode Tiroir : %d sorts à portée de doigt." % known.size()
+		_rebuild.call_deferred())
+	return bt
+
+
+## Carte « Histoire » ou « Cauchemar » d'un boss déjà battu.
+func _nm_card(nm: bool) -> Button:
+	var on := nm == nightmare
+	var acc := Color("ff5a8a") if nm else UiTheme.GOLD
+	var rb: Array = UiTheme.rich_button(72, "primary" if on else "tile")
+	var bt: Button = rb[0]
+	var bh: HBoxContainer = rb[1]
+	bt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bh.add_child(UiTheme.icon_rect("moon" if nm else "book", 24, acc if on else UiTheme.MUTED))
+	var tv := VBoxContainer.new()
+	tv.add_theme_constant_override("separation", 0)
+	tv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bh.add_child(tv)
+	tv.add_child(UiTheme.label("CAUCHEMAR" if nm else "HISTOIRE", 18, acc if on else UiTheme.TEXT))
+	tv.add_child(UiTheme.label("Furie, arène changée" if nm else "Le combat d'origine", 13, UiTheme.MUTED))
+	bt.pressed.connect(func() -> void:
+		Snd.click()
+		nightmare = nm
 		_rebuild.call_deferred())
 	return bt
 
