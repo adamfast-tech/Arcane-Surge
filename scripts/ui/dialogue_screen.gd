@@ -214,7 +214,8 @@ func _relayout() -> void:
 	panel.custom_minimum_size = Vector2(pw, 0)
 	panel.size = Vector2(pw, 0)
 	panel.reset_size()
-	panel.position = Vector2((size.x - pw) * 0.5, size.y - panel.size.y - 24.0)
+	# Jamais au-dessus de l'écran (sous la barre du haut), même si le panneau est très haut.
+	panel.position = Vector2((size.x - pw) * 0.5, maxf(72.0, size.y - panel.size.y - 24.0))
 	title_label.position = Vector2(size.x * 0.5, 22)
 	title_label.size = Vector2(size.x * 0.5 - 16.0, 40)
 	# Sol des acteurs : au-dessus du panneau tel qu'il est avec un portrait, pour qu'ils ne sautent pas
@@ -395,8 +396,7 @@ func _show_choice(l: Dictionary) -> void:
 	_waiting_choice = true
 	_complete_line()
 	next_mark.modulate.a = 0.0
-	for ch in choice_box.get_children():
-		ch.queue_free()
+	_clear_choices()
 	var major := bool(l.get("major", false))
 	var accent := UiTheme.VIOLET if major else UiTheme.CYAN
 	var hdr := HBoxContainer.new()
@@ -474,12 +474,19 @@ func _locked_option(opt: Dictionary) -> Button:
 	return b
 
 
+## Retire les options tout de suite (et pas en fin d'image) : sinon le panneau se mesure encore avec elles, devient
+## plus haut que l'écran et reste ainsi, vide et gris, jusqu'à la réplique suivante.
+func _clear_choices() -> void:
+	for ch in choice_box.get_children():
+		choice_box.remove_child(ch)
+		ch.queue_free()
+
+
 func _on_option(l: Dictionary, opt: Dictionary) -> void:
 	if not _waiting_choice:
 		return
 	_waiting_choice = false
-	for ch in choice_box.get_children():
-		ch.queue_free()
+	_clear_choices()
 	var fb := Story.choose(str(l["choice"]), opt, _ilvl())
 	Profile.save_local()
 	_history.append("» " + Dialogues.fmt(str(opt.get("text", ""))))
@@ -650,6 +657,9 @@ func _tap() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	# Filet de sécurité : le panneau suit toujours la hauteur de son contenu (options retirées, texte changé…).
+	if panel != null and absf(panel.size.y - panel.get_combined_minimum_size().y) > 2.0:
+		_relayout()
 	if _hold > 0.0:
 		_hold -= delta
 		if _hold <= 0.0:

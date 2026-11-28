@@ -805,6 +805,9 @@ func _run() -> void:
 	if not await _phone_tap_ok():
 		quit(1)
 		return
+	if not await _choice_panel_ok():
+		quit(1)
+		return
 	if not _boss_summons_ok():
 		quit(1)
 		return
@@ -2469,6 +2472,42 @@ func _archives_ok() -> bool:
 		push_error("archives : %s" % [errs])
 		return false
 	print("archives : bestiaire (%d fiches, paliers), %d familiers, %d Cauchemars avec furie et trophée" % [Profile.bestiary_list().size(), (Profile.pets_db()["order"] as Array).size(), n])
+	return true
+
+
+## Après un choix (2-9, Traité d'Ambre : 3 options et leurs conséquences), le panneau reprend la hauteur de son
+## contenu, en bas de l'écran : il ne reste pas géant, vide et gris jusqu'à la réplique suivante.
+func _choice_panel_ok() -> bool:
+	var keep: Dictionary = Profile.data.duplicate(true)
+	var d := DialogueScreen.new()
+	d.configure(["z02_l09_outro"])
+	root.add_child(d)
+	await _frames(2)
+	var guard := 0
+	while not d._waiting_choice and guard < 80:
+		d._tap()
+		await _frames(2)
+		guard += 1
+	var ok := d._waiting_choice
+	var h_after := 0.0
+	var need := 0.0
+	var top := 0.0
+	if ok:
+		for ch in d.choice_box.get_children():
+			if ch is Button and not (ch as Button).disabled:
+				(ch as Button).pressed.emit()
+				break
+		await _frames(3)
+		h_after = d.panel.size.y
+		need = d.panel.get_combined_minimum_size().y
+		top = d.panel.position.y
+	d.queue_free()
+	await _frames(1)
+	Profile.data = keep
+	if not ok or absf(h_after - need) > 2.0 or top < 0.0:
+		push_error("panneau après un choix : affiché %s · hauteur %.0f pour %.0f utiles · haut %.0f" % [ok, h_after, need, top])
+		return false
+	print("choix : le panneau reprend sa hauteur (%.0f px) en bas de l'écran" % h_after)
 	return true
 
 
