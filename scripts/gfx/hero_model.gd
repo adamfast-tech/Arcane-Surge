@@ -19,10 +19,29 @@ const IVORY := Color("e8dcc0")
 ## Voxels : Vector3i -> [couleur, émissif, partie, matière (mode fin)]
 var vox: Dictionary = {}
 var _surface: Array = [] ## [position, normale, couleur, émissif, partie, matière]
+## La surface rangée pour le rendu, partie par partie (tableaux compacts) : noms, positions x/y/z, normales,
+## indices de palette ; palette : couleur et drapeaux (1 lumineux, 2 métal ou gemme, 4 peau).
+var _pk_parts: Array[String] = []
+var _pk_x: Array[PackedInt32Array] = []
+var _pk_y: Array[PackedInt32Array] = []
+var _pk_z: Array[PackedInt32Array] = []
+var _pk_n: Array[PackedVector3Array] = []
+var _pk_c: Array[PackedInt32Array] = []
+var _pal_col := PackedColorArray()
+var _pal_flag := PackedInt32Array()
 ## 1 : cubes habituels ; 2 : héros en cubes fins (HeroFine), même taille, image deux fois plus fine (iw() × ih()).
 var res := 1
 var want_fine := true ## faux : ce héros garde les cubes habituels (vignettes, héros des autres joueurs)
 var _shell: Array = [] ## mode fin : les cubes fins proches de la surface (les seuls à examiner pour la surface)
+var _interior: Dictionary = {} ## mode fin : cubes grossiers entièrement entourés, pleins mais non découpés
+var _ish := 0 ## mode fin : décalage (bits) du repère fin au repère grossier
+## Mode fin : grille d'occupation (1 plein, 0 vide), bordée d'une case vide de chaque côté ; index
+## (y − gy)·_gsy + (x − gx)·_gsx + (z − gz), origine _gorg, tailles _gdim.
+var _grid := PackedByteArray()
+var _gorg := Vector3i.ZERO
+var _gdim := Vector3i.ZERO
+var _gsx := 0
+var _gsy := 0
 var _part := "body" ## partie du corps des voxels posés (squelette des animations)
 var _keep := false ## repeindre un voxel sans changer sa partie
 ## Pivots des parties (articulations) : hanches, cou, épaules, mains, haut de la cape…
@@ -316,6 +335,9 @@ func build(look: Dictionary, race: String, cls: String, cos: Dictionary = {}, ge
 		HeroGear.offhand(self, gear["offhand"])
 	res = 1
 	_shell = []
+	_interior = {}
+	_ish = 0
+	_grid = PackedByteArray()
 	if fine_hero and want_fine:
 		var hood := head == "capuche" and (head_mode == "" or head_mode == "hat") and gear_head != "full" and gear_head != "hood"
 		HeroFine.refine(self, {"outfit": o, "hair": hr, "skin": sk, "eyes": eyes, "trait": tr, "trim": trim, "hood": hood,
@@ -1751,17 +1773,40 @@ func _ssareth(cls: String) -> void:
 func _build_surface() -> void:
 	_surface.clear()
 	var dirs := [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 1, 0), Vector3i(0, -1, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1)]
+	var fast := not _grid.is_empty()
 	for p in (_shell if not _shell.is_empty() else vox.keys()):
 		if not vox.has(p):
 			continue
 		var q: Vector3i = p
 		var n := Vector3.ZERO
 		var exposed := false
-		for d in dirs:
-			var dd: Vector3i = d
-			if not vox.has(q + dd):
-				n += Vector3(dd)
+		if fast:
+			# Grille d'occupation : les six voisins par leur index (la grille a une bordure vide).
+			var i := (q.y - _gorg.y) * _gsy + (q.x - _gorg.x) * _gsx + (q.z - _gorg.z)
+			if _grid[i + _gsx] == 0:
+				n.x += 1.0
 				exposed = true
+			if _grid[i - _gsx] == 0:
+				n.x -= 1.0
+				exposed = true
+			if _grid[i + _gsy] == 0:
+				n.y += 1.0
+				exposed = true
+			if _grid[i - _gsy] == 0:
+				n.y -= 1.0
+				exposed = true
+			if _grid[i + 1] == 0:
+				n.z += 1.0
+				exposed = true
+			if _grid[i - 1] == 0:
+				n.z -= 1.0
+				exposed = true
+		else:
+			for d in dirs:
+				var dd: Vector3i = d
+				if not solid(q + dd):
+					n += Vector3(dd)
+					exposed = true
 		if not exposed:
 			continue
 		var v: Array = vox[q]
@@ -1771,6 +1816,70 @@ func _build_surface() -> void:
 		# Pièce fine (bâton, corde, lame) : ses faces opposées s'annulent ; elle garde sa couleur de base.
 		_surface.append([q, n.normalized() if n != Vector3.ZERO else Vector3.ZERO, v[0], v[1], _side_part(str(v[2]), q.x),
 			str(v[3]) if v.size() > 3 else ""])
+	_pack()
+
+
+## Un cube (repère du modèle) est-il plein ? En mode fin, l'intérieur des cubes grossiers entourés compte.
+func solid(f: Vector3i) -> bool:
+	if not _grid.is_empty():
+		var lx := f.x - _gorg.x
+		var ly := f.y - _gorg.y
+		var lz := f.z - _gorg.z
+		if lx < 0 or ly < 0 or lz < 0 or lx >= _gdim.x or ly >= _gdim.y or lz >= _gdim.z:
+			return false
+		return _grid[ly * _gsy + lx * _gsx + lz] == 1
+	if vox.has(f):
+		return true
+	return _ish > 0 and _interior.has(Vector3i(f.x >> _ish, f.y >> _ish, f.z >> _ish))
+
+
+## Index d'un cube dans la grille d'occupation (mode fin), -1 hors de la grille.
+func gidx(f: Vector3i) -> int:
+	var lx := f.x - _gorg.x
+	var ly := f.y - _gorg.y
+	var lz := f.z - _gorg.z
+	if lx < 0 or ly < 0 or lz < 0 or lx >= _gdim.x or ly >= _gdim.y or lz >= _gdim.z:
+		return -1
+	return ly * _gsy + lx * _gsx + lz
+
+
+## Range la surface pour le rendu : par partie, en tableaux compacts, avec une palette (couleur + drapeaux).
+func _pack() -> void:
+	_pk_parts.clear()
+	_pk_x.clear()
+	_pk_y.clear()
+	_pk_z.clear()
+	_pk_n.clear()
+	_pk_c.clear()
+	_pal_col = PackedColorArray()
+	_pal_flag = PackedInt32Array()
+	var pidx := {}
+	var cidx := {}
+	for s in _surface:
+		var part := str(s[4])
+		if not pidx.has(part):
+			pidx[part] = _pk_parts.size()
+			_pk_parts.append(part)
+			_pk_x.append(PackedInt32Array())
+			_pk_y.append(PackedInt32Array())
+			_pk_z.append(PackedInt32Array())
+			_pk_n.append(PackedVector3Array())
+			_pk_c.append(PackedInt32Array())
+		var i := int(pidx[part])
+		var q: Vector3i = s[0]
+		var c: Color = s[2]
+		var mat := str(s[5])
+		var fl := (1 if bool(s[3]) else 0) | (2 if mat == "metal" or mat == "gem" else 0) | (4 if mat == "skin" else 0)
+		var ck := c.to_rgba32() * 8 + fl
+		if not cidx.has(ck):
+			cidx[ck] = _pal_col.size()
+			_pal_col.append(c)
+			_pal_flag.append(fl)
+		_pk_x[i].append(q.x)
+		_pk_y[i].append(q.y)
+		_pk_z[i].append(q.z)
+		_pk_n[i].append(s[1])
+		_pk_c[i].append(int(cidx[ck]))
 
 
 ## Jambes, bras et main armée : gauche ou droite selon le côté du voxel.
@@ -1896,21 +2005,25 @@ func _skeleton(pose_d: Dictionary) -> Dictionary:
 	return out
 
 
-static var _budget_frame := -1 ## dernière image d'écran où une image du héros a été rendue
+static var _budget_frame := -1 ## prochaine image d'écran où une image du héros peut être rendue
 
 
-## Image rendue si elle est en cache, ou si aucune autre ne l'a été à cette image d'écran ; sinon null (on garde
-## l'image précédente et on réessaie à l'image suivante). Une seule image rendue par image d'écran, pour tous les
-## personnages en volume affichés, garde l'écran fluide.
+## Image rendue si elle est en cache, ou si le budget le permet ; sinon null (on garde l'image précédente et on
+## réessaie plus tard). Une seule image rendue par image d'écran, pour tous les personnages en volume affichés ;
+## une image qui a coûté plus d'une image d'écran (héros fin sur un téléphone) en laisse passer d'autres avant la
+## suivante, pour que l'écran reste fluide.
 func frame_budgeted(yaw: float, anim: String, f: int, light: String = "jour") -> Image:
 	var img := cached(yaw, anim, f, light)
 	if img != null:
 		return img
 	var now := Engine.get_process_frames()
-	if now == _budget_frame:
+	if now < _budget_frame:
 		return null
-	_budget_frame = now
-	return frame_at(yaw, anim, f, light)
+	var t0 := Time.get_ticks_usec()
+	img = frame_at(yaw, anim, f, light)
+	var ms := float(Time.get_ticks_usec() - t0) / 1000.0
+	_budget_frame = now + 1 + mini(3, int(ms / 16.0))
+	return img
 
 
 ## Image d'une pose libre (dictionnaire de pose(), clé donnée pour le cache) sous l'angle yaw.
@@ -2058,6 +2171,40 @@ const LIGHTS := {
 
 # ---------------------------------------------------------------- rendu
 
+## Couleur ombrée d'un cube : cls 0 (sans ombrage), 1 éclairé, 2 très éclairé, 3 ombre profonde, 4 ombre, 5 entre
+## les deux ; rimb : contre-jour ; wpn : arme qui s'illumine. ctx : réglages de l'éclairage de la scène.
+static func _shade(base: Color, fl: int, cls: int, rimb: int, wpn: int, ctx: Array) -> Color:
+	var c := base
+	var tint: Color = ctx[0]
+	var tint_k: float = ctx[1]
+	var key: Color = ctx[2]
+	var glow_k: float = ctx[9]
+	var flash: float = ctx[10]
+	if fl & 1 == 0 and cls > 0:
+		if tint_k > 0.0:
+			c = c.lerp(c * tint, tint_k)
+		var skin := fl & 4 != 0
+		match cls:
+			1, 2:
+				c = c.lerp(key, float(ctx[3]))
+				if fl & 2 != 0:
+					# Éclat du métal : la face tournée vers la lumière brille.
+					c = c.lerp(key.lerp(Color.WHITE, 0.5), 0.34 if cls == 2 else 0.16)
+			3:
+				c = c.lerp(ctx[4], float(ctx[6]) * (0.55 if skin else 1.0))
+			4:
+				c = c.lerp(ctx[4], float(ctx[5]) * (0.4 if skin else 1.0)) ## la peau s'ombre en douceur (visage fin)
+		if rimb == 1:
+			c = c.lerp(ctx[7], float(ctx[8]))
+	elif fl & 1 != 0 and glow_k > 0.0:
+		c = c.lerp(Color.WHITE, 0.45 * glow_k)
+	if wpn == 1:
+		c = c.lerp(Color(1.0, 0.96, 0.8), 0.25 * glow_k)
+	if flash > 0.0:
+		c = c.lerp(Color.WHITE, flash)
+	return c
+
+
 ## Rendu en pixel art sous l'angle yaw (radians, 0 = de dos) : projection orthographique, tampon de profondeur,
 ## ombrage en paliers sous l'éclairage choisi, contours intérieurs et contour sombre. pose_d : voir pose().
 func render(yaw: float, pose_d: Dictionary = {}, light_id: String = "jour") -> Image:
@@ -2099,95 +2246,127 @@ func render(yaw: float, pose_d: Dictionary = {}, light_id: String = "jour") -> I
 	var glow_k := float(pose_d.get("_glow", 0.0))
 	var skel := _skeleton(pose_d) if not pose_d.is_empty() else {}
 	var cx := float(w) * 0.5
-	var subs := [-0.34, 0.0, 0.34]
-	var subs3 := [Vector3(-0.3, -0.3, -0.3), Vector3(0.3, -0.3, -0.3), Vector3(-0.3, 0.3, -0.3), Vector3(0.3, 0.3, -0.3),
-		Vector3(-0.3, -0.3, 0.3), Vector3(0.3, -0.3, 0.3), Vector3(-0.3, 0.3, 0.3), Vector3(0.3, 0.3, 0.3)]
-	# Sous-échantillons des voxels non tournés : décalages de colonne et de profondeur, les mêmes pour tous.
-	var sub_dc := PackedFloat32Array()
-	var sub_dd := PackedFloat32Array()
-	if res > 1:
-		subs = [-0.25, 0.25] ## cubes fins : 2 × 2 sous-échantillons suffisent (aucun trou, à tout angle)
-	for ox in subs:
-		for oz in subs:
-			sub_dc.append(float(ox) * right.x + float(oz) * right.z)
-			sub_dd.append(float(ox) * fwd.x + float(oz) * fwd.z)
-	for s in _surface:
-		var q: Vector3i = s[0]
-		var n: Vector3 = s[1]
-		var part := str(s[4])
+	# Empreinte d'un cube à l'écran : de part et d'autre de son centre (mêmes colonnes que les anciens
+	# sous-échantillons, à ±0,34 d'un cube habituel, ±0,25 d'un cube fin).
+	var sub := 0.34 if res == 1 else 0.25
+	var ex := sub * (absf(right.x) + absf(right.z))
+	var shade_ctx := [tint, tint_k, key, lit_k, shade, s1, s2, rim, rim_k, glow_k, flash]
+	# Couleurs ombrées, calculées une fois : index (palette, éclairage, contre-jour, arme) -> couleur.
+	var ncache := _pal_col.size() * 32
+	var cache := PackedColorArray()
+	cache.resize(ncache)
+	var known := PackedByteArray()
+	known.resize(ncache)
+	var rx := right.x
+	var rz := right.z
+	var fx := fwd.x
+	var fz := fwd.z
+	var lx := light.x
+	var ly := light.y
+	var lz := light.z
+	var has_rim := rim_k > 0.0
+	for pi in range(_pk_parts.size()):
+		var part := _pk_parts[pi]
 		var xf: Transform3D = skel.get(part, Transform3D.IDENTITY)
 		var turned := not xf.basis.is_equal_approx(Basis.IDENTITY)
-		if turned:
-			n = xf.basis * n
-		var nv := Vector3(n.dot(right), n.y, -n.dot(fwd))
-		if nv.z < -0.75:
-			continue ## face tournée vers l'arrière : cachée
-		var c: Color = s[2]
-		var glow := bool(s[3])
-		var mat := str(s[5])
-		if not glow and n != Vector3.ZERO:
-			var lum := nv.dot(light)
-			if tint_k > 0.0:
-				c = c.lerp(c * tint, tint_k)
-			if lum > 0.5:
-				c = c.lerp(key, lit_k)
-				if mat == "metal" or mat == "gem":
-					# Éclat du métal : la face tournée vers la lumière brille.
-					c = c.lerp(key.lerp(Color.WHITE, 0.5), 0.34 if lum > 0.8 else 0.16)
-			elif lum < -0.35:
-				c = c.lerp(shade, s2 * (0.55 if mat == "skin" else 1.0))
-			elif lum < 0.05:
-				c = c.lerp(shade, s1 * (0.4 if mat == "skin" else 1.0)) ## la peau s'ombre en douceur (visage fin)
-			if rim_k > 0.0 and nv.dot(rim_dir) > 0.62:
-				c = c.lerp(rim, rim_k)
-		elif glow and glow_k > 0.0:
-			c = c.lerp(Color.WHITE, 0.45 * glow_k)
-		if glow_k > 0.0 and part.begins_with("wpn"):
-			c = c.lerp(Color(1.0, 0.96, 0.8), 0.25 * glow_k)
-		if flash > 0.0:
-			c = c.lerp(Color.WHITE, flash)
-		if not turned:
-			var o3 := xf.origin
-			var row := base_row - (q.y + int(round(o3.y)))
-			if row < 0 or row >= h:
-				continue
-			var px := float(q.x) + o3.x
-			var pz := float(q.z) + o3.z
-			var bc := px * right.x + pz * right.z + cx
-			var bd := px * fwd.x + pz * fwd.z
-			var ri := row * w
-			for k in range(sub_dc.size()):
-				var col := int(floor(bc + sub_dc[k]))
-				if col < 0 or col >= w:
-					continue
-				var dep := bd + sub_dd[k]
-				var i := ri + col
-				if dep < depth[i]:
-					depth[i] = dep
-					buf[i] = c
-					x0 = mini(x0, col)
-					x1 = maxi(x1, col)
-					y0 = mini(y0, row)
-					y1 = maxi(y1, row)
-		else:
-			var qv := Vector3(q)
-			for o in subs3:
-				var p := xf * (qv + (o as Vector3))
-				var row := base_row - int(floor(p.y + 0.5))
+		var wpn := 1 if (glow_k > 0.0 and part.begins_with("wpn")) else 0
+		var xs := _pk_x[pi]
+		var ys := _pk_y[pi]
+		var zs := _pk_z[pi]
+		var ns := _pk_n[pi]
+		var cs := _pk_c[pi]
+		var cnt := xs.size()
+		var bas := xf.basis
+		var o3 := xf.origin
+		var oy := int(round(o3.y))
+		# Cubes tournés : empreinte d'un cube tourné (anciens 8 sous-échantillons à ±0,3).
+		var ext := 0.3 * (absf(bas.x.dot(right)) + absf(bas.y.dot(right)) + absf(bas.z.dot(right)))
+		var eyt := 0.3 * (absf(bas.x.y) + absf(bas.y.y) + absf(bas.z.y))
+		for i in range(cnt):
+			var n: Vector3 = ns[i]
+			if turned:
+				n = bas * n
+			var nr := n.x * rx + n.z * rz
+			var nz := -(n.x * fx + n.z * fz)
+			if nz < -0.75:
+				continue ## face tournée vers l'arrière : cachée
+			var pal := cs[i]
+			var fl := _pal_flag[pal]
+			var cls := 0
+			var rimb := 0
+			if fl & 1 == 0 and n != Vector3.ZERO:
+				var lum := nr * lx + n.y * ly + nz * lz
+				if lum > 0.5:
+					cls = 2 if lum > 0.8 else 1
+				elif lum < -0.35:
+					cls = 3
+				elif lum < 0.05:
+					cls = 4
+				else:
+					cls = 5
+				if has_rim and nr * rim_dir.x + n.y * rim_dir.y + nz * rim_dir.z > 0.62:
+					rimb = 1
+			var ck := ((pal * 8 + cls) * 2 + rimb) * 2 + wpn
+			var c: Color
+			if known[ck] == 1:
+				c = cache[ck]
+			else:
+				c = _shade(_pal_col[pal], fl, cls, rimb, wpn, shade_ctx)
+				cache[ck] = c
+				known[ck] = 1
+			if not turned:
+				var row := base_row - (ys[i] + oy)
 				if row < 0 or row >= h:
 					continue
-				var col := int(floor(p.dot(right) + cx))
-				if col < 0 or col >= w:
+				var px := float(xs[i]) + o3.x
+				var pz := float(zs[i]) + o3.z
+				var bc := px * rx + pz * rz + cx
+				var dep := px * fx + pz * fz
+				var c0 := maxi(0, int(floor(bc - ex)))
+				var c1 := mini(w - 1, int(floor(bc + ex)))
+				if c1 < c0:
 					continue
-				var dep := p.x * fwd.x + p.z * fwd.z
-				var i := row * w + col
-				if dep < depth[i]:
-					depth[i] = dep
-					buf[i] = c
-					x0 = mini(x0, col)
-					x1 = maxi(x1, col)
-					y0 = mini(y0, row)
-					y1 = maxi(y1, row)
+				# Cadre de la zone dessinée : un cube caché tombe forcément dans la zone d'un autre.
+				if c0 < x0:
+					x0 = c0
+				if c1 > x1:
+					x1 = c1
+				if row < y0:
+					y0 = row
+				if row > y1:
+					y1 = row
+				var j := row * w + c0
+				if dep < depth[j]:
+					depth[j] = dep
+					buf[j] = c
+				if c1 > c0:
+					j += 1
+					if dep < depth[j]:
+						depth[j] = dep
+						buf[j] = c
+			else:
+				var p := xf * Vector3(xs[i], ys[i], zs[i])
+				var pc := p.x * rx + p.z * rz + cx
+				var dep2 := p.x * fx + p.z * fz
+				var c0 := maxi(0, int(floor(pc - ext)))
+				var c1 := mini(w - 1, int(floor(pc + ext)))
+				var r0 := maxi(0, base_row - int(floor(p.y + 0.5 + eyt)))
+				var r1 := mini(h - 1, base_row - int(floor(p.y + 0.5 - eyt)))
+				for row in range(r0, r1 + 1):
+					var ri2 := row * w
+					for col in range(c0, c1 + 1):
+						var j := ri2 + col
+						if dep2 < depth[j]:
+							depth[j] = dep2
+							buf[j] = c
+							if col < x0:
+								x0 = col
+							if col > x1:
+								x1 = col
+							if row < y0:
+								y0 = row
+							if row > y1:
+								y1 = row
 	if x1 < 0:
 		var empty := Image.create_empty(w, h, false, Image.FORMAT_RGBA8)
 		empty.fill(Color(0, 0, 0, 0))
@@ -2205,28 +2384,40 @@ func render(yaw: float, pose_d: Dictionary = {}, light_id: String = "jour") -> I
 			var t := di - gap
 			if (x + 1 < w and depth[i + 1] < t) or (x > 0 and depth[i - 1] < t) or (y + 1 < h and depth[i + w] < t) or (y > 0 and depth[i - w] < t):
 				lined[i] = buf[i].darkened(0.55)
-	# Contour sombre autour de la silhouette, comme les sprites du jeu (aussi épais qu'un cube grossier).
-	var occ := PackedByteArray()
-	occ.resize(npx)
-	for i in range(npx):
-		if depth[i] < 1e8:
-			occ[i] = 1
-	for pass_i in range(res):
-		x0 = maxi(0, x0 - 1)
-		x1 = mini(w - 1, x1 + 1)
-		y0 = maxi(0, y0 - 1)
-		y1 = mini(h - 1, y1 + 1)
-		var add := PackedInt32Array()
-		for y in range(y0, y1 + 1):
-			for x in range(x0, x1 + 1):
-				var i := y * w + x
-				if occ[i] == 1:
-					continue
-				if (x + 1 < w and occ[i + 1] == 1) or (x > 0 and occ[i - 1] == 1) or (y + 1 < h and occ[i + w] == 1) or (y > 0 and occ[i - w] == 1):
-					add.append(i)
-		for i in add:
-			occ[i] = 1
-			lined[i] = OUTLINE
+	# Contour sombre autour de la silhouette, comme les sprites du jeu (aussi épais qu'un cube grossier) : la
+	# distance (en pas horizontaux et verticaux) au pixel dessiné le plus proche, en deux balayages.
+	x0 = maxi(0, x0 - res)
+	x1 = mini(w - 1, x1 + res)
+	y0 = maxi(0, y0 - res)
+	y1 = mini(h - 1, y1 + res)
+	var far := res + 1
+	var dist := PackedInt32Array()
+	dist.resize(npx)
+	for y in range(y0, y1 + 1):
+		for x in range(x0, x1 + 1):
+			var i := y * w + x
+			if depth[i] < 1e8:
+				dist[i] = 0
+				continue
+			var d := far
+			if x > x0:
+				d = mini(d, dist[i - 1] + 1)
+			if y > y0:
+				d = mini(d, dist[i - w] + 1)
+			dist[i] = d
+	for y in range(y1, y0 - 1, -1):
+		for x in range(x1, x0 - 1, -1):
+			var i := y * w + x
+			var d := dist[i]
+			if d == 0:
+				continue
+			if x < x1:
+				d = mini(d, dist[i + 1] + 1)
+			if y < y1:
+				d = mini(d, dist[i + w] + 1)
+			dist[i] = d
+			if d <= res:
+				lined[i] = OUTLINE
 	var img := Image.create_from_data(w, h, false, Image.FORMAT_RGBAF, lined.to_byte_array())
 	img.convert(Image.FORMAT_RGBA8)
 	return img

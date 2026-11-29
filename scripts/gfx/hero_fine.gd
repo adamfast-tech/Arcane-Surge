@@ -50,9 +50,14 @@ static func materials(info: Dictionary) -> Dictionary:
 
 
 ## Affine le modèle construit (voir l'en-tête). info : palette (PlayerLook.palette) et réglages de build().
-## Les retouches de couleur ne parcourent que les cubes fins de surface (m._shell) : l'intérieur ne se voit pas.
+## Les cubes grossiers entièrement entourés ne sont pas découpés (m._interior : pleins, jamais vus) ; l'arrondi
+## se décide au découpage ; les retouches de couleur ne parcourent que les cubes fins de surface (m._shell), en
+## deux passes.
 static func refine(m: HeroModel, info: Dictionary) -> void:
 	var R := RES
+	var sh := 0
+	while (1 << sh) < R:
+		sh += 1
 	var mats := materials(info)
 	var coarse: Dictionary = m.vox
 	var sk: Array = info["skin"]
@@ -68,97 +73,110 @@ static func refine(m: HeroModel, info: Dictionary) -> void:
 		if mt == "skin" or (mt in ["", "trim"] and (bool(v[1]) or (v[0] as Color).to_html(false) == mouth)):
 			coarse.erase(q)
 	var fine := {}
-	var erodable := {} ## cubes fins qui peuvent s'arrondir -> arrondi seulement autour de l'axe vertical
-	var near := {} ## cubes fins proches d'une face exposée : candidats à la surface
-	var depth := R / 2 ## épaisseur de l'arrondi (cubes fins) : un demi-cube grossier
-	var band := depth + 1
+	var interior := {}
+	var near: Array = [] ## cubes fins proches d'une face exposée : candidats à la surface
+	var cut := R / 2 - 1 ## arrondi : un cube fin part si ses deux distances aux faces exposées les plus proches font au plus cut
+	var band := cut + 2 ## au-delà, un cube fin ne se voit jamais : il ne compte que dans la grille (plein)
+	m.vox = fine
+	_make_grid(m, coarse, R)
+	var g := m._grid
+	var gx := m._gsx
+	var gy := m._gsy
 	for p in coarse.keys():
 		var q: Vector3i = p
 		var v: Array = coarse[q]
-		var col: Color = v[0]
-		var glow := bool(v[1])
-		var part := str(v[2])
-		var mat := str(mats.get(col.to_html(false), ""))
 		var ox0 := not coarse.has(q + Vector3i(-1, 0, 0))
 		var ox1 := not coarse.has(q + Vector3i(1, 0, 0))
 		var oy0 := not coarse.has(q + Vector3i(0, -1, 0))
 		var oy1 := not coarse.has(q + Vector3i(0, 1, 0))
 		var oz0 := not coarse.has(q + Vector3i(0, 0, -1))
 		var oz1 := not coarse.has(q + Vector3i(0, 0, 1))
+		if not (ox0 or ox1 or oy0 or oy1 or oz0 or oz1):
+			interior[q] = true
+			for a in range(R):
+				for b in range(R):
+					var base := m.gidx(Vector3i(q.x * R + a, q.y * R + b, q.z * R))
+					for c in range(R):
+						g[base + c] = 1
+			continue
+		var col: Color = v[0]
+		var glow := bool(v[1])
+		var part := str(v[2])
+		var mat := str(mats.get(col.to_html(false), ""))
 		var thick := 6 - int(ox0) - int(ox1) - int(oy0) - int(oy1) - int(oz0) - int(oz1)
 		var rounds := part in ROUND and not glow and thick >= 3
 		var flat := part in ROUND_FLAT
-		var exposed := ox0 or ox1 or oy0 or oy1 or oz0 or oz1
+		# Le dessous des pieds reste à plat.
+		var ry0 := oy0 and not flat and q.y > 0
+		var ry1 := oy1 and not flat
 		for a in range(R):
+			var dx := mini(a if ox0 else 99, R - 1 - a if ox1 else 99)
 			for b in range(R):
+				var dy := mini(b if ry0 else 99, R - 1 - b if ry1 else 99)
+				var vy := mini(b if oy0 else 99, R - 1 - b if oy1 else 99) ## distance visible (pieds compris)
+				var base := m.gidx(Vector3i(q.x * R + a, q.y * R + b, q.z * R))
 				for c in range(R):
+					var dz := mini(c if oz0 else 99, R - 1 - c if oz1 else 99)
+					if rounds:
+						# Les deux plus petites distances aux faces exposées.
+						var d1 := mini(dx, mini(dy, dz))
+						var d2 := dx + dy + dz - d1 - maxi(dx, maxi(dy, dz))
+						if d2 < 99 and d1 + d2 <= cut:
+							continue
+					g[base + c] = 1
+					if mini(dx, mini(vy, dz)) >= band:
+						continue ## au cœur du cube : plein, jamais vu
 					var f := Vector3i(q.x * R + a, q.y * R + b, q.z * R + c)
 					fine[f] = [_grain(col, mat, f, R), glow, part, mat]
-					if not exposed:
-						continue
-					var nx := (a < band and ox0) or (a >= R - band and ox1)
-					var nz := (c < band and oz0) or (c >= R - band and oz1)
-					var ny := (b < band and oy0) or (b >= R - band and oy1)
-					if nx or ny or nz:
-						near[f] = true
-					# Près d'une face exposée : candidat à l'arrondi.
-					if rounds and ((a < depth and ox0) or (a >= R - depth and ox1) or (c < depth and oz0) or (c >= R - depth and oz1) \
-							or (not flat and ((b < depth and oy0 and q.y > 0) or (b >= R - depth and oy1)))):
-						erodable[f] = flat
-	m.vox = fine
+					near.append(f)
 	m.res = R
-	_erode(m, erodable, depth)
+	m._interior = interior
+	m._ish = sh
 	for k in m.pivots.keys():
 		m.pivots[k] = (m.pivots[k] as Vector3) * float(R) + Vector3.ONE * (float(R) - 1.0) * 0.5
-	for f in _smooth_head(m, sk):
-		near[f] = true
+	near.append_array(_smooth_head(m, sk))
 	if str(info["trait"]) == "ears":
-		for f in _ears(m, info):
-			near[f] = true
+		near.append_array(_ears(m, info))
 	# La surface : les cubes fins qui ont un voisin vide.
 	var shell: Array = []
-	for p in near.keys():
+	var seen := PackedByteArray()
+	seen.resize(g.size())
+	for p in near:
 		var f: Vector3i = p
-		if not m.vox.has(f):
+		var i := m.gidx(f)
+		if seen[i] == 1 or g[i] == 0 or not fine.has(f):
 			continue
-		for d in DIRS:
-			if not m.vox.has(f + (d as Vector3i)):
-				shell.append(f)
-				break
+		seen[i] = 1
+		if g[i + gx] == 0 or g[i - gx] == 0 or g[i + gy] == 0 or g[i - gy] == 0 or g[i + 1] == 0 or g[i - 1] == 0:
+			shell.append(f)
 	m._shell = shell
-	_plates(m, shell)
-	_pleats(m, shell)
-	_stitches(m, shell)
-	_edges(m, shell)
+	_pass_materials(m, shell)
 	_face(m, info)
-	if bool(info.get("hood", false)):
-		_hood(m, info, shell)
-	_hems(m, shell)
-	_jewels(m, info, shell)
-	_overhangs(m, shell)
+	var hood := bool(info.get("hood", false))
+	if hood:
+		_hood_shape(m, info)
+	_jewels(m, info)
+	_pass_finish(m, shell, info, hood)
 
 
-## Arrondi des arêtes vives : à chaque passe, un cube fin exposé sur deux axes (ou trois) disparaît. Le buste,
-## la robe, les jambes et la cape n'ont que les axes horizontaux.
-static func _erode(m: HeroModel, erodable: Dictionary, passes: int) -> void:
-	for i in range(passes):
-		var gone: Array = []
-		for p in erodable.keys():
-			var f: Vector3i = p
-			if not m.vox.has(f):
-				continue
-			var n := 0
-			if not m.vox.has(f + Vector3i(1, 0, 0)) or not m.vox.has(f + Vector3i(-1, 0, 0)):
-				n += 1
-			if not m.vox.has(f + Vector3i(0, 0, 1)) or not m.vox.has(f + Vector3i(0, 0, -1)):
-				n += 1
-			if not bool(erodable[f]) and (not m.vox.has(f + Vector3i(0, 1, 0)) or (not m.vox.has(f + Vector3i(0, -1, 0)) and f.y > 0)):
-				n += 1
-			if n >= 2:
-				gone.append(f)
-		for f in gone:
-			m.vox.erase(f)
-			erodable.erase(f)
+## Grille d'occupation du modèle fin (voir HeroModel._grid), vide : le découpage la remplit (cubes fins, cœur des
+## cubes, intérieur des cubes grossiers entourés). Marge pour la tête lisse, les oreilles et le nez.
+static func _make_grid(m: HeroModel, coarse: Dictionary, R: int) -> void:
+	var lo := Vector3i(1 << 20, 1 << 20, 1 << 20)
+	var hi := -lo
+	for p in coarse.keys():
+		var q: Vector3i = p
+		lo = Vector3i(mini(lo.x, q.x), mini(lo.y, q.y), mini(lo.z, q.z))
+		hi = Vector3i(maxi(hi.x, q.x), maxi(hi.y, q.y), maxi(hi.z, q.z))
+	# La tête (refaite à part) et les oreilles peuvent dépasser des cubes grossiers restants.
+	lo = Vector3i(mini(lo.x, -6), mini(lo.y, 0), mini(lo.z, -6))
+	hi = Vector3i(maxi(hi.x, 6), maxi(hi.y, 24), maxi(hi.z, 6))
+	m._gorg = lo * R - Vector3i(2, 2, 2)
+	m._gdim = (hi - lo + Vector3i.ONE) * R + Vector3i(4, 4, 4)
+	m._gsx = m._gdim.z
+	m._gsy = m._gdim.x * m._gdim.z
+	m._grid = PackedByteArray()
+	m._grid.resize(m._gdim.x * m._gdim.y * m._gdim.z)
 
 
 static func _hash(f: Vector3i) -> int:
@@ -195,7 +213,7 @@ static func _grain(c: Color, mat: String, f: Vector3i, R: int) -> Color:
 # ---------------------------------------------------------------- outils (repère fin)
 
 static func front(m: HeroModel, x: int, y: int) -> int:
-	for z in range(-40, 41):
+	for z in range(-28, 41):
 		if m.vox.has(Vector3i(x, y, z)):
 			return z
 	return 99
@@ -215,6 +233,10 @@ static func _put_f(m: HeroModel, x: int, y: int, z: int, c: Color, glow: bool = 
 	var old: Array = m.vox.get(q, [])
 	var pt := part if part != "" else (str(old[2]) if old.size() > 2 else "head")
 	var mt := mat if mat != "" else (str(old[3]) if old.size() > 3 else "")
+	if old.is_empty() and not m._grid.is_empty():
+		var gi := m.gidx(q)
+		if gi >= 0:
+			m._grid[gi] = 1
 	if old.size() > 4:
 		m.vox[q] = [c, glow, pt, mt, old[4]] ## garde la normale lisse
 	else:
@@ -333,6 +355,7 @@ static func _smooth_head(m: HeroModel, sk: Array) -> Array:
 					# Normale lisse : celle de l'ellipsoïde (pas celle des faces des cubes, en escalier).
 					var nrm := Vector3(dx / rx, dy / ry, dz / (rzf if float(z) < cz else rzb)).normalized()
 					m.vox[f] = [sk[1], false, "head", "skin", nrm]
+					m._grid[m.gidx(f)] = 1
 					made.append(f)
 	return made
 
@@ -361,50 +384,17 @@ static func _ears(m: HeroModel, info: Dictionary) -> Array:
 	return made
 
 
-## Capuche : ouverture arrondie, doublure dans l'ombre, bord éclairé, plis, mèches qui s'échappent.
-static func _hood(m: HeroModel, info: Dictionary, shell: Array) -> void:
+## Capuche (formes) : ouverture arrondie, mèches qui s'échappent sur le front et le long des joues. Les couleurs
+## (doublure, bord éclairé, plis) viennent avec la dernière passe (_pass_finish).
+static func _hood_shape(m: HeroModel, info: Dictionary) -> void:
 	var o: Array = info["outfit"]
 	var hr: Array = info["hair"]
-	var axis := float(RES) * 0.5 - 0.5
 	# Coins de l'ouverture comblés : un ovale plutôt qu'un rectangle.
 	for c in [[9, 87], [9, 86], [9, 85], [8, 87], [8, 86], [7, 87], [9, 64], [9, 65], [8, 64]]:
 		for x in _pair(int(c[0])):
 			var z := front(m, x, int(c[1]))
 			if z != 99 and _mat_at(m, x, int(c[1]), z) == "skin":
 				_put_f(m, x, int(c[1]), z, o[0], false, "cloth")
-	var rim := {}
-	for q in shell:
-		var f: Vector3i = q
-		if not m.vox.has(f):
-			continue
-		var v: Array = m.vox[f]
-		if str(v[2]) != "head" or str(v[3]) != "cloth" or f.y < 62 or f.z > 3:
-			continue
-		for d in [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, -1, 0), Vector3i(0, 0, -1)]:
-			var nv: Array = m.vox.get(f + (d as Vector3i), [])
-			if not nv.is_empty() and str(nv[3]) in ["skin", "hair"] and str(nv[2]) == "head":
-				rim[f] = true
-	# Doublure : l'intérieur de la capuche, dans l'ombre autour du visage ; le bord, éclairé.
-	for q in shell:
-		var f: Vector3i = q
-		if not m.vox.has(f):
-			continue
-		var v: Array = m.vox[f]
-		if str(v[2]) == "head" and str(v[3]) == "cloth" and f.z <= 3 and absf(float(f.x) - axis) <= 15.0 and f.y >= 62 and f.y <= 92:
-			m.vox[f] = [o[0].darkened(0.25) if not rim.has(f) else o[2].lightened(0.12), false, "head", "cloth"]
-	# Plis : de longs traits qui descendent du sommet vers la nuque, ombre puis arête claire.
-	for q in shell:
-		var f: Vector3i = q
-		if not m.vox.has(f):
-			continue
-		var v: Array = m.vox[f]
-		if str(v[2]) != "head" or str(v[3]) != "cloth" or f.y < 66 or f.z < 6:
-			continue
-		var t := posmod(f.x + 80, 9)
-		if t <= 1:
-			m.vox[f] = [(v[0] as Color).darkened(0.24), false, "head", "cloth"]
-		elif t == 2:
-			m.vox[f] = [(v[0] as Color).lightened(0.12), false, "head", "cloth"]
 	# Mèches : sur le front (de longueurs inégales, avec un reflet) et le long des joues.
 	var bottom := [84, 82, 85, 83, 84, 82, 85, 83, 70, 66]
 	for side in [0, 1]:
@@ -422,171 +412,167 @@ static func _hood(m: HeroModel, info: Dictionary, shell: Array) -> void:
 				_put_f(m, x, y, z, c, false, "hair")
 
 
-# ---------------------------------------------------------------- liserés, armure, plis, coutures, ombres
+# ---------------------------------------------------------------- passes de couleur (cubes de surface)
 
-## Liserés brodés : sur la couleur du liseré, un motif fin (chevrons).
-static func _hems(m: HeroModel, shell: Array) -> void:
-	for q in shell:
-		var f: Vector3i = q
-		if not m.vox.has(f):
-			continue
-		var v: Array = m.vox[f]
-		if str(v[3]) != "trim":
-			continue
-		var pat := posmod(f.x + f.y, 6) == 0 or posmod(f.x - f.y, 6) == 0
-		m.vox[f] = [(v[0] as Color).lightened(0.3) if pat else (v[0] as Color).darkened(0.08), v[1], v[2], "trim"]
-
-
-## Armure de métal du buste : des lames horizontales (un trait sombre, un bord clair au-dessus), des rivets
-## aux extrémités ; les épaulières de métal prennent un bord clair et une rangée de rivets.
-static func _plates(m: HeroModel, shell: Array) -> void:
+## Première passe, avant le visage :
+## - armure de métal du buste : des lames horizontales (un trait sombre, un bord clair au-dessus), des rivets aux
+##   extrémités ; épaulières de métal bordées de clair, une rangée de rivets ;
+## - tranchants : le métal des armes brille sur ses arêtes ;
+## - plis de la robe : rayonnants, sombres au creux et clairs sur l'arête, du bas jusqu'à la taille ;
+## - coutures du cuir : un trait clair en pointillés au milieu de la ceinture et au revers des bottes.
+static func _pass_materials(m: HeroModel, shell: Array) -> void:
 	var R := RES
 	var axis := float(R) * 0.5 - 0.5
 	for q in shell:
 		var f: Vector3i = q
-		if not m.vox.has(f):
-			continue
 		var v: Array = m.vox[f]
-		if str(v[3]) != "metal" or bool(v[1]):
+		if bool(v[1]):
 			continue
+		var mat := str(v[3])
 		var part := str(v[2])
 		var c: Color = v[0]
-		if part == "body" and f.y >= 9 * R and f.y < 15 * R:
-			var band := posmod(f.y - 9 * R, 2 * R)
-			if band == 0:
-				c = c.darkened(0.3)
-				if absf(float(f.x) - axis) >= 12.0 and posmod(f.x + f.z, 3) == 0:
-					c = Color(1, 1, 1).lerp(v[0], 0.3) ## rivet
-			elif band == 1:
-				c = c.lightened(0.16)
-		elif part == "arms" and f.y >= 12 * R:
-			if not m.vox.has(f + Vector3i(0, -1, 0)):
-				c = c.lightened(0.22) ## bord de l'épaulière
-			elif f.y == 13 * R + 2 and posmod(f.x + f.z, 3) == 0:
-				c = Color(1, 1, 1).lerp(c, 0.35)
-		m.vox[f] = [c, v[1], part, "metal"]
+		match mat:
+			"metal":
+				if part == "body" and f.y >= 9 * R and f.y < 15 * R:
+					var band := posmod(f.y - 9 * R, 2 * R)
+					if band == 0:
+						c = c.darkened(0.3)
+						if absf(float(f.x) - axis) >= 12.0 and posmod(f.x + f.z, 3) == 0:
+							c = Color(1, 1, 1).lerp(v[0], 0.3) ## rivet
+					elif band == 1:
+						c = c.lightened(0.16)
+				elif part == "arms" and f.y >= 12 * R:
+					if not m.solid(f + Vector3i(0, -1, 0)):
+						c = c.lightened(0.22) ## bord de l'épaulière
+					elif f.y == 13 * R + 2 and posmod(f.x + f.z, 3) == 0:
+						c = Color(1, 1, 1).lerp(c, 0.35)
+				elif part == "hand":
+					var n := 0
+					for d in DIRS:
+						if not m.solid(f + (d as Vector3i)):
+							n += 1
+					if n >= 3:
+						c = c.lightened(0.3)
+				else:
+					continue
+			"cloth":
+				if part != "body" or f.y > 10 * R:
+					continue
+				var ang := atan2(float(f.z) - axis, float(f.x) - axis)
+				var t := fposmod(ang / TAU * 26.0 + float(f.y) * 0.012, 1.0)
+				if t < 0.14:
+					c = c.darkened(0.32)
+				elif t < 0.24:
+					c = c.darkened(0.12)
+				elif t < 0.36:
+					c = c.lightened(0.16)
+				else:
+					continue
+			"leather":
+				var belt := part == "body" and f.y == 10 * R + R / 2
+				var cuff := part == "legs" and not m.solid(f + Vector3i(0, 1, 0))
+				if (belt or cuff) and posmod(f.x + f.z, 4) < 2:
+					c = c.lightened(0.34)
+				else:
+					continue
+			_:
+				continue
+		m.vox[f] = [c, v[1], part, mat] if v.size() < 5 else [c, v[1], part, mat, v[4]]
 
 
-## Plis de la robe : des plis rayonnants, sombres au creux et clairs sur l'arête, du bas jusqu'à la taille.
-static func _pleats(m: HeroModel, shell: Array) -> void:
+## Dernière passe :
+## - capuche : doublure dans l'ombre autour du visage, bord éclairé, plis qui descendent du sommet vers la nuque ;
+## - liserés brodés : un motif fin (chevrons) ;
+## - gantelets : des rivets sur les phalanges ;
+## - ombres portées : une face sous un surplomb (bord de la cuirasse, épaulières, capuche sur les épaules)
+##   s'assombrit.
+static func _pass_finish(m: HeroModel, shell: Array, info: Dictionary, hood: bool) -> void:
 	var R := RES
 	var axis := float(R) * 0.5 - 0.5
-	for q in shell:
-		var f: Vector3i = q
-		if not m.vox.has(f):
-			continue
-		var v: Array = m.vox[f]
-		if str(v[2]) != "body" or str(v[3]) != "cloth" or f.y > 10 * R or bool(v[1]):
-			continue
-		var ang := atan2(float(f.z) - axis, float(f.x) - axis)
-		var t := fposmod(ang / TAU * 26.0 + float(f.y) * 0.012, 1.0)
-		var c: Color = v[0]
-		if t < 0.14:
-			c = c.darkened(0.32)
-		elif t < 0.24:
-			c = c.darkened(0.12)
-		elif t < 0.36:
-			c = c.lightened(0.16)
-		m.vox[f] = [c, v[1], v[2], v[3]]
-
-
-## Coutures du cuir : un trait clair en pointillés au milieu de la ceinture et au revers des bottes.
-static func _stitches(m: HeroModel, shell: Array) -> void:
-	var R := RES
-	for q in shell:
-		var f: Vector3i = q
-		if not m.vox.has(f):
-			continue
-		var v: Array = m.vox[f]
-		if str(v[3]) != "leather" or bool(v[1]):
-			continue
-		var belt := str(v[2]) == "body" and f.y == 10 * R + R / 2
-		var cuff := str(v[2]) == "legs" and not m.vox.has(f + Vector3i(0, 1, 0))
-		if (belt or cuff) and posmod(f.x + f.z, 4) < 2:
-			m.vox[f] = [(v[0] as Color).lightened(0.34), v[1], v[2], v[3]]
-
-
-## Tranchants : le métal des armes brille sur ses arêtes.
-static func _edges(m: HeroModel, shell: Array) -> void:
-	var lit: Array = []
-	for q in shell:
-		var f: Vector3i = q
-		if not m.vox.has(f):
-			continue
-		var v: Array = m.vox[f]
-		if str(v[3]) != "metal" or not str(v[2]).begins_with("hand") and not str(v[2]).begins_with("wpn"):
-			continue
-		var n := 0
-		for d in DIRS:
-			if not m.vox.has(f + (d as Vector3i)):
-				n += 1
-		if n >= 3:
-			lit.append(f)
-	for f in lit:
-		var v: Array = m.vox[f]
-		m.vox[f] = [(v[0] as Color).lightened(0.3), v[1], v[2], v[3]]
-
-
-## Pièces d'équipement : la gemme d'un plastron de métal (cuirasse) brille au centre de la poitrine, dans sa
-## monture ; les gantelets prennent des rivets sur les phalanges.
-static func _jewels(m: HeroModel, info: Dictionary, shell: Array) -> void:
+	var o: Array = info["outfit"]
 	var gear: Dictionary = info.get("gear", {})
-	if gear.has("armor") and str((gear["armor"] as Dictionary).get("t", "")) == "cuirasse":
-		var gem := Color(str((gear["armor"] as Dictionary).get("g", "f2c46b")))
-		# Gemme taillée 4 × 4 : reflet en haut à gauche, facettes, ombre en bas à droite.
-		var grid := [
-			[gem.lightened(0.7), gem.lightened(0.35), gem.lightened(0.2), gem],
-			[gem.lightened(0.35), gem.lightened(0.1), gem, gem.darkened(0.15)],
-			[gem.lightened(0.15), gem, gem.darkened(0.15), gem.darkened(0.3)],
-			[gem, gem.darkened(0.2), gem.darkened(0.35), gem.darkened(0.45)],
-		]
-		var top := 54
-		for r in range(4):
-			for c in range(4):
-				var x := c
-				var y := top - r
-				var z := front(m, x, y)
-				if z != 99 and str(_at(m, x, y, z)[2]) == "body":
-					_put_f(m, x, y, z, grid[r][c], true, "gem")
-		# La monture : un anneau sombre autour, des griffes claires aux coins.
-		for y in range(top - 4, top + 2):
-			for x in range(-1, 5):
-				if y > top - 4 and y < top + 1 and x >= 0 and x <= 3:
-					continue
-				var z2 := front(m, x, y)
-				if z2 == 99 or _mat_at(m, x, y, z2) != "metal":
-					continue
-				var corner := (x == -1 or x == 4) and (y == top - 4 or y == top + 1)
-				var base: Color = _at(m, x, y, z2)[0]
-				_put_f(m, x, y, z2, Color(1, 1, 1).lerp(base, 0.3) if corner else base.darkened(0.4))
-	if gear.has("hands") and str((gear["hands"] as Dictionary).get("t", "")) == "gantelets":
-		var R := RES
-		for q in shell:
-			var f: Vector3i = q
-			if not m.vox.has(f):
-				continue
-			var v: Array = m.vox[f]
-			if str(v[2]) == "arms" and str(v[3]) == "metal" and f.y >= 7 * R and f.y < 9 * R and posmod(f.y, 3) == 0 \
-					and posmod(f.x + f.z, 3) == 0 and not m.vox.has(f + Vector3i(0, 0, -1)):
-				m.vox[f] = [Color(1, 1, 1).lerp(v[0], 0.4), v[1], v[2], v[3]]
-
-
-## Ombres portées : une face sous un surplomb (bord de la cuirasse, épaulières, capuche sur les épaules)
-## s'assombrit.
-static func _overhangs(m: HeroModel, shell: Array) -> void:
-	var dark := []
+	var gauntlets := gear.has("hands") and str((gear["hands"] as Dictionary).get("t", "")) == "gantelets"
+	var lining: Color = o[0].darkened(0.25)
+	var edge: Color = o[2].lightened(0.12)
+	var g := m._grid
+	var gx := m._gsx
+	var gy := m._gsy
+	var sides := PackedInt32Array([gx, -gx, 1, -1])
+	var rim_dirs := [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, -1, 0), Vector3i(0, 0, -1)]
 	for q in shell:
 		var f: Vector3i = q
 		if not m.vox.has(f):
 			continue
 		var v: Array = m.vox[f]
-		if bool(v[1]) or str(v[3]) in ["skin", "hair"]:
-			continue
-		for d in [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1)]:
-			var side: Vector3i = f + (d as Vector3i)
-			if not m.vox.has(side) and (m.vox.has(side + Vector3i(0, 1, 0)) or m.vox.has(side + Vector3i(0, 2, 0))):
-				dark.append(f)
-				break
-	for f in dark:
-		var v: Array = m.vox[f]
-		m.vox[f] = [(v[0] as Color).darkened(0.16), v[1], v[2], v[3]]
+		var c: Color = v[0]
+		var glow := bool(v[1])
+		var part := str(v[2])
+		var mat := str(v[3])
+		var changed := false
+		if hood and part == "head" and mat == "cloth" and f.y >= 62:
+			if f.z <= 3 and absf(float(f.x) - axis) <= 15.0 and f.y <= 92:
+				var rim := false
+				for d in rim_dirs:
+					var nv: Array = m.vox.get(f + (d as Vector3i), [])
+					if not nv.is_empty() and str(nv[3]) in ["skin", "hair"] and str(nv[2]) == "head":
+						rim = true
+						break
+				c = edge if rim else lining
+				changed = true
+			elif f.y >= 66 and f.z >= 6:
+				var t := posmod(f.x + 80, 9)
+				if t <= 1:
+					c = c.darkened(0.24)
+					changed = true
+				elif t == 2:
+					c = c.lightened(0.12)
+					changed = true
+		elif mat == "trim":
+			c = c.lightened(0.3) if (posmod(f.x + f.y, 6) == 0 or posmod(f.x - f.y, 6) == 0) else c.darkened(0.08)
+			changed = true
+		elif gauntlets and part == "arms" and mat == "metal" and f.y >= 7 * R and f.y < 9 * R and posmod(f.y, 3) == 0 \
+				and posmod(f.x + f.z, 3) == 0 and g[m.gidx(f) - 1] == 0:
+			c = Color(1, 1, 1).lerp(c, 0.4)
+			changed = true
+		if not glow and mat != "skin" and mat != "hair":
+			var gi := m.gidx(f)
+			for d in sides:
+				var sd := gi + d
+				if g[sd] == 0 and (g[sd + gy] == 1 or g[sd + 2 * gy] == 1):
+					c = c.darkened(0.16)
+					changed = true
+					break
+		if changed:
+			m.vox[f] = [c, glow, part, mat] if v.size() < 5 else [c, glow, part, mat, v[4]]
+
+
+## La gemme d'un plastron de métal (cuirasse) : taillée 4 × 4, au centre de la poitrine, dans sa monture à griffes.
+static func _jewels(m: HeroModel, info: Dictionary) -> void:
+	var gear: Dictionary = info.get("gear", {})
+	if not (gear.has("armor") and str((gear["armor"] as Dictionary).get("t", "")) == "cuirasse"):
+		return
+	var gem := Color(str((gear["armor"] as Dictionary).get("g", "f2c46b")))
+	# Reflet en haut à gauche, facettes, ombre en bas à droite.
+	var grid := [
+		[gem.lightened(0.7), gem.lightened(0.35), gem.lightened(0.2), gem],
+		[gem.lightened(0.35), gem.lightened(0.1), gem, gem.darkened(0.15)],
+		[gem.lightened(0.15), gem, gem.darkened(0.15), gem.darkened(0.3)],
+		[gem, gem.darkened(0.2), gem.darkened(0.35), gem.darkened(0.45)],
+	]
+	var top := 54
+	for r in range(4):
+		for c in range(4):
+			var z := front(m, c, top - r)
+			if z != 99 and str(_at(m, c, top - r, z)[2]) == "body":
+				_put_f(m, c, top - r, z, grid[r][c], true, "gem")
+	# La monture : un anneau sombre autour, des griffes claires aux coins.
+	for y in range(top - 4, top + 2):
+		for x in range(-1, 5):
+			if y > top - 4 and y < top + 1 and x >= 0 and x <= 3:
+				continue
+			var z2 := front(m, x, y)
+			if z2 == 99 or _mat_at(m, x, y, z2) != "metal":
+				continue
+			var corner := (x == -1 or x == 4) and (y == top - 4 or y == top + 1)
+			var base: Color = _at(m, x, y, z2)[0]
+			_put_f(m, x, y, z2, Color(1, 1, 1).lerp(base, 0.3) if corner else base.darkened(0.4))

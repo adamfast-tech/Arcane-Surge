@@ -49,14 +49,26 @@ l'affine. Ensuite seulement, la surface est calculée.
   et d'écritures pixel par pixel. Les sous-échantillons des cubes non tournés sont précalculés, et les contours ne
   parcourent que la zone dessinée.
 
-| Mesures (ordinateur, natif) | Avant | Après |
-|---|---|---|
-| Image d'un modèle habituel | 2,5 ms | 1,4 ms |
-| Image du héros fin (repos / sort) | — | 28 à 44 ms |
-| Construction du héros fin | 6 ms | 0,4 s (une fois) |
+| Mesures (ordinateur, natif) | Origine | ×4 avant optimisation | Maintenant |
+|---|---|---|---|
+| Image d'un modèle habituel | 2,5 ms | 1,4 ms | 0,6 ms |
+| Image du héros fin (repos / sort) | — | 28 à 44 ms | 11 à 17 ms |
+| Construction du héros fin | 6 ms | 0,4 à 0,6 s | 0,2 s (une fois) |
 
-Les cubes fins se dessinent avec 2 × 2 sous-échantillons au lieu de 3 × 3 (aucun trou, à tout angle). Le rendu
-du héros fin reste à optimiser : sur téléphone, environ 4 fois ces temps.
+Optimisations :
+- **Rendu.** Surface rangée par partie en tableaux compacts, avec palette. Couleurs ombrées calculées une fois
+  par (couleur, éclairage, contre-jour, arme). Empreinte d'un cube calculée d'un coup (au plus 2 colonnes), cadre
+  de la zone dessinée tenu par cube. Contour extérieur en deux balayages (distance) au lieu d'une passe par pixel
+  d'épaisseur.
+- **Construction.**
+  - Les cubes grossiers entourés ne sont pas découpés (`_interior`).
+  - Seuls les cubes fins à moins de deux cubes d'une face exposée existent en mémoire ; les autres ne comptent que
+    dans une grille d'occupation (`_grid`), qui sert aussi à trouver la surface et ses normales.
+  - L'arrondi se décide au découpage : un cube fin part si ses deux plus petites distances aux faces exposées
+    font au plus 1.
+  - Les retouches de couleur tiennent en deux passes sur la surface.
+- **Fluidité.** Une image qui a coûté plus d'une image d'écran retarde la suivante d'autant (au plus 3), pour que
+  l'écran reste fluide pendant que les angles se préparent.
 
 - **Cache.** Le héros fin garde au plus 160 images en cache (≈ 16 Mo), contre 600 pour les autres modèles.
 - **Affichage inchangé.** Les écrans dessinent l'image dans le même cadre (`HeroModel.W × H` fois l'échelle) : rien
