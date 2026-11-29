@@ -249,8 +249,8 @@ static func _mirror(x: int) -> int:
 # Rangées fines : la tête va de 64 à 91, l'ouverture de la capuche de 64 à 87 et sur dix colonnes de chaque côté
 # de l'axe (k 0 à 9). Yeux 76-80, sourcils 81-83, nez 69-75, bouche 64-66.
 
-## Visage : des yeux en amande (cils, blanc, iris lumineux, pupille, reflet, paupière), des sourcils arqués, un nez
-## en relief avec ses narines, des lèvres, du rose aux joues.
+## Visage, dans un style doux de JRPG : de grands yeux colorés (cils en haut, iris en dégradé, pupille, reflet),
+## des sourcils courts et clairs, un nez suggéré d'une ombre, une petite bouche souriante, du rose aux joues.
 static func _face(m: HeroModel, info: Dictionary) -> void:
 	var sk: Array = info["skin"]
 	var hr: Array = info["hair"]
@@ -266,71 +266,42 @@ static func _face(m: HeroModel, info: Dictionary) -> void:
 				var mt := _mat_at(m, x, y, z)
 				if mt == "skin" or (mt in ["", "trim"] and (_at(m, x, y, z)[0] as Color).to_html(false) != SCAR):
 					_put_f(m, x, y, z, base, false, "skin")
-	var brow: Color = base.lerp(hr[0].lerp(LASH, 0.4), 0.8)
-	var iris_d := eyes.darkened(0.45)
-	var pupil := eyes.darkened(0.8)
+	var brow: Color = base.lerp(hr[0], 0.55)
+	var lash: Color = LASH.lerp(hr[0], 0.3)
+	var top := eyes.darkened(0.35)
+	var pupil := eyes.darkened(0.6)
+	var low := eyes.lightened(0.28)
+	# Un œil de 4 × 4, vu de gauche à droite à l'écran (le reflet du même côté pour les deux yeux).
+	var eye := [
+		[lash, lash, lash, lash],
+		[top, Color(1, 1, 1), top, top],
+		[eyes, pupil, pupil, eyes],
+		[low, low, eyes, low],
+	]
 	for side in [0, 1]:
-		# Sourcils arqués, qui remontent vers la tempe.
-		for c in [[2, 81], [3, 82], [4, 82], [5, 83], [6, 83]]:
-			_skin_px(m, _col(side, int(c[0])), int(c[1]), brow)
-		_skin_px(m, _col(side, 7), 83, base.lerp(brow, 0.5))
-		# Trait de cils, et le coin extérieur qui s'étire (l'amande).
-		for k in range(2, 7):
-			_skin_px(m, _col(side, k), 80, LASH)
-		_skin_px(m, _col(side, 7), 81, LASH.lerp(base, 0.25))
-		_skin_px(m, _col(side, 1), 79, LASH.lerp(base, 0.55))
-		# L'œil : le haut dans l'ombre de la paupière, la pupille, le reflet, le blanc de part et d'autre.
-		var rows := {
-			79: [SCLERA.darkened(0.18), iris_d, pupil, iris_d, SCLERA.darkened(0.25)],
-			78: [SCLERA.darkened(0.04), Color(1, 1, 1), pupil, eyes, SCLERA.darkened(0.08)],
-			77: [SCLERA.darkened(0.1), eyes.lightened(0.25), eyes, eyes.lightened(0.3), SCLERA.darkened(0.14)],
-		}
-		for y in rows.keys():
-			var cs: Array = rows[y]
-			for i in range(5):
-				var k := 2 + i
-				var c: Color = cs[i]
-				var lit := i >= 1 and i <= 3
-				_skin_px(m, _col(side, k), int(y), c, lit)
-		# Paupière du bas, ombre sous l'œil.
-		for k in [3, 4, 5]:
-			_skin_px(m, _col(side, k), 76, base.darkened(0.12))
-		_skin_px(m, _col(side, 2), 76, base.darkened(0.05))
-		_skin_px(m, _col(side, 6), 76, base.darkened(0.05))
-		for k in [3, 4, 5]:
-			_skin_px(m, _col(side, k), 75, base.darkened(0.04))
+		# Colonnes de l'œil, de gauche à droite à l'écran : k 5 à 2 pour l'œil gauche, 2 à 5 pour le droit.
+		var cols: Array = [_col(0, 5), _col(0, 4), _col(0, 3), _col(0, 2)] if side == 0 else [_col(1, 2), _col(1, 3), _col(1, 4), _col(1, 5)]
+		for r in range(4):
+			for i in range(4):
+				_skin_px(m, int(cols[i]), 80 - r, eye[r][i], r > 0)
+		# Le coin extérieur des cils, en douceur.
+		_skin_px(m, _col(side, 6), 80, lash.lerp(base, 0.5))
+		# Sourcils : courts, clairs, posés.
+		_skin_px(m, _col(side, 3), 82, brow)
+		_skin_px(m, _col(side, 4), 82, brow)
+		_skin_px(m, _col(side, 5), 82, base.lerp(brow, 0.55))
 		# Rose aux joues.
-		for c in [[5, 72], [6, 72], [7, 72], [5, 73], [6, 73]]:
-			_skin_px(m, _col(side, int(c[0])), int(c[1]), base.lerp(Color("e07a7a"), 0.18))
-		# Ombre sous les pommettes, le long de la joue.
-		for y in range(65, 71):
-			_skin_px(m, _col(side, 8), y, base.darkened(0.06))
-	# Nez : l'arête éclairée, le bout et les ailes en relief, les narines dans l'ombre.
-	for y in range(72, 76):
-		for x in _pair(0):
-			_skin_px(m, x, y, base.lightened(0.05 if y > 73 else 0.03))
-	for y in [70, 71]:
-		for k in [0, 1]:
-			for x in _pair(k):
-				var z := front(m, x, y)
-				if z != 99 and _mat_at(m, x, y, z) == "skin":
-					_put_f(m, x, y, z - 1, base.lightened(0.06) if (k == 0 and y == 71) else (base if k == 0 else base.darkened(0.04)), false, "skin", "head")
-					m._shell.append(Vector3i(x, y, z - 1))
-	for x in _pair(1):
-		_skin_px(m, x, 69, base.darkened(0.32))
+		for c in [[5, 74], [6, 74], [5, 73], [6, 73]]:
+			_skin_px(m, _col(side, int(c[0])), int(c[1]), base.lerp(Color("f08080"), 0.16))
+	# Nez : juste une petite ombre, du côté opposé à la lumière.
+	_skin_px(m, _col(1, 0), 71, base.darkened(0.1))
+	_skin_px(m, _col(1, 0), 72, base.darkened(0.05))
+	# Bouche : un petit sourire (le milieu, les coins qui remontent).
+	var smile := base.lerp(Color("b85a68"), 0.5)
 	for x in _pair(0):
-		_skin_px(m, x, 69, base.darkened(0.14))
-	# Lèvres : la fente, la lèvre du haut, la lèvre du bas plus claire, les coins qui remontent à peine.
-	for k in [0, 1, 2]:
-		for x in _pair(k):
-			_skin_px(m, x, 66, base.lerp(LIP, 0.62 if k < 2 else 0.45))
-			_skin_px(m, x, 67, base.lerp(LIP, 0.2))
-	for x in _pair(3):
-		_skin_px(m, x, 67, base.lerp(LIP, 0.3))
-	for k in [0, 1]:
-		for x in _pair(k):
-			_skin_px(m, x, 65, base.lerp(Color("c86a74"), 0.32 if k == 0 else 0.22))
-			_skin_px(m, x, 64, base.darkened(0.06))
+		_skin_px(m, x, 67, smile)
+	for x in _pair(1):
+		_skin_px(m, x, 68, base.lerp(Color("b85a68"), 0.3))
 
 
 ## La tête de peau refaite en ellipsoïde lisse à l'échelle fine (au lieu de disques empilés, qui laissaient des

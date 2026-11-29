@@ -28,10 +28,9 @@ l'affine. Ensuite seulement, la surface est calculée.
    - Armure de métal : lames horizontales avec un trait sombre et un bord clair, rivets ; épaulières bordées.
    - Robe : plis rayonnants. Cuir : coutures de la ceinture et des bottes.
    - Visage :
-     - Yeux en amande de 5 × 3 : blanc de part et d'autre, iris lumineux, pupille, reflet, haut dans l'ombre de
-       la paupière, cils étirés vers la tempe, paupière du bas.
-     - Sourcils arqués, nez en relief avec ses ailes et ses narines, lèvres (fente, lèvre du bas plus claire),
-       rose aux joues, ombre sous les pommettes.
+     - Style doux de JRPG (le visage réaliste faisait peur) : grands yeux colorés de 4 × 4 (cils en haut, iris en
+       dégradé, pupille, reflet du même côté pour les deux yeux), sourcils courts et clairs, nez suggéré d'une
+       ombre, petite bouche souriante, rose aux joues.
      - Une cicatrice reste.
    - Oreilles d'elfe effilées.
    - Capuche : ouverture arrondie, doublure dans l'ombre, bord éclairé, plis, mèches qui s'échappent.
