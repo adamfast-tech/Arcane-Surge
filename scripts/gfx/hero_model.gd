@@ -14,6 +14,7 @@ const FOOT_H := 33
 const STEPS := 48 ## angles mis en cache (7,5° chacun)
 const OUTLINE := Color("0e0a1c")
 static var fine_hero := true ## le héros du joueur en cubes fins (docs/design/50-heros-en-finesse.md)
+static var cloak_hero := true ## à capuche : le héros encapuchonné (docs/design/51-heros-encapuchonne.md)
 const IVORY := Color("e8dcc0")
 
 ## Voxels : Vector3i -> [couleur, émissif, partie, matière (mode fin)]
@@ -32,6 +33,8 @@ var _pal_flag := PackedInt32Array()
 ## 1 : cubes habituels ; 2 : héros en cubes fins (HeroFine), même taille, image deux fois plus fine (iw() × ih()).
 var res := 1
 var want_fine := true ## faux : ce héros garde les cubes habituels (vignettes, héros des autres joueurs)
+var outline_px := 0 ## épaisseur du contour extérieur (pixels de l'image) ; 0 : un cube habituel (res)
+var rim_px := 0 ## épaisseur du reflet de lune (pixels) ; 0 : la moitié d'un cube habituel
 var _shell: Array = [] ## mode fin : les cubes fins proches de la surface (les seuls à examiner pour la surface)
 var _interior: Dictionary = {} ## mode fin : cubes grossiers entièrement entourés, pleins mais non découpés
 var _ish := 0 ## mode fin : décalage (bits) du repère fin au repère grossier
@@ -338,10 +341,16 @@ func build(look: Dictionary, race: String, cls: String, cos: Dictionary = {}, ge
 	_interior = {}
 	_ish = 0
 	_grid = PackedByteArray()
+	outline_px = 0
+	rim_px = 0
 	if fine_hero and want_fine:
 		var hood := head == "capuche" and (head_mode == "" or head_mode == "hat") and gear_head != "full" and gear_head != "hood"
-		HeroFine.refine(self, {"outfit": o, "hair": hr, "skin": sk, "eyes": eyes, "trait": tr, "trim": trim, "hood": hood,
-			"gear": gear if not TENUE.has(k_tenue) else {}, "y0": y0})
+		var info := {"outfit": o, "hair": hr, "skin": sk, "eyes": eyes, "trait": tr, "trim": trim, "hood": hood,
+			"gear": gear if not TENUE.has(k_tenue) else {}, "y0": y0}
+		if hood and cloak_hero:
+			HeroCloak.build(self, info) ## le héros encapuchonné (direction artistique du personnage principal)
+		else:
+			HeroFine.refine(self, info)
 	_build_surface()
 
 
@@ -2438,7 +2447,7 @@ func render(yaw: float, pose_d: Dictionary = {}, light_id: String = "jour") -> I
 	# Reflet de lune (style des portraits, héros fin) : le bord droit de la silhouette s'éclaircit.
 	if res > 1 and HeroFine.PORTRAIT:
 		var moon: Color = rim if rim_k > 0.0 else Color("cfd8ff")
-		var thick := maxi(1, res / 2)
+		var thick := rim_px if rim_px > 0 else maxi(1, res / 2)
 		for y in range(y0, y1 + 1):
 			var ri := y * w
 			for x in range(x1, x0 - 1, -1):
@@ -2449,11 +2458,12 @@ func render(yaw: float, pose_d: Dictionary = {}, light_id: String = "jour") -> I
 					break
 	# Contour sombre autour de la silhouette, comme les sprites du jeu (aussi épais qu'un cube grossier) : la
 	# distance (en pas horizontaux et verticaux) au pixel dessiné le plus proche, en deux balayages.
-	x0 = maxi(0, x0 - res)
-	x1 = mini(w - 1, x1 + res)
-	y0 = maxi(0, y0 - res)
-	y1 = mini(h - 1, y1 + res)
-	var far := res + 1
+	var olw := outline_px if outline_px > 0 else res
+	x0 = maxi(0, x0 - olw)
+	x1 = mini(w - 1, x1 + olw)
+	y0 = maxi(0, y0 - olw)
+	y1 = mini(h - 1, y1 + olw)
+	var far := olw + 1
 	var dist := PackedInt32Array()
 	dist.resize(npx)
 	for y in range(y0, y1 + 1):
@@ -2479,7 +2489,7 @@ func render(yaw: float, pose_d: Dictionary = {}, light_id: String = "jour") -> I
 			if y < y1:
 				d = mini(d, dist[i + w] + 1)
 			dist[i] = d
-			if d <= res:
+			if d <= olw:
 				lined[i] = OUTLINE
 	var img := Image.create_from_data(w, h, false, Image.FORMAT_RGBAF, lined.to_byte_array())
 	img.convert(Image.FORMAT_RGBA8)
