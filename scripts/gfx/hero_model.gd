@@ -21,6 +21,8 @@ var vox: Dictionary = {}
 var _surface: Array = [] ## [position, normale, couleur, émissif, partie, matière]
 ## 1 : cubes habituels ; 2 : héros en cubes fins (HeroFine), même taille, image deux fois plus fine (iw() × ih()).
 var res := 1
+var want_fine := true ## faux : ce héros garde les cubes habituels (vignettes, héros des autres joueurs)
+var _shell: Array = [] ## mode fin : les cubes fins proches de la surface (les seuls à examiner pour la surface)
 var _part := "body" ## partie du corps des voxels posés (squelette des animations)
 var _keep := false ## repeindre un voxel sans changer sa partie
 ## Pivots des parties (articulations) : hanches, cou, épaules, mains, haut de la cape…
@@ -55,12 +57,14 @@ const COMPANIONS := ["brann", "sylwen", "krag", "nyx", "ignara", "ssareth"]
 
 
 ## Modèle du héros actuel (apparence, race, classe), gardé en cache.
-static func of(look: Dictionary, race: String, cls: String, cos: Dictionary = {}, gear: Dictionary = {}) -> HeroModel:
-	var key := PlayerLook.key(look, race) + "|" + cls + "|" + JSON.stringify(cos) + "|" + JSON.stringify(gear)
+## fine : faux pour garder les cubes habituels (héros des autres joueurs, petites vignettes).
+static func of(look: Dictionary, race: String, cls: String, cos: Dictionary = {}, gear: Dictionary = {}, fine: bool = true) -> HeroModel:
+	var key := PlayerLook.key(look, race) + "|" + cls + "|" + JSON.stringify(cos) + "|" + JSON.stringify(gear) + ("|f" if fine else "")
 	if not _models.has(key):
 		if _models.size() > 10:
 			_models.clear()
 		var m := HeroModel.new()
+		m.want_fine = fine
 		m.build(look, race, cls, cos, gear)
 		_models[key] = m
 	return _models[key]
@@ -311,7 +315,8 @@ func build(look: Dictionary, race: String, cls: String, cos: Dictionary = {}, ge
 	if gear.has("offhand"):
 		HeroGear.offhand(self, gear["offhand"])
 	res = 1
-	if fine_hero:
+	_shell = []
+	if fine_hero and want_fine:
 		var hood := head == "capuche" and (head_mode == "" or head_mode == "hat") and gear_head != "full" and gear_head != "hood"
 		HeroFine.refine(self, {"outfit": o, "hair": hr, "skin": sk, "eyes": eyes, "trait": tr, "trim": trim, "hood": hood,
 			"gear": gear if not TENUE.has(k_tenue) else {}})
@@ -1746,7 +1751,9 @@ func _ssareth(cls: String) -> void:
 func _build_surface() -> void:
 	_surface.clear()
 	var dirs := [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 1, 0), Vector3i(0, -1, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1)]
-	for p in vox.keys():
+	for p in (_shell if not _shell.is_empty() else vox.keys()):
+		if not vox.has(p):
+			continue
 		var q: Vector3i = p
 		var n := Vector3.ZERO
 		var exposed := false
@@ -1758,6 +1765,9 @@ func _build_surface() -> void:
 		if not exposed:
 			continue
 		var v: Array = vox[q]
+		# Normale lisse donnée (tête fine), sinon celle des faces exposées.
+		if v.size() > 4 and v[4] is Vector3:
+			n = v[4]
 		# Pièce fine (bâton, corde, lame) : ses faces opposées s'annulent ; elle garde sa couleur de base.
 		_surface.append([q, n.normalized() if n != Vector3.ZERO else Vector3.ZERO, v[0], v[1], _side_part(str(v[2]), q.x),
 			str(v[3]) if v.size() > 3 else ""])
@@ -1908,7 +1918,7 @@ func frame_pose(yaw: float, key: String, pose_d: Dictionary, light: String = "jo
 	var step := posmod(int(round(yaw / TAU * float(STEPS))), STEPS)
 	var k := "P|%s|%d|%s" % [key, step, light]
 	if not _cache.has(k):
-		if _cache.size() > (600 if res == 1 else 360):
+		if _cache.size() > (600 if res == 1 else (360 if res == 2 else 160)):
 			_cache.clear()
 		_cache[k] = render(float(step) / float(STEPS) * TAU, pose_d, light)
 	return _cache[k]
@@ -2011,7 +2021,7 @@ func frame_at(yaw: float, anim: String, f: int, light: String = "jour") -> Image
 	var step := posmod(int(round(yaw / TAU * float(STEPS))), STEPS)
 	var key := "%s|%d|%d|%s" % [anim, f, step, light]
 	if not _cache.has(key):
-		if _cache.size() > (600 if res == 1 else 360):
+		if _cache.size() > (600 if res == 1 else (360 if res == 2 else 160)):
 			_cache.clear()
 		_cache[key] = render(float(step) / float(STEPS) * TAU, PetArt.pose(pet, anim, f) if pet != "" else pose(anim, f), light)
 	return _cache[key]
@@ -2095,6 +2105,8 @@ func render(yaw: float, pose_d: Dictionary = {}, light_id: String = "jour") -> I
 	# Sous-échantillons des voxels non tournés : décalages de colonne et de profondeur, les mêmes pour tous.
 	var sub_dc := PackedFloat32Array()
 	var sub_dd := PackedFloat32Array()
+	if res > 1:
+		subs = [-0.25, 0.25] ## cubes fins : 2 × 2 sous-échantillons suffisent (aucun trou, à tout angle)
 	for ox in subs:
 		for oz in subs:
 			sub_dc.append(float(ox) * right.x + float(oz) * right.z)
@@ -2123,9 +2135,9 @@ func render(yaw: float, pose_d: Dictionary = {}, light_id: String = "jour") -> I
 					# Éclat du métal : la face tournée vers la lumière brille.
 					c = c.lerp(key.lerp(Color.WHITE, 0.5), 0.34 if lum > 0.8 else 0.16)
 			elif lum < -0.35:
-				c = c.lerp(shade, s2)
+				c = c.lerp(shade, s2 * (0.55 if mat == "skin" else 1.0))
 			elif lum < 0.05:
-				c = c.lerp(shade, s1)
+				c = c.lerp(shade, s1 * (0.4 if mat == "skin" else 1.0)) ## la peau s'ombre en douceur (visage fin)
 			if rim_k > 0.0 and nv.dot(rim_dir) > 0.62:
 				c = c.lerp(rim, rim_k)
 		elif glow and glow_k > 0.0:
@@ -2144,7 +2156,7 @@ func render(yaw: float, pose_d: Dictionary = {}, light_id: String = "jour") -> I
 			var bc := px * right.x + pz * right.z + cx
 			var bd := px * fwd.x + pz * fwd.z
 			var ri := row * w
-			for k in range(9):
+			for k in range(sub_dc.size()):
 				var col := int(floor(bc + sub_dc[k]))
 				if col < 0 or col >= w:
 					continue

@@ -266,7 +266,7 @@ func _podium() -> Control:
 		tt.px_scale = 4
 		tt.yaw = PI + (0.35 if k == 0 else (-0.35 if k == 2 else 0.0))
 		var m := HeroModel.of(row.get("look", {}) if row.get("look") is Dictionary else {}, str(row.get("race", "humain")), str(row.get("cls", "mage")),
-			row.get("cos", {}) if row.get("cos") is Dictionary else {}, row.get("gear", {}) if row.get("gear") is Dictionary else {})
+			row.get("cos", {}) if row.get("cos") is Dictionary else {}, row.get("gear", {}) if row.get("gear") is Dictionary else {}, false)
 		tt.setup_model(m)
 		stage.add_child(tt)
 		if idx == 0:

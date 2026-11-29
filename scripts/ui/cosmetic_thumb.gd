@@ -45,6 +45,7 @@ func _process(_d: float) -> void:
 func _render() -> Texture2D:
 	var slot := piece.get_slice(".", 1)
 	var m := HeroModel.new()
+	m.want_fine = false ## petite vignette : les cubes habituels suffisent (et se construisent vite)
 	m.build(Profile.look(), Profile.race(), Profile.player_class(), {slot: piece})
 	var yaw := PI + 0.35
 	if slot == "dos":
