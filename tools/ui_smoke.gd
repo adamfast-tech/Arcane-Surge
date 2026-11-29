@@ -811,6 +811,9 @@ func _run() -> void:
 	if not _boss_summons_ok():
 		quit(1)
 		return
+	if not _fx_shaders_kept_ok():
+		quit(1)
+		return
 	if not await _archives_ok():
 		quit(1)
 		return
@@ -2386,6 +2389,36 @@ func _boss_summons_ok() -> bool:
 		return false
 	print("boss : les invocations qui le dépassent reviennent le frapper (aucune coincée, aucune fusion)")
 	return true
+
+
+## Sorts enchaînés : un effet qui disparaît laisse un témoin de ses matériaux, pour que Godot ne libère pas leur
+## shader et ne le recompile pas à l'effet suivant (recompilations en rafale : page rechargée sur iPhone).
+func _fx_shaders_kept_ok() -> bool:
+	var fx := SpellFx.new()
+	root.add_child(fx)
+	var before := SpellFx.held_count()
+	fx._flash(Vector3.ZERO, 1.0, Color.ORANGE, 0.2)
+	fx._disc(Vector2.ZERO, 1.0, Color.CYAN, 0.2)
+	fx._scorch(Vector2.ZERO, 1.0, 0.2)
+	for i in range(MAX_FX_LIGHTS_TEST):
+		fx._light(Vector3.ZERO, Color.WHITE, 2.0, 1.0, 0.2)
+	var lights := 0
+	for ch in fx.get_children():
+		if ch is OmniLight3D:
+			lights += 1
+	for i in range(20):
+		fx._process(0.05)
+	var held := SpellFx.held_count() - before
+	var mats: Array = SpellFx._held.values()
+	fx.queue_free()
+	if held < 2 or lights > SpellFx.MAX_LIGHTS or fx._lights != 0 or mats.any(func(m: Variant) -> bool: return m == null):
+		push_error("effets : témoins de matériaux %d (au moins 2 attendus), lueurs %d (max %d), compteur %d" % [held, lights, SpellFx.MAX_LIGHTS, fx._lights])
+		return false
+	print("effets : chaque matériau d'effet garde son shader après l'effet (%d témoins), lueurs plafonnées à %d" % [SpellFx.held_count(), SpellFx.MAX_LIGHTS])
+	return true
+
+
+const MAX_FX_LIGHTS_TEST := 25
 
 
 ## Bestiaire, familiers et Cauchemars (docs/design/49) : paliers et fiches, familiers gagnés par les défis et la Tour,

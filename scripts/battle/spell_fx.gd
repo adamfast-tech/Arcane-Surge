@@ -7,13 +7,25 @@ extends Node3D
 ## en traits (foudre, spirale, ondes) sont ajoutés aux lignes de l'arène par collect().
 
 const TEXEL := 0.058
+const MAX_LIGHTS := 10 ## lueurs d'effets allumées en même temps, au plus
 
 var t := 0.0
 var _nodes: Array[Dictionary] = []
 var _line_fx: Array[Dictionary] = []
 var _pmesh: Dictionary = {}
+var _lights := 0 ## lueurs d'effets allumées
 var _rng := RandomNumberGenerator.new()
 var sig: SpellSig ## signatures propres à chaque sort (scripts/battle/spell_sig.gd)
+
+## Matériaux témoins, un par combinaison de réglages, gardés toute la partie. Godot libère le shader d'un
+## matériau standard dès que plus aucun matériau ne s'en sert, puis le recompile au suivant : en enchaînant les
+## sorts, les effets naissaient et mouraient si vite que plusieurs shaders étaient recompilés chaque seconde,
+## ce que Safari sur iPhone ne supporte pas longtemps (la page est rechargée). Avec un témoin vivant, chaque
+## shader n'est compilé qu'une fois.
+static var _held: Dictionary = {}
+const KEY_PROPS := ["shading_mode", "transparency", "blend_mode", "cull_mode", "depth_draw_mode", "no_depth_test",
+	"billboard_mode", "billboard_keep_scale", "vertex_color_use_as_albedo", "texture_filter", "emission_enabled",
+	"disable_receive_shadows", "disable_fog", "fixed_size", "use_point_size", "albedo_texture_force_srgb"]
 
 
 static func w3(p: Vector2, h: float = 0.0) -> Vector3:
@@ -557,6 +569,10 @@ func _scorch(pos: Vector2, r: float, dur: float) -> void:
 
 
 func _light(p: Vector3, col: Color, reach: float, energy: float, dur: float) -> void:
+	# Au-delà de quelques lueurs à la fois (sorts enchaînés), une de plus ne se voit plus mais coûte à chaque objet.
+	if _lights >= MAX_LIGHTS:
+		return
+	_lights += 1
 	var l := OmniLight3D.new()
 	l.light_color = col
 	l.omni_range = reach
@@ -710,6 +726,9 @@ func _process(delta: float) -> void:
 			_:
 				sig.animate(f, age, k, node)
 		if age >= dur:
+			if str(f["kind"]) == "light":
+				_lights -= 1
+			keep_materials(node)
 			node.queue_free()
 			_nodes.remove_at(i)
 		else:
@@ -722,6 +741,44 @@ func _process(delta: float) -> void:
 			_line_fx.remove_at(j)
 		else:
 			j += 1
+
+
+## Avant de libérer un effet : un témoin de chacun de ses matériaux reste en vie (voir _held).
+static func keep_materials(n: Node) -> void:
+	if n is GeometryInstance3D:
+		_keep((n as GeometryInstance3D).material_override)
+		var mesh: Mesh = null
+		if n is MeshInstance3D:
+			var mi := n as MeshInstance3D
+			mesh = mi.mesh
+			for si in range(mi.get_surface_override_material_count()):
+				_keep(mi.get_surface_override_material(si))
+		elif n is CPUParticles3D:
+			mesh = (n as CPUParticles3D).mesh
+		elif n is MultiMeshInstance3D and (n as MultiMeshInstance3D).multimesh != null:
+			mesh = (n as MultiMeshInstance3D).multimesh.mesh
+		if mesh != null:
+			for si in range(mesh.get_surface_count()):
+				_keep(mesh.surface_get_material(si))
+	for ch in n.get_children():
+		keep_materials(ch)
+
+
+static func _keep(m: Material) -> void:
+	if not (m is BaseMaterial3D):
+		return
+	var key := "1" if (m as BaseMaterial3D).albedo_texture != null else "0"
+	for p in KEY_PROPS:
+		key += "|" + str(m.get(p))
+	if not _held.has(key):
+		# Le matériau de l'effet lui-même (déjà rendu, donc son shader existe) ; une copie n'aurait de shader
+		# qu'une fois affichée. L'effet disparaît : plus personne ne le modifie.
+		_held[key] = m
+
+
+## Nombre de matériaux témoins (tests).
+static func held_count() -> int:
+	return _held.size()
 
 
 ## Ajoute les effets dessinés en traits aux lignes et points de l'arène.

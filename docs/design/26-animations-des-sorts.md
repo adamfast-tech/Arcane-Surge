@@ -114,6 +114,14 @@ Certains sorts gardent l'animation générique de leur phase, dont ils sont dés
 
 - **Carrés noirs.** Les particules inactives s'affichaient en carrés noirs (le billboard ignorait leur échelle nulle). Les matériaux de particules gardent désormais l'échelle (`billboard_keep_scale`).
 - **Évènement de colonne.** La simulation émet l'évènement `column` pour tous les sorts en colonne, y compris ceux sans champ `fx` : Javelot, Tir de précision, Charge, Bond.
+- **Page rechargée sur iPhone en enchaînant les sorts.** Godot libère le shader d'un matériau standard dès que
+  le dernier matériau qui s'en sert disparaît, puis le recompile au suivant. Les effets naissant et mourant sans
+  cesse, des sorts enchaînés recompilaient les mêmes shaders plusieurs fois par seconde (mesuré sur le web :
+  environ 900 compilations en deux minutes contre Gharok), et Safari sur iPhone finit par recharger la page.
+  Quand un effet disparaît, `SpellFx.keep_materials` garde un témoin de chacun de ses matériaux (un par
+  combinaison de réglages) : chaque shader n'est compilé qu'une fois par partie. Les lueurs d'effets allumées
+  en même temps sont plafonnées à 10 (`SpellFx.MAX_LIGHTS`), et les chiffres de dégâts s'effacent par paliers
+  (changer la couleur d'un `Label3D` reconstruit son maillage).
 
 ## Aperçu
 

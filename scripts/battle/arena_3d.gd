@@ -2169,6 +2169,7 @@ func _sync_portal_nodes() -> void:
 		if sim.portals.has(pn["portal"]):
 			keep.append(pn)
 		else:
+			SpellFx.keep_materials(pn["root"])
 			(pn["root"] as Node3D).queue_free()
 	_portal_nodes = keep
 	for p in sim.portals:
@@ -2970,7 +2971,11 @@ func _update_labels(delta: float) -> void:
 			l.visible = false
 			continue
 		l.position.y += delta * 0.9
-		l.modulate.a = 1.0 - age / 0.9
+		# Fondu par paliers : changer la couleur d'un Label3D reconstruit tout son maillage (nouveaux tampons
+		# graphiques), ce qui, à chaque image et pour chaque chiffre affiché, pesait lourd sur iPhone.
+		var a := ceilf((1.0 - age / 0.9) * 4.0) / 4.0
+		if not is_equal_approx(l.modulate.a, a):
+			l.modulate.a = a
 
 
 func _draw_fx(delta: float) -> void:
@@ -3144,6 +3149,7 @@ func _update_fires(delta: float) -> void:
 			spr.modulate = Color(1.3, 0.9, 0.6, 0.9)
 	for id in _fire_nodes.keys():
 		if not seen.has(id):
+			SpellFx.keep_materials(_fire_nodes[id]["root"])
 			(_fire_nodes[id]["root"] as Node3D).queue_free()
 			_fire_nodes.erase(id)
 
@@ -3203,7 +3209,9 @@ func _update_dragons(delta: float) -> void:
 		d["age"] = float(d["age"]) + delta
 		var k := float(d["age"]) / float(d["dur"])
 		if k >= 1.0:
+			SpellFx.keep_materials(d["spr"])
 			(d["spr"] as Node3D).queue_free()
+			SpellFx.keep_materials(d["shadow"])
 			(d["shadow"] as Node3D).queue_free()
 			_dragons.remove_at(i)
 			continue

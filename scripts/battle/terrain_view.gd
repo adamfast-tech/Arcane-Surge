@@ -113,6 +113,7 @@ func handle(e: Dictionary) -> bool:
 			var wn: Dictionary = _walls.get(int(e["id"]), {})
 			fx.dust(w3(e["pos"], 0.5), Vector3(float(e["hw"]), 0.5, 0.3), Color("a89878"), 50)
 			if not wn.is_empty():
+				SpellFx.keep_materials(wn["node"])
 				(wn["node"] as Node3D).queue_free()
 				_walls.erase(int(e["id"]))
 		_:
@@ -195,8 +196,10 @@ func _update_surfaces(delta: float) -> void:
 			continue
 		if str(sn["kind"]) == "braises":
 			_add_scorch((sn["mesh"] as MeshInstance3D).position, float(sn["r"]))
+		SpellFx.keep_materials(sn["mesh"])
 		(sn["mesh"] as Node3D).queue_free()
 		if sn["parts"] != null:
+			SpellFx.keep_materials(sn["parts"])
 			(sn["parts"] as Node3D).queue_free()
 		_surf.erase(id)
 
@@ -285,4 +288,6 @@ func _add_scorch(pos: Vector3, r: float) -> void:
 	add_child(mi)
 	_decals.append(mi)
 	while _decals.size() > MAX_DECALS:
-		_decals.pop_front().queue_free()
+		var dn: Node = _decals.pop_front()
+		SpellFx.keep_materials(dn)
+		dn.queue_free()
