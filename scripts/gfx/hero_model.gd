@@ -341,7 +341,7 @@ func build(look: Dictionary, race: String, cls: String, cos: Dictionary = {}, ge
 	if fine_hero and want_fine:
 		var hood := head == "capuche" and (head_mode == "" or head_mode == "hat") and gear_head != "full" and gear_head != "hood"
 		HeroFine.refine(self, {"outfit": o, "hair": hr, "skin": sk, "eyes": eyes, "trait": tr, "trim": trim, "hood": hood,
-			"gear": gear if not TENUE.has(k_tenue) else {}})
+			"gear": gear if not TENUE.has(k_tenue) else {}, "y0": y0})
 	_build_surface()
 
 
@@ -1816,7 +1816,58 @@ func _build_surface() -> void:
 		# Pièce fine (bâton, corde, lame) : ses faces opposées s'annulent ; elle garde sa couleur de base.
 		_surface.append([q, n.normalized() if n != Vector3.ZERO else Vector3.ZERO, v[0], v[1], _side_part(str(v[2]), q.x),
 			str(v[3]) if v.size() > 3 else ""])
+	if fast and HeroFine.PORTRAIT:
+		_smooth_normals()
 	_pack()
+
+
+## Normales lissées (mode fin, style des portraits) : chaque cube regarde vers les vides de son voisinage
+## (26 voisins), puis on moyenne avec ses voisins de surface. Les volumes s'ombrent en aplats doux au lieu de
+## marches. Les normales données (tête lisse) et les pièces fines (normale nulle) restent telles quelles.
+func _smooth_normals() -> void:
+	var offs := PackedInt32Array()
+	var vecs := PackedVector3Array()
+	for dy in [-1, 0, 1]:
+		for dx in [-1, 0, 1]:
+			for dz in [-1, 0, 1]:
+				if dx == 0 and dy == 0 and dz == 0:
+					continue
+				offs.append(dy * _gsy + dx * _gsx + dz)
+				vecs.append(Vector3(dx, dy, dz).normalized())
+	var at := {}
+	var raw := PackedVector3Array()
+	raw.resize(_surface.size())
+	for i in range(_surface.size()):
+		var s: Array = _surface[i]
+		var q: Vector3i = s[0]
+		at[q] = i
+		var n: Vector3 = s[1]
+		var v: Array = vox[q]
+		if n == Vector3.ZERO or (v.size() > 4 and v[4] is Vector3):
+			raw[i] = n
+			continue
+		var gi := (q.y - _gorg.y) * _gsy + (q.x - _gorg.x) * _gsx + (q.z - _gorg.z)
+		var acc := Vector3.ZERO
+		for k in range(26):
+			if _grid[gi + offs[k]] == 0:
+				acc += vecs[k]
+		raw[i] = acc.normalized() if acc != Vector3.ZERO else n
+	var dirs := [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 1, 0), Vector3i(0, -1, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1)]
+	for i in range(_surface.size()):
+		var s: Array = _surface[i]
+		var n0: Vector3 = raw[i]
+		var v: Array = vox[s[0]]
+		if n0 == Vector3.ZERO or (v.size() > 4 and v[4] is Vector3):
+			continue
+		var q: Vector3i = s[0]
+		var acc := n0 * 2.0
+		for d in dirs:
+			var j: Variant = at.get(q + (d as Vector3i))
+			if j != null:
+				var nj: Vector3 = raw[int(j)]
+				if nj.dot(n0) > 0.0:
+					acc += nj
+		s[1] = acc.normalized()
 
 
 ## Un cube (repère du modèle) est-il plein ? En mode fin, l'intérieur des cubes grossiers entourés compte.
@@ -2384,6 +2435,18 @@ func render(yaw: float, pose_d: Dictionary = {}, light_id: String = "jour") -> I
 			var t := di - gap
 			if (x + 1 < w and depth[i + 1] < t) or (x > 0 and depth[i - 1] < t) or (y + 1 < h and depth[i + w] < t) or (y > 0 and depth[i - w] < t):
 				lined[i] = buf[i].darkened(0.55)
+	# Reflet de lune (style des portraits, héros fin) : le bord droit de la silhouette s'éclaircit.
+	if res > 1 and HeroFine.PORTRAIT:
+		var moon: Color = rim if rim_k > 0.0 else Color("cfd8ff")
+		var thick := maxi(1, res / 2)
+		for y in range(y0, y1 + 1):
+			var ri := y * w
+			for x in range(x1, x0 - 1, -1):
+				if depth[ri + x] < 1e8:
+					for t in range(thick):
+						if x - t >= 0 and depth[ri + x - t] < 1e8:
+							lined[ri + x - t] = lined[ri + x - t].lerp(moon, 0.5 if t == 0 else 0.3)
+					break
 	# Contour sombre autour de la silhouette, comme les sprites du jeu (aussi épais qu'un cube grossier) : la
 	# distance (en pas horizontaux et verticaux) au pixel dessiné le plus proche, en deux balayages.
 	x0 = maxi(0, x0 - res)

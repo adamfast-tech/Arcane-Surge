@@ -11,6 +11,11 @@ extends RefCounted
 ## colonnes R/2 − 1 − k et R/2 + k. Les détails du visage sont dessinés pour R = 4.
 
 const RES := 4
+## Style des portraits des cinématiques (PortraitArt) : aplats propres (pas de grain), visage dessiné comme sur le
+## portrait (dans l'ombre de la capuche avec un regard lumineux, ou yeux à cils et blanc), col runique, pointe de
+## capuche. Le rendu y ajoute des normales lissées et le reflet de lune sur le bord droit.
+const PORTRAIT := true
+const HOOD_DARK := Color("0c0a1c") ## l'ombre au fond de la capuche, comme sur le portrait
 ## Parties dont les arêtes s'arrondissent (pas les armes ni les petites pièces). Le buste, la robe, les jambes et
 ## la cape ne s'arrondissent qu'autour de l'axe vertical : leurs étages restent nets (pas de rayures).
 const ROUND := ["body", "head", "legs", "arms", "cape", "back", "tail"]
@@ -64,6 +69,7 @@ static func refine(m: HeroModel, info: Dictionary) -> void:
 	# La tête de peau sera refaite en ellipsoïde lisse, les oreilles d'elfe en lames effilées : leurs cubes
 	# grossiers s'effacent d'abord (pas le cou).
 	var mouth := (sk[0] as Color).darkened(0.25).to_html(false)
+	var smooth_hood := bool(info.get("hood", false))
 	for p in coarse.keys():
 		var q: Vector3i = p
 		var v: Array = coarse[q]
@@ -72,6 +78,8 @@ static func refine(m: HeroModel, info: Dictionary) -> void:
 		var mt := str(mats.get((v[0] as Color).to_html(false), ""))
 		if mt == "skin" or (mt in ["", "trim"] and (bool(v[1]) or (v[0] as Color).to_html(false) == mouth)):
 			coarse.erase(q)
+		elif PORTRAIT and smooth_hood and mt == "cloth":
+			coarse.erase(q) ## la capuche sera refaite lisse
 	var fine := {}
 	var interior := {}
 	var near: Array = [] ## cubes fins proches d'une face exposée : candidats à la surface
@@ -82,9 +90,12 @@ static func refine(m: HeroModel, info: Dictionary) -> void:
 	var g := m._grid
 	var gx := m._gsx
 	var gy := m._gsy
+	var y0 := int(info.get("y0", 2))
 	for p in coarse.keys():
 		var q: Vector3i = p
 		var v: Array = coarse[q]
+		if PORTRAIT and _in_robe(q, y0) and str(v[2]) == "body":
+			continue ## le buste et la robe seront refaits lisses (_smooth_body)
 		var ox0 := not coarse.has(q + Vector3i(-1, 0, 0))
 		var ox1 := not coarse.has(q + Vector3i(1, 0, 0))
 		var oy0 := not coarse.has(q + Vector3i(0, -1, 0))
@@ -134,7 +145,11 @@ static func refine(m: HeroModel, info: Dictionary) -> void:
 	m._ish = sh
 	for k in m.pivots.keys():
 		m.pivots[k] = (m.pivots[k] as Vector3) * float(R) + Vector3.ONE * (float(R) - 1.0) * 0.5
+	if PORTRAIT:
+		near.append_array(_smooth_body(m, coarse, mats, y0, info))
 	near.append_array(_smooth_head(m, sk))
+	if PORTRAIT and smooth_hood:
+		near.append_array(_smooth_hood(m, info))
 	if str(info["trait"]) == "ears":
 		near.append_array(_ears(m, info))
 	# La surface : les cubes fins qui ont un voisin vide.
@@ -152,10 +167,12 @@ static func refine(m: HeroModel, info: Dictionary) -> void:
 	m._shell = shell
 	_pass_materials(m, shell)
 	_face(m, info)
-	var hood := bool(info.get("hood", false))
+	var hood := bool(info.get("hood", false)) and not PORTRAIT
 	if hood:
 		_hood_shape(m, info)
 	_jewels(m, info)
+	if PORTRAIT:
+		_collar(m, info)
 	_pass_finish(m, shell, info, hood)
 
 
@@ -170,7 +187,7 @@ static func _make_grid(m: HeroModel, coarse: Dictionary, R: int) -> void:
 		hi = Vector3i(maxi(hi.x, q.x), maxi(hi.y, q.y), maxi(hi.z, q.z))
 	# La tête (refaite à part) et les oreilles peuvent dépasser des cubes grossiers restants.
 	lo = Vector3i(mini(lo.x, -6), mini(lo.y, 0), mini(lo.z, -6))
-	hi = Vector3i(maxi(hi.x, 6), maxi(hi.y, 24), maxi(hi.z, 6))
+	hi = Vector3i(maxi(hi.x, 6), maxi(hi.y, 28), maxi(hi.z, 6)) ## (la pointe de la capuche monte plus haut)
 	m._gorg = lo * R - Vector3i(2, 2, 2)
 	m._gdim = (hi - lo + Vector3i.ONE) * R + Vector3i(4, 4, 4)
 	m._gsx = m._gdim.z
@@ -185,6 +202,8 @@ static func _hash(f: Vector3i) -> int:
 
 ## Grain de la matière au cube fin f.
 static func _grain(c: Color, mat: String, f: Vector3i, R: int) -> Color:
+	if PORTRAIT and mat != "wood":
+		return c ## aplats propres, comme les portraits
 	match mat:
 		"cloth":
 			# Trame : un damier très doux, et un fil plus marqué tous les deux rangs.
@@ -271,13 +290,19 @@ static func _mirror(x: int) -> int:
 # Rangées fines : la tête va de 64 à 91, l'ouverture de la capuche de 64 à 87 et sur dix colonnes de chaque côté
 # de l'axe (k 0 à 9). Yeux 76-80, sourcils 81-83, nez 69-75, bouche 64-66.
 
-## Visage, dans un style doux de JRPG : de grands yeux colorés (cils en haut, iris en dégradé, pupille, reflet),
-## des sourcils courts et clairs, un nez suggéré d'une ombre, une petite bouche souriante, du rose aux joues.
+## Visage, à la manière des portraits des cinématiques (PortraitArt, humeur neutre) :
+## - sous une capuche (ou pour un Revenant) : le visage dans l'ombre, deux yeux-barres lumineux (cœur, éclat blanc,
+##   cœur) et leur halo ;
+## - tête nue : des yeux de 4 × 3 (cils, blanc, iris avec son reflet, pupille, bas de l'iris plus sombre), des
+##   sourcils ;
+## - une bouche d'un trait, du rose aux joues (tête nue).
 static func _face(m: HeroModel, info: Dictionary) -> void:
 	var sk: Array = info["skin"]
 	var hr: Array = info["hair"]
 	var eyes: Color = info["eyes"]
-	var base: Color = sk[1]
+	var shadowed := bool(info.get("hood", false)) or str(info["trait"]) == "ghost"
+	# Dans l'ombre de la capuche, la peau prend le ton sombre du portrait.
+	var base: Color = (sk[0] as Color).darkened(0.3) if shadowed else sk[1]
 	# Le visage d'abord nettoyé : peau unie (les yeux, sourcils et bouche grossiers disparaissent, pas une cicatrice).
 	for y in range(62, 88):
 		for k in range(0, 10):
@@ -288,42 +313,225 @@ static func _face(m: HeroModel, info: Dictionary) -> void:
 				var mt := _mat_at(m, x, y, z)
 				if mt == "skin" or (mt in ["", "trim"] and (_at(m, x, y, z)[0] as Color).to_html(false) != SCAR):
 					_put_f(m, x, y, z, base, false, "skin")
-	var brow: Color = base.lerp(hr[0], 0.55)
-	var lash: Color = LASH.lerp(hr[0], 0.3)
-	var top := eyes.darkened(0.35)
-	var pupil := eyes.darkened(0.6)
-	var low := eyes.lightened(0.28)
-	# Un œil de 4 × 4, vu de gauche à droite à l'écran (le reflet du même côté pour les deux yeux).
-	var eye := [
-		[lash, lash, lash, lash],
-		[top, Color(1, 1, 1), top, top],
-		[eyes, pupil, pupil, eyes],
-		[low, low, eyes, low],
-	]
-	for side in [0, 1]:
-		# Colonnes de l'œil, de gauche à droite à l'écran : k 5 à 2 pour l'œil gauche, 2 à 5 pour le droit.
-		var cols: Array = [_col(0, 5), _col(0, 4), _col(0, 3), _col(0, 2)] if side == 0 else [_col(1, 2), _col(1, 3), _col(1, 4), _col(1, 5)]
-		for r in range(4):
+	if shadowed:
+		# Toute la tête de peau dans l'ombre (le cou, les joues), pas seulement le devant.
+		for q in m.vox.keys():
+			var f: Vector3i = q
+			var v: Array = m.vox[f]
+			if str(v[2]) == "head" and str(v[3]) == "skin" and f.y >= 58 and f.y < 92 and absf(float(f.x) - 1.5) < 14.0:
+				m.vox[f] = [base, false, "head", "skin"] if v.size() < 5 else [base, false, "head", "skin", v[4]]
+		var core := eyes.lightened(0.3)
+		for side in [0, 1]:
+			# Halo du regard, puis la barre : cœur, éclat blanc, cœur (de gauche à droite à l'écran).
+			for dk in range(1, 8):
+				for y in range(75, 82):
+					var d := Vector2(float(dk) - 4.0, float(y) - 78.0).length()
+					if d <= 3.6:
+						_skin_px(m, _col(side, dk), y, base.lerp(eyes, 0.42 * (1.0 - d / 4.6)))
+			var cols: Array = [_col(0, 5), _col(0, 4), _col(0, 3)] if side == 0 else [_col(1, 3), _col(1, 4), _col(1, 5)]
+			_skin_px(m, int(cols[0]), 78, core, true)
+			_skin_px(m, int(cols[1]), 78, Color(1, 1, 1), true)
+			_skin_px(m, int(cols[2]), 78, core, true)
+	else:
+		var lash := Color("2a2030")
+		var white := Color("f4f0ff")
+		var pupil := eyes.darkened(0.55)
+		for side in [0, 1]:
+			# De gauche à droite à l'écran : k 5 à 2 pour l'œil gauche, 2 à 5 pour le droit.
+			var cols: Array = [_col(0, 5), _col(0, 4), _col(0, 3), _col(0, 2)] if side == 0 else [_col(1, 2), _col(1, 3), _col(1, 4), _col(1, 5)]
 			for i in range(4):
-				_skin_px(m, int(cols[i]), 80 - r, eye[r][i], r > 0)
-		# Le coin extérieur des cils, en douceur.
-		_skin_px(m, _col(side, 6), 80, lash.lerp(base, 0.5))
-		# Sourcils : courts, clairs, posés.
-		_skin_px(m, _col(side, 3), 82, brow)
-		_skin_px(m, _col(side, 4), 82, brow)
-		_skin_px(m, _col(side, 5), 82, base.lerp(brow, 0.55))
-		# Rose aux joues.
-		for c in [[5, 74], [6, 74], [5, 73], [6, 73]]:
-			_skin_px(m, _col(side, int(c[0])), int(c[1]), base.lerp(Color("f08080"), 0.16))
-	# Nez : juste une petite ombre, du côté opposé à la lumière.
-	_skin_px(m, _col(1, 0), 71, base.darkened(0.1))
-	_skin_px(m, _col(1, 0), 72, base.darkened(0.05))
-	# Bouche : un petit sourire (le milieu, les coins qui remontent).
-	var smile := base.lerp(Color("b85a68"), 0.5)
+				_skin_px(m, int(cols[i]), 80, lash)
+			_skin_px(m, int(cols[0]), 79, white, true)
+			_skin_px(m, int(cols[1]), 79, white.lerp(eyes, 0.3), true)
+			_skin_px(m, int(cols[2]), 79, pupil, true)
+			_skin_px(m, int(cols[3]), 79, white, true)
+			_skin_px(m, int(cols[1]), 78, eyes.darkened(0.2), true)
+			_skin_px(m, int(cols[2]), 78, eyes.darkened(0.2), true)
+			# Sourcil, deux rangées au-dessus des cils.
+			for k in range(1, 6):
+				_skin_px(m, _col(side, k), 82, hr[0])
+			# Rose aux joues.
+			for c in [[5, 74], [6, 74], [5, 73], [6, 73]]:
+				_skin_px(m, _col(side, int(c[0])), int(c[1]), base.lerp(Color("f08080"), 0.16))
+	# Bouche : un trait, plus sombre au milieu.
+	var mouth := (sk[0] as Color).darkened(0.4)
 	for x in _pair(0):
-		_skin_px(m, x, 67, smile)
+		_skin_px(m, x, 69, mouth)
 	for x in _pair(1):
-		_skin_px(m, x, 68, base.lerp(Color("b85a68"), 0.3))
+		_skin_px(m, x, 69, base.lerp(mouth, 0.55))
+
+
+## Col runique (comme sur le portrait) : des runes à la couleur du regard le long de l'encolure, et un fermoir d'or
+## au centre quand aucune gemme ne l'occupe.
+static func _collar(m: HeroModel, info: Dictionary) -> void:
+	var eyes: Color = info["eyes"]
+	var gear: Dictionary = info.get("gear", {})
+	for k in range(0, 13):
+		if k % 3 == 2:
+			continue
+		for x in _pair(k):
+			var y := 57 if k < 9 else 56
+			var z := front(m, x, y)
+			if z != 99 and str(_at(m, x, y, z)[2]) == "body":
+				_put_f(m, x, y, z, eyes, true)
+	if gear.has("armor") and str((gear["armor"] as Dictionary).get("t", "")) == "cuirasse":
+		return
+	var gold := [Color("a87a28"), Color("f2c46b"), Color("fff0b0")]
+	for r in range(3):
+		for k in [0, 1]:
+			for x in _pair(k):
+				var y := 55 - r
+				var z := front(m, x, y)
+				if z != 99 and str(_at(m, x, y, z)[2]) == "body":
+					var c: Color = gold[2] if (r == 0 and k == 0) else (gold[1] if r < 2 else gold[0])
+					_put_f(m, x, y, z, c, false, "metal")
+
+
+## Rayons (en cubes grossiers) du buste et de la robe à la hauteur y (continue), comme HeroModel.build : la robe
+## s'évase vers le bas, le buste s'élargit aux épaules.
+static func _robe_radii(y: float, y0: int) -> Vector2:
+	var f := clampf((y - 2.0) / 8.0, 0.0, 1.0)
+	if y <= 10.0:
+		return Vector2(lerpf(5.6, 4.1, f), lerpf(3.3, 2.5, f))
+	return Vector2(lerpf(4.1, 4.6, clampf((y - 10.0) / 4.0, 0.0, 1.0)), 2.5)
+
+
+## Le cube grossier q fait-il partie du buste ou de la robe de base (pas d'une pièce posée dessus) ?
+static func _in_robe(q: Vector3i, y0: int) -> bool:
+	if q.y < y0 or q.y >= 15:
+		return false
+	var r := _robe_radii(float(q.y), y0)
+	var dx := float(q.x) / r.x
+	var dz := float(q.z) / r.y
+	return dx * dx + dz * dz <= 1.0
+
+
+## Buste et robe lisses (style des portraits) : la même forme que les disques empilés, mais avec des rayons qui
+## varient sans à-coups d'une rangée fine à l'autre et des normales calculées d'après la forme. Chaque cube fin
+## prend la couleur du cube grossier qu'il remplace (liserés, ceinture, cuirasse, col restent à leur place).
+static func _smooth_body(m: HeroModel, coarse: Dictionary, mats: Dictionary, y0: int, info: Dictionary) -> Array:
+	var R := RES
+	var o: Array = info["outfit"]
+	var made: Array = []
+	for y in range(y0 * R, 15 * R):
+		var yc := (float(y) + 0.5) / float(R) - 0.5
+		var r := _robe_radii(yc, y0)
+		var r2 := _robe_radii(yc + 0.25, y0)
+		var drdy := (r2.x - r.x) / 0.25
+		var ex := r.x + 0.4
+		var ez := r.y + 0.4
+		var cy := int(floor(float(y) / float(R)))
+		for x in range(int(floor(-ex * R)) - 1, int(ceil(ex * R)) + 3):
+			var xc := (float(x) - 1.5) / float(R)
+			for z in range(int(floor(-ez * R)) - 1, int(ceil(ez * R)) + 3):
+				var zc := (float(z) - 1.5) / float(R)
+				var dx := xc / ex
+				var dz := zc / ez
+				if dx * dx + dz * dz > 1.0:
+					continue
+				var f := Vector3i(x, y, z)
+				if m.vox.has(f):
+					continue
+				# Au cœur de la robe : plein, jamais vu (la grille suffit).
+				var gi0 := m.gidx(f)
+				if (1.0 - sqrt(dx * dx + dz * dz)) * minf(ex, ez) * float(R) > 2.5:
+					if gi0 >= 0:
+						m._grid[gi0] = 1
+					continue
+				# La couleur du cube grossier remplacé (en rentrant vers l'axe s'il manque).
+				var col: Color = o[2]
+				var k := 1.0
+				for i in range(6):
+					var q := Vector3i(int(round(xc * k)), cy, int(round(zc * k)))
+					if coarse.has(q) and str(coarse[q][2]) == "body":
+						col = coarse[q][0]
+						break
+					k *= 0.82
+				var mat := str(mats.get(col.to_html(false), ""))
+				var nrm := Vector3(dx / ex, -drdy * 0.35, dz / ez).normalized()
+				m.vox[f] = [col, false, "body", mat, nrm]
+				var gi := m.gidx(f)
+				if gi >= 0:
+					m._grid[gi] = 1
+				made.append(f)
+	return made
+
+
+## Capuche lisse (style des portraits) : une coque ovale autour de la tête, ouverte devant en amande sur le visage,
+## doublée de noir, qui retombe sur les épaules et finit en pointe vers l'arrière. Ses normales sont celles de sa
+## forme : la lumière la modèle en aplats doux, comme sur le portrait.
+static func _smooth_hood(m: HeroModel, info: Dictionary) -> Array:
+	var R := float(RES)
+	var o: Array = info["outfit"]
+	var cx := R * 0.5 - 0.5
+	var cy := 19.5 * R + (R - 1.0) * 0.5
+	var cz := 0.4 * R + (R - 1.0) * 0.5
+	var rx := 4.9 * R
+	var ry := 4.75 * R
+	var rz := 4.7 * R
+	# Le creux : la tête, avec un peu de jeu.
+	var hy := 19.0 * R + (R - 1.0) * 0.5
+	var hz := (R - 1.0) * 0.5
+	var hrx := 3.7 * R + 1.8
+	var hry := 3.55 * R + 1.8
+	var hrz := 3.35 * R + 1.8
+	# L'ouverture du visage.
+	var oy := 18.9 * R + (R - 1.0) * 0.5
+	var orx := 2.9 * R
+	var ory := 3.15 * R
+	var made: Array = []
+	var outer: Color = o[2]
+	for y in range(int(floor(cy - ry)), int(ceil(cy + ry)) + 1):
+		var dy := (float(y) - cy) / ry
+		if absf(dy) > 1.0:
+			continue
+		for x in range(int(floor(cx - rx)) - 1, int(ceil(cx + rx)) + 2):
+			var dx := (float(x) - cx) / rx
+			for z in range(int(floor(cz - rz)) - 1, int(ceil(cz + rz)) + 2):
+				var dz := (float(z) - cz) / rz
+				var e := dx * dx + dy * dy + dz * dz
+				if e > 1.0:
+					continue
+				var hx := (float(x) - cx) / hrx
+				var hyy := (float(y) - hy) / hry
+				var hzz := (float(z) - hz) / hrz
+				var inside := hx * hx + hyy * hyy + hzz * hzz <= 1.0
+				if inside:
+					continue
+				# Ouverture en amande devant le visage.
+				var ox := (float(x) - cx) / orx
+				var oyy := (float(y) - oy) / ory
+				if float(z) < cz and ox * ox + oyy * oyy <= 1.0:
+					continue
+				var f := Vector3i(x, y, z)
+				if m.vox.has(f) or m.solid(f):
+					continue
+				# Près du creux (vu par l'ouverture) : la doublure noire ; dehors : l'étoffe.
+				var lining := hx * hx + hyy * hyy + hzz * hzz <= 1.35 and float(z) < cz + 2.0
+				var nrm := Vector3(dx / rx, dy / ry, dz / rz).normalized()
+				m.vox[f] = [HOOD_DARK if lining else outer, false, "head", "cloth", nrm]
+				m._grid[m.gidx(f)] = 1
+				made.append(f)
+	# Pointe : elle monte du sommet et part un peu vers l'arrière.
+	var top := int(ceil(cy + ry))
+	for t in range(8):
+		var r := 5.6 - float(t) * 0.7
+		var zc := cz + 2.0 + float(t) * 1.3
+		for x in range(-8, 12):
+			for z in range(-6, 22):
+				var d := Vector2(float(x) - cx, float(z) - zc)
+				if d.length() > r:
+					continue
+				var f := Vector3i(x, top - 2 + t, z)
+				if m.vox.has(f):
+					continue
+				var nrm2 := Vector3(d.x, r * 0.6, d.y).normalized()
+				m.vox[f] = [outer, false, "head", "cloth", nrm2]
+				var gi := m.gidx(f)
+				if gi >= 0:
+					m._grid[gi] = 1
+				made.append(f)
+	return made
 
 
 ## La tête de peau refaite en ellipsoïde lisse à l'échelle fine (au lieu de disques empilés, qui laissaient des
@@ -386,15 +594,36 @@ static func _ears(m: HeroModel, info: Dictionary) -> Array:
 
 ## Capuche (formes) : ouverture arrondie, mèches qui s'échappent sur le front et le long des joues. Les couleurs
 ## (doublure, bord éclairé, plis) viennent avec la dernière passe (_pass_finish).
-static func _hood_shape(m: HeroModel, info: Dictionary) -> void:
+static func _hood_shape(m: HeroModel, info: Dictionary) -> Array:
 	var o: Array = info["outfit"]
 	var hr: Array = info["hair"]
+	var made: Array = []
+	if PORTRAIT:
+		# Pointe de la capuche, comme sur le portrait : elle monte du sommet et part un peu vers l'arrière.
+		var top := 0
+		for q in m.vox.keys():
+			var f: Vector3i = q
+			if str(m.vox[f][2]) == "head" and absi(f.x * 2 - 3) <= 3 and f.y > top:
+				top = f.y
+		for t in range(7):
+			var r := 5.2 - float(t) * 0.75
+			var zc := 4.0 + float(t) * 1.1
+			for x in range(-6, 10):
+				for z in range(-4, 18):
+					var d := Vector2(float(x) - 1.5, float(z) - zc)
+					if d.length() <= r:
+						var f := Vector3i(x, top + 1 + t, z)
+						if not m.vox.has(f):
+							_put_f(m, f.x, f.y, f.z, o[2] if d.x > 0.0 else o[1], false, "cloth", "head")
+							made.append(f)
 	# Coins de l'ouverture comblés : un ovale plutôt qu'un rectangle.
 	for c in [[9, 87], [9, 86], [9, 85], [8, 87], [8, 86], [7, 87], [9, 64], [9, 65], [8, 64]]:
 		for x in _pair(int(c[0])):
 			var z := front(m, x, int(c[1]))
 			if z != 99 and _mat_at(m, x, int(c[1]), z) == "skin":
 				_put_f(m, x, int(c[1]), z, o[0], false, "cloth")
+	if PORTRAIT:
+		return made ## comme sur le portrait : pas de mèches, le visage sort directement de l'ombre de la capuche
 	# Mèches : sur le front (de longueurs inégales, avec un reflet) et le long des joues.
 	var bottom := [84, 82, 85, 83, 84, 82, 85, 83, 70, 66]
 	for side in [0, 1]:
@@ -410,6 +639,7 @@ static func _hood_shape(m: HeroModel, info: Dictionary) -> void:
 				elif y == int(bottom[k]):
 					c = hr[0] ## pointe de la mèche, plus sombre
 				_put_f(m, x, y, z, c, false, "hair")
+	return made
 
 
 # ---------------------------------------------------------------- passes de couleur (cubes de surface)
@@ -492,7 +722,7 @@ static func _pass_finish(m: HeroModel, shell: Array, info: Dictionary, hood: boo
 	var o: Array = info["outfit"]
 	var gear: Dictionary = info.get("gear", {})
 	var gauntlets := gear.has("hands") and str((gear["hands"] as Dictionary).get("t", "")) == "gantelets"
-	var lining: Color = o[0].darkened(0.25)
+	var lining: Color = HOOD_DARK if PORTRAIT else o[0].darkened(0.25)
 	var edge: Color = o[2].lightened(0.12)
 	var g := m._grid
 	var gx := m._gsx
@@ -518,6 +748,10 @@ static func _pass_finish(m: HeroModel, shell: Array, info: Dictionary, hood: boo
 						rim = true
 						break
 				c = edge if rim else lining
+				changed = true
+			elif PORTRAIT:
+				# Comme sur le portrait : une capuche d'une seule étoffe, que seule la lumière modèle.
+				c = o[2]
 				changed = true
 			elif f.y >= 66 and f.z >= 6:
 				var t := posmod(f.x + 80, 9)
