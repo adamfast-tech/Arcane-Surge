@@ -102,7 +102,8 @@ static func refine(m: HeroModel, info: Dictionary) -> void:
 		var oy1 := not coarse.has(q + Vector3i(0, 1, 0))
 		var oz0 := not coarse.has(q + Vector3i(0, 0, -1))
 		var oz1 := not coarse.has(q + Vector3i(0, 0, 1))
-		if not (ox0 or ox1 or oy0 or oy1 or oz0 or oz1):
+		var head_part := PORTRAIT and str(v[2]) == "head"
+		if not (ox0 or ox1 or oy0 or oy1 or oz0 or oz1) and not head_part:
 			interior[q] = true
 			for a in range(R):
 				for b in range(R):
@@ -135,7 +136,7 @@ static func refine(m: HeroModel, info: Dictionary) -> void:
 						if d2 < 99 and d1 + d2 <= cut:
 							continue
 					g[base + c] = 1
-					if mini(dx, mini(vy, dz)) >= band:
+					if mini(dx, mini(vy, dz)) >= band and not head_part:
 						continue ## au cœur du cube : plein, jamais vu
 					var f := Vector3i(q.x * R + a, q.y * R + b, q.z * R + c)
 					fine[f] = [_grain(col, mat, f, R), glow, part, mat]
@@ -147,6 +148,7 @@ static func refine(m: HeroModel, info: Dictionary) -> void:
 		m.pivots[k] = (m.pivots[k] as Vector3) * float(R) + Vector3.ONE * (float(R) - 1.0) * 0.5
 	if PORTRAIT:
 		near.append_array(_smooth_body(m, coarse, mats, y0, info))
+		near.append_array(_shrink_head(m))
 	near.append_array(_smooth_head(m, sk))
 	if PORTRAIT and smooth_hood:
 		near.append_array(_smooth_hood(m, info))
@@ -464,74 +466,167 @@ static func _smooth_hood(m: HeroModel, info: Dictionary) -> Array:
 	var R := float(RES)
 	var o: Array = info["outfit"]
 	var cx := R * 0.5 - 0.5
-	var cy := 19.5 * R + (R - 1.0) * 0.5
-	var cz := 0.4 * R + (R - 1.0) * 0.5
-	var rx := 4.9 * R
-	var ry := 4.75 * R
-	var rz := 4.7 * R
-	# Le creux : la tête, avec un peu de jeu.
-	var hy := 19.0 * R + (R - 1.0) * 0.5
+	var hs := head_size()
+	var hy := 19.0 * R + (R - 1.0) * 0.5 ## centre de la tête
 	var hz := (R - 1.0) * 0.5
-	var hrx := 3.7 * R + 1.8
-	var hry := 3.55 * R + 1.8
-	var hrz := 3.35 * R + 1.8
-	# L'ouverture du visage.
-	var oy := 18.9 * R + (R - 1.0) * 0.5
-	var orx := 2.9 * R
-	var ory := 3.15 * R
+	# Le capuchon : une coque ajustée autour de la tête, un peu au-dessus et en arrière.
+	var cy := hy + 0.5 * R
+	var cz := hz + 0.5 * R
+	var rx := hs.x + 1.9 * R
+	var ry := hs.y + 1.6 * R
+	var rz := (hs.z + hs.w) * 0.5 + 1.5 * R
+	# Le pan qui retombe sur les épaules, de la mâchoire au haut des épaules.
+	var y_m := hy - 1.6 * R
+	var y_s := 14.5 * R
+	var sx := 4.9 * R
+	var sz := 3.4 * R
+	var szc := hz + 0.2 * R
+	# L'ouverture du visage, et la fente devant la poitrine.
+	var oy := 18.8 * R + (R - 1.0) * 0.5
+	var orx := hs.x + 0.5 * R
+	var ory := hs.y + 0.2 * R
 	var made: Array = []
 	var outer: Color = o[2]
-	for y in range(int(floor(cy - ry)), int(ceil(cy + ry)) + 1):
-		var dy := (float(y) - cy) / ry
-		if absf(dy) > 1.0:
-			continue
-		for x in range(int(floor(cx - rx)) - 1, int(ceil(cx + rx)) + 2):
-			var dx := (float(x) - cx) / rx
-			for z in range(int(floor(cz - rz)) - 1, int(ceil(cz + rz)) + 2):
-				var dz := (float(z) - cz) / rz
-				var e := dx * dx + dy * dy + dz * dz
-				if e > 1.0:
-					continue
-				var hx := (float(x) - cx) / hrx
-				var hyy := (float(y) - hy) / hry
-				var hzz := (float(z) - hz) / hrz
-				var inside := hx * hx + hyy * hyy + hzz * hzz <= 1.0
-				if inside:
-					continue
-				# Ouverture en amande devant le visage.
-				var ox := (float(x) - cx) / orx
-				var oyy := (float(y) - oy) / ory
-				if float(z) < cz and ox * ox + oyy * oyy <= 1.0:
+	var top := int(ceil(cy + ry))
+	for y in range(int(floor(y_s)) - 1, top + 1):
+		var fy := float(y)
+		# Demi-largeurs et centre en profondeur à cette hauteur.
+		var ex: float
+		var ez: float
+		var zc: float
+		var dy := (fy - cy) / ry
+		if fy >= y_m:
+			if absf(dy) > 1.0:
+				continue
+			# En ogive : le haut se resserre vers la pointe, comme sur le portrait.
+			var k := sqrt(1.0 - dy * dy) * (1.0 - 0.3 * maxf(0.0, dy))
+			ex = rx * k
+			ez = rz * sqrt(1.0 - dy * dy)
+			zc = cz
+		else:
+			var dym := (y_m - cy) / ry
+			var km := sqrt(maxf(0.0, 1.0 - dym * dym))
+			var t := clampf((y_m - fy) / (y_m - y_s), 0.0, 1.0)
+			ex = lerpf(rx * km, sx, pow(t, 0.8))
+			ez = lerpf(rz * km, sz, t)
+			zc = lerpf(cz, szc, t)
+		for x in range(int(floor(cx - ex)) - 1, int(ceil(cx + ex)) + 2):
+			var dx := (float(x) - cx) / ex
+			for z in range(int(floor(zc - ez)) - 1, int(ceil(zc + ez)) + 2):
+				var dz := (float(z) - zc) / ez
+				if dx * dx + dz * dz > 1.0:
 					continue
 				var f := Vector3i(x, y, z)
 				if m.vox.has(f) or m.solid(f):
 					continue
-				# Près du creux (vu par l'ouverture) : la doublure noire ; dehors : l'étoffe.
-				var lining := hx * hx + hyy * hyy + hzz * hzz <= 1.35 and float(z) < cz + 2.0
-				var nrm := Vector3(dx / rx, dy / ry, dz / rz).normalized()
+				# Le creux : la tête, avec un peu de jeu.
+				# (un creux plus large devant : le visage est en retrait dans l'ombre de la capuche)
+				var gap := 3.0 if float(z) < hz else 1.6
+				var hdy := (fy - hy) / (hs.y + gap)
+				var tap := chin_taper(hdy)
+				var hdx := (float(x) - cx) / (hs.x * tap + gap)
+				var hdz := (float(z) - hz) / ((hs.z * (0.5 + 0.5 * tap) if float(z) < hz else hs.w) + gap)
+				var cav := hdx * hdx + hdy * hdy + hdz * hdz
+				if cav <= 1.0:
+					continue
+				# Ouverture en amande devant le visage.
+				var ox := (float(x) - cx) / orx
+				var oyy := (fy - oy) / ory
+				if float(z) < hz and ox * ox + oyy * oyy <= 1.0:
+					continue
+				# Devant la poitrine, le pan s'ouvre : le col reste visible.
+				if fy < y_m and float(z) < zc - 0.3 * R and absf(float(x) - cx) < lerpf(2.0 * R, 2.8 * R, clampf((y_m - fy) / (y_m - y_s), 0.0, 1.0)):
+					continue
+				# Près du creux, vu par l'ouverture : la doublure noire ; dehors : l'étoffe.
+				var lining := cav <= 1.4 and float(z) < hz + 2.0 and fy >= y_m
+				var nrm := Vector3(dx, (dy if fy >= y_m else 0.35), dz).normalized()
 				m.vox[f] = [HOOD_DARK if lining else outer, false, "head", "cloth", nrm]
-				m._grid[m.gidx(f)] = 1
+				var gi := m.gidx(f)
+				if gi >= 0:
+					m._grid[gi] = 1
 				made.append(f)
 	# Pointe : elle monte du sommet et part un peu vers l'arrière.
-	var top := int(ceil(cy + ry))
 	for t in range(8):
-		var r := 5.6 - float(t) * 0.7
-		var zc := cz + 2.0 + float(t) * 1.3
+		var r := 4.6 - float(t) * 0.55
+		var zt := cz + 1.5 + float(t) * 1.3
 		for x in range(-8, 12):
 			for z in range(-6, 22):
-				var d := Vector2(float(x) - cx, float(z) - zc)
+				var d := Vector2(float(x) - cx, float(z) - zt)
 				if d.length() > r:
 					continue
 				var f := Vector3i(x, top - 2 + t, z)
 				if m.vox.has(f):
 					continue
-				var nrm2 := Vector3(d.x, r * 0.6, d.y).normalized()
-				m.vox[f] = [outer, false, "head", "cloth", nrm2]
+				m.vox[f] = [outer, false, "head", "cloth", Vector3(d.x, r * 0.6, d.y).normalized()]
 				var gi := m.gidx(f)
 				if gi >= 0:
 					m._grid[gi] = 1
 				made.append(f)
 	return made
+
+
+## Demi-tailles de la tête (cubes fins) : largeur, hauteur, profondeur devant, profondeur derrière. Style des
+## portraits : une tête plus petite et ovale, aux proportions des portraits (pas une grosse tête ronde).
+static func head_size() -> Vector4:
+	var R := float(RES)
+	if PORTRAIT:
+		return Vector4(2.55 * R, 3.25 * R, 2.4 * R, 2.8 * R)
+	return Vector4(3.7 * R, 3.55 * R, 3.0 * R, 3.35 * R)
+
+
+## Rétrécissement du visage vers le menton (dy : hauteur relative, −1 en bas de la tête).
+static func chin_taper(dy: float) -> float:
+	return 1.0 - 0.34 * pow(maxf(0.0, -dy), 1.6)
+
+
+## Style des portraits : tout ce qui coiffe ou orne la tête (cheveux, barbe, cornes, défenses, chapeaux, casques)
+## est ramené à la taille de la tête, plus petite : rééchantillonné autour du centre de la tête.
+static func _shrink_head(m: HeroModel) -> Array:
+	var R := float(RES)
+	var c := Vector3(R * 0.5 - 0.5, 19.0 * R + (R - 1.0) * 0.5, (R - 1.0) * 0.5)
+	var old := head_size_old()
+	var hs := head_size()
+	var sc := Vector3(hs.x / old.x, hs.y / old.y, (hs.z + hs.w) / (old.z + old.w))
+	var src := {}
+	var lo := Vector3i(1 << 20, 1 << 20, 1 << 20)
+	var hi := -lo
+	for q in m.vox.keys():
+		var f: Vector3i = q
+		if f.y < int(14.0 * R) or str(m.vox[f][2]) != "head":
+			continue
+		src[f] = m.vox[f]
+		lo = Vector3i(mini(lo.x, f.x), mini(lo.y, f.y), mini(lo.z, f.z))
+		hi = Vector3i(maxi(hi.x, f.x), maxi(hi.y, f.y), maxi(hi.z, f.z))
+	for f in src.keys():
+		m.vox.erase(f)
+		var gi := m.gidx(f)
+		if gi >= 0:
+			m._grid[gi] = 0
+	var made: Array = []
+	if src.is_empty():
+		return made
+	var a := c + (Vector3(lo) - c) * sc
+	var b := c + (Vector3(hi) - c) * sc
+	for y in range(int(floor(minf(a.y, b.y))) - 1, int(ceil(maxf(a.y, b.y))) + 2):
+		for x in range(int(floor(minf(a.x, b.x))) - 1, int(ceil(maxf(a.x, b.x))) + 2):
+			for z in range(int(floor(minf(a.z, b.z))) - 1, int(ceil(maxf(a.z, b.z))) + 2):
+				var q := Vector3i(x, y, z)
+				var p := c + (Vector3(q) - c) / sc
+				var s := Vector3i(int(round(p.x)), int(round(p.y)), int(round(p.z)))
+				if not src.has(s) or m.vox.has(q):
+					continue
+				m.vox[q] = src[s]
+				var gi := m.gidx(q)
+				if gi >= 0:
+					m._grid[gi] = 1
+				made.append(q)
+	return made
+
+
+## Demi-tailles de la tête construite à l'échelle habituelle (repère fin), avant le style des portraits.
+static func head_size_old() -> Vector4:
+	var R := float(RES)
+	return Vector4(3.7 * R, 3.55 * R, 3.0 * R, 3.35 * R)
 
 
 ## La tête de peau refaite en ellipsoïde lisse à l'échelle fine (au lieu de disques empilés, qui laissaient des
@@ -541,10 +636,11 @@ static func _smooth_head(m: HeroModel, sk: Array) -> Array:
 	var cx := R * 0.5 - 0.5
 	var cy := 19.0 * R + (R - 1.0) * 0.5
 	var cz := (R - 1.0) * 0.5
-	var rx := 3.7 * R
-	var ry := 3.55 * R
-	var rzf := 3.0 * R ## le visage, un peu plus plat
-	var rzb := 3.35 * R
+	var hs := head_size()
+	var rx: float = hs.x
+	var ry: float = hs.y
+	var rzf := hs.z ## le visage, un peu plus plat
+	var rzb := hs.w
 	var lo := Vector3i(int(floor(cx - rx)) - 2, int(floor(cy - ry)) - 1, int(floor(cz - rzf)) - 2)
 	var hi := Vector3i(int(ceil(cx + rx)) + 2, int(ceil(cy + ry)) + 2, int(ceil(cz + rzb)) + 2)
 	var made: Array = []
@@ -552,16 +648,20 @@ static func _smooth_head(m: HeroModel, sk: Array) -> Array:
 		var dy := (float(y) - cy) / ry
 		if absf(dy) > 1.0:
 			continue
+		# Le bas du visage s'affine jusqu'au menton (un œuf, pas un ballon).
+		var taper := chin_taper(dy) if PORTRAIT else 1.0
+		var rxy := rx * taper
+		var rzy := rzf * (0.5 + 0.5 * taper)
 		for x in range(lo.x, hi.x + 1):
-			var dx := (float(x) - cx) / rx
+			var dx := (float(x) - cx) / rxy
 			for z in range(lo.z, hi.z + 1):
-				var dz := (float(z) - cz) / (rzf if float(z) < cz else rzb)
+				var dz := (float(z) - cz) / (rzy if float(z) < cz else rzb)
 				if dx * dx + dy * dy + dz * dz > 1.0:
 					continue
 				var f := Vector3i(x, y, z)
 				if not m.vox.has(f):
 					# Normale lisse : celle de l'ellipsoïde (pas celle des faces des cubes, en escalier).
-					var nrm := Vector3(dx / rx, dy / ry, dz / (rzf if float(z) < cz else rzb)).normalized()
+					var nrm := Vector3(dx / rxy, dy / ry, dz / (rzy if float(z) < cz else rzb)).normalized()
 					m.vox[f] = [sk[1], false, "head", "skin", nrm]
 					m._grid[m.gidx(f)] = 1
 					made.append(f)
@@ -574,11 +674,12 @@ static func _smooth_head(m: HeroModel, sk: Array) -> Array:
 static func _ears(m: HeroModel, info: Dictionary) -> Array:
 	var sk: Array = info["skin"]
 	var made: Array = []
-	for i in range(12):
-		var t := float(i) / 11.0
-		var x := 15 + i
-		var yc := 75.0 + 15.0 * t
-		var half := 3.6 * (1.0 - t) + 0.4
+	var x_root := int(round(float(RES) * 0.5 - 0.5 + head_size().x)) - 1
+	for i in range(13):
+		var t := float(i) / 12.0
+		var x := x_root + i
+		var yc := 75.0 + 16.0 * t
+		var half := 3.4 * (1.0 - t) + 0.4
 		var z0 := int(round(1.0 + 4.0 * t))
 		var z1 := z0 + maxi(1, int(round(3.0 * (1.0 - t))))
 		for y in range(int(floor(yc - half)), int(ceil(yc + half)) + 1):
