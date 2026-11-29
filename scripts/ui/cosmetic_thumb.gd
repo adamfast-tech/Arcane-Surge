@@ -55,7 +55,7 @@ func _render() -> Texture2D:
 	var used := img.get_used_rect()
 	if slot == "tete":
 		# Recadré sur la tête et ce qui la coiffe.
-		used = Rect2i(used.position.x, used.position.y, used.size.x, mini(used.size.y, 17))
+		used = Rect2i(used.position.x, used.position.y, used.size.x, mini(used.size.y, 17 * m.res))
 	var out := img.get_region(used)
 	return ImageTexture.create_from_image(out)
 

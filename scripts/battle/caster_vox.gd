@@ -41,8 +41,9 @@ static func for_caster(id: String, cls: String) -> CasterVox:
 	cv.model = m
 	var img := m.frame_at(0.0, "idle", 0, LIGHT)
 	var used := img.get_used_rect()
-	cv.rest_h = float(maxi(12, HeroModel.H - 1 - used.position.y))
-	cv.tip = Vector2(float(used.end.x) - float(HeroModel.W) * 0.5 - 1.0, float(HeroModel.H - 1 - used.position.y))
+	# Mesures en pixels de l'image (deux fois plus fins pour le héros en cubes fins).
+	cv.rest_h = float(maxi(12 * m.res, m.ih() - m.res - used.position.y))
+	cv.tip = Vector2(float(used.end.x) - float(m.iw()) * 0.5 - float(m.res), float(m.ih() - m.res - used.position.y))
 	cv.tex = ImageTexture.create_from_image(img)
 	cv._shown = "idle|0|0"
 	# Le repos, vu de dos, préparé d'avance.
@@ -58,7 +59,7 @@ func pixel_size(height_m: float) -> float:
 
 ## Décalage du sprite (pixels) : les pieds sur la position.
 func offset() -> Vector2:
-	return Vector2(0.0, float(HeroModel.H) * 0.5 - 1.0)
+	return Vector2(0.0, float(model.ih()) * 0.5 - float(model.res))
 
 
 ## Un sort lancé vers x (unités de l'arène) depuis x0 : il se tourne vers la cible et lance.

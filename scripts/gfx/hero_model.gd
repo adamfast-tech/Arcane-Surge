@@ -13,11 +13,14 @@ const FOOT_W := 28 ## encombrement du héros au repos (mise en page)
 const FOOT_H := 33
 const STEPS := 48 ## angles mis en cache (7,5° chacun)
 const OUTLINE := Color("0e0a1c")
+static var fine_hero := true ## le héros du joueur en cubes fins (docs/design/50-heros-en-finesse.md)
 const IVORY := Color("e8dcc0")
 
-## Voxels : Vector3i -> [couleur, émissif, partie]
+## Voxels : Vector3i -> [couleur, émissif, partie, matière (mode fin)]
 var vox: Dictionary = {}
-var _surface: Array = [] ## [position, normale, couleur, émissif, partie]
+var _surface: Array = [] ## [position, normale, couleur, émissif, partie, matière]
+## 1 : cubes habituels ; 2 : héros en cubes fins (HeroFine), même taille, image deux fois plus fine (iw() × ih()).
+var res := 1
 var _part := "body" ## partie du corps des voxels posés (squelette des animations)
 var _keep := false ## repeindre un voxel sans changer sa partie
 ## Pivots des parties (articulations) : hanches, cou, épaules, mains, haut de la cape…
@@ -90,6 +93,15 @@ static func of_companion(who: String, cls: String) -> HeroModel:
 		m.build_companion(who, cls)
 		_models[key] = m
 	return _models[key]
+
+
+## Taille de l'image rendue (pixels) : W × H, ou deux fois plus en mode fin.
+func iw() -> int:
+	return W * res
+
+
+func ih() -> int:
+	return H * res
 
 
 ## Image du héros pour un angle (radians, 0 = de dos), arrondi au pas de cache le plus proche.
@@ -298,6 +310,11 @@ func build(look: Dictionary, race: String, cls: String, cos: Dictionary = {}, ge
 		_weapon(cls if not (cls == "chevalier" and gear.has("offhand")) else "epeiste", o, eyes)
 	if gear.has("offhand"):
 		HeroGear.offhand(self, gear["offhand"])
+	res = 1
+	if fine_hero:
+		var hood := head == "capuche" and (head_mode == "" or head_mode == "hat") and gear_head != "full" and gear_head != "hood"
+		HeroFine.refine(self, {"outfit": o, "hair": hr, "skin": sk, "eyes": eyes, "trait": tr, "trim": trim, "hood": hood,
+			"gear": gear if not TENUE.has(k_tenue) else {}})
 	_build_surface()
 
 
@@ -1742,7 +1759,8 @@ func _build_surface() -> void:
 			continue
 		var v: Array = vox[q]
 		# Pièce fine (bâton, corde, lame) : ses faces opposées s'annulent ; elle garde sa couleur de base.
-		_surface.append([q, n.normalized() if n != Vector3.ZERO else Vector3.ZERO, v[0], v[1], _side_part(str(v[2]), q.x)])
+		_surface.append([q, n.normalized() if n != Vector3.ZERO else Vector3.ZERO, v[0], v[1], _side_part(str(v[2]), q.x),
+			str(v[3]) if v.size() > 3 else ""])
 
 
 ## Jambes, bras et main armée : gauche ou droite selon le côté du voxel.
@@ -1850,7 +1868,7 @@ func _xf(part: String, pose_d: Dictionary) -> Transform3D:
 	var off: Vector3 = d[1] if d.size() > 1 else Vector3.ZERO
 	var piv: Vector3 = pivots.get(part, Vector3.ZERO)
 	var b := Basis.from_euler(Vector3(deg_to_rad(rot.x), deg_to_rad(rot.y), deg_to_rad(rot.z)))
-	return Transform3D(b, piv + off - b * piv)
+	return Transform3D(b, piv + off * float(res) - b * piv)
 
 
 ## Transformation de chaque partie pour une pose (squelette : racine → buste → tête, bras, cape ; bras → arme).
@@ -1890,7 +1908,7 @@ func frame_pose(yaw: float, key: String, pose_d: Dictionary, light: String = "jo
 	var step := posmod(int(round(yaw / TAU * float(STEPS))), STEPS)
 	var k := "P|%s|%d|%s" % [key, step, light]
 	if not _cache.has(k):
-		if _cache.size() > 600:
+		if _cache.size() > (600 if res == 1 else 360):
 			_cache.clear()
 		_cache[k] = render(float(step) / float(STEPS) * TAU, pose_d, light)
 	return _cache[k]
@@ -1908,8 +1926,8 @@ func project(yaw: float, pose_d: Dictionary, part: String, p: Vector3) -> Vector
 	var y2 := float(step) / float(STEPS) * TAU
 	var right := Vector3(cos(y2), 0.0, -sin(y2))
 	var xf: Transform3D = _skeleton(pose_d).get(part, Transform3D.IDENTITY)
-	var q := xf * p
-	return Vector2(q.dot(right) + float(W) * 0.5, float(H - 2) - q.y + 0.5)
+	var q := xf * (p * float(res) + Vector3.ONE * 0.5 * float(res - 1))
+	return Vector2(q.dot(right) + float(iw()) * 0.5, float(ih() - res - 1) - q.y + 0.5) / float(res)
 
 
 ## Un objet en volume d'après son icône en pixel art : chaque pixel devient une colonne de cubes (épaisseur thick).
@@ -1993,7 +2011,7 @@ func frame_at(yaw: float, anim: String, f: int, light: String = "jour") -> Image
 	var step := posmod(int(round(yaw / TAU * float(STEPS))), STEPS)
 	var key := "%s|%d|%d|%s" % [anim, f, step, light]
 	if not _cache.has(key):
-		if _cache.size() > 600:
+		if _cache.size() > (600 if res == 1 else 360):
 			_cache.clear()
 		_cache[key] = render(float(step) / float(STEPS) * TAU, PetArt.pose(pet, anim, f) if pet != "" else pose(anim, f), light)
 	return _cache[key]
@@ -2033,11 +2051,20 @@ const LIGHTS := {
 ## Rendu en pixel art sous l'angle yaw (radians, 0 = de dos) : projection orthographique, tampon de profondeur,
 ## ombrage en paliers sous l'éclairage choisi, contours intérieurs et contour sombre. pose_d : voir pose().
 func render(yaw: float, pose_d: Dictionary = {}, light_id: String = "jour") -> Image:
-	var img := Image.create_empty(W, H, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0, 0, 0, 0))
+	var w := iw()
+	var h := ih()
+	var base_row := h - res - 1 ## rangée des pieds
+	var npx := w * h
+	var buf := PackedColorArray()
+	buf.resize(npx)
+	buf.fill(Color(0, 0, 0, 0))
 	var depth := PackedFloat32Array()
-	depth.resize(W * H)
+	depth.resize(npx)
 	depth.fill(1e9)
+	var x0 := w
+	var x1 := -1
+	var y0 := h
+	var y1 := -1
 	var fwd := Vector3(-sin(yaw), 0.0, -cos(yaw)) ## de la caméra vers la scène
 	var right := Vector3(cos(yaw), 0.0, -sin(yaw))
 	var lt: Dictionary = LIGHTS.get(light_id, LIGHTS["jour"])
@@ -2061,10 +2088,17 @@ func render(yaw: float, pose_d: Dictionary = {}, light_id: String = "jour") -> I
 	var flash := float(pose_d.get("_flash", 0.0))
 	var glow_k := float(pose_d.get("_glow", 0.0))
 	var skel := _skeleton(pose_d) if not pose_d.is_empty() else {}
-	var cx := float(W) * 0.5
+	var cx := float(w) * 0.5
 	var subs := [-0.34, 0.0, 0.34]
 	var subs3 := [Vector3(-0.3, -0.3, -0.3), Vector3(0.3, -0.3, -0.3), Vector3(-0.3, 0.3, -0.3), Vector3(0.3, 0.3, -0.3),
 		Vector3(-0.3, -0.3, 0.3), Vector3(0.3, -0.3, 0.3), Vector3(-0.3, 0.3, 0.3), Vector3(0.3, 0.3, 0.3)]
+	# Sous-échantillons des voxels non tournés : décalages de colonne et de profondeur, les mêmes pour tous.
+	var sub_dc := PackedFloat32Array()
+	var sub_dd := PackedFloat32Array()
+	for ox in subs:
+		for oz in subs:
+			sub_dc.append(float(ox) * right.x + float(oz) * right.z)
+			sub_dd.append(float(ox) * fwd.x + float(oz) * fwd.z)
 	for s in _surface:
 		var q: Vector3i = s[0]
 		var n: Vector3 = s[1]
@@ -2078,12 +2112,16 @@ func render(yaw: float, pose_d: Dictionary = {}, light_id: String = "jour") -> I
 			continue ## face tournée vers l'arrière : cachée
 		var c: Color = s[2]
 		var glow := bool(s[3])
+		var mat := str(s[5])
 		if not glow and n != Vector3.ZERO:
 			var lum := nv.dot(light)
 			if tint_k > 0.0:
 				c = c.lerp(c * tint, tint_k)
 			if lum > 0.5:
 				c = c.lerp(key, lit_k)
+				if mat == "metal" or mat == "gem":
+					# Éclat du métal : la face tournée vers la lumière brille.
+					c = c.lerp(key.lerp(Color.WHITE, 0.5), 0.34 if lum > 0.8 else 0.16)
 			elif lum < -0.35:
 				c = c.lerp(shade, s2)
 			elif lum < 0.05:
@@ -2098,65 +2136,85 @@ func render(yaw: float, pose_d: Dictionary = {}, light_id: String = "jour") -> I
 			c = c.lerp(Color.WHITE, flash)
 		if not turned:
 			var o3 := xf.origin
-			var row := H - 2 - (q.y + int(round(o3.y)))
-			if row < 0 or row >= H:
+			var row := base_row - (q.y + int(round(o3.y)))
+			if row < 0 or row >= h:
 				continue
-			for ox in subs:
-				for oz in subs:
-					var p := Vector3(float(q.x) + float(ox) + o3.x, 0.0, float(q.z) + float(oz) + o3.z)
-					var col := int(floor(p.dot(right) + cx))
-					if col < 0 or col >= W:
-						continue
-					var dep := p.dot(fwd)
-					var i := row * W + col
-					if dep < depth[i]:
-						depth[i] = dep
-						img.set_pixel(col, row, c)
+			var px := float(q.x) + o3.x
+			var pz := float(q.z) + o3.z
+			var bc := px * right.x + pz * right.z + cx
+			var bd := px * fwd.x + pz * fwd.z
+			var ri := row * w
+			for k in range(9):
+				var col := int(floor(bc + sub_dc[k]))
+				if col < 0 or col >= w:
+					continue
+				var dep := bd + sub_dd[k]
+				var i := ri + col
+				if dep < depth[i]:
+					depth[i] = dep
+					buf[i] = c
+					x0 = mini(x0, col)
+					x1 = maxi(x1, col)
+					y0 = mini(y0, row)
+					y1 = maxi(y1, row)
 		else:
 			var qv := Vector3(q)
 			for o in subs3:
 				var p := xf * (qv + (o as Vector3))
-				var row := H - 2 - int(floor(p.y + 0.5))
-				if row < 0 or row >= H:
+				var row := base_row - int(floor(p.y + 0.5))
+				if row < 0 or row >= h:
 					continue
 				var col := int(floor(p.dot(right) + cx))
-				if col < 0 or col >= W:
+				if col < 0 or col >= w:
 					continue
-				var dep := Vector3(p.x, 0.0, p.z).dot(fwd)
-				var i := row * W + col
+				var dep := p.x * fwd.x + p.z * fwd.z
+				var i := row * w + col
 				if dep < depth[i]:
 					depth[i] = dep
-					img.set_pixel(col, row, c)
+					buf[i] = c
+					x0 = mini(x0, col)
+					x1 = maxi(x1, col)
+					y0 = mini(y0, row)
+					y1 = maxi(y1, row)
+	if x1 < 0:
+		var empty := Image.create_empty(w, h, false, Image.FORMAT_RGBA8)
+		empty.fill(Color(0, 0, 0, 0))
+		return empty
 	# Contours intérieurs : là où une partie passe devant une autre (bâton devant la robe, bras devant le
 	# corps, capuche autour du visage), le pixel de derrière s'assombrit, comme un trait de pixel art.
-	var lined := img.duplicate() as Image
-	for y in range(H):
-		for x in range(W):
-			var i := y * W + x
-			if depth[i] > 1e8:
+	var lined := buf.duplicate()
+	var gap := 1.6 * float(res)
+	for y in range(y0, y1 + 1):
+		for x in range(x0, x1 + 1):
+			var i := y * w + x
+			var di := depth[i]
+			if di > 1e8:
 				continue
-			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-				var dd: Vector2i = d
-				var xx := x + dd.x
-				var yy := y + dd.y
-				if xx < 0 or yy < 0 or xx >= W or yy >= H:
+			var t := di - gap
+			if (x + 1 < w and depth[i + 1] < t) or (x > 0 and depth[i - 1] < t) or (y + 1 < h and depth[i + w] < t) or (y > 0 and depth[i - w] < t):
+				lined[i] = buf[i].darkened(0.55)
+	# Contour sombre autour de la silhouette, comme les sprites du jeu (aussi épais qu'un cube grossier).
+	var occ := PackedByteArray()
+	occ.resize(npx)
+	for i in range(npx):
+		if depth[i] < 1e8:
+			occ[i] = 1
+	for pass_i in range(res):
+		x0 = maxi(0, x0 - 1)
+		x1 = mini(w - 1, x1 + 1)
+		y0 = maxi(0, y0 - 1)
+		y1 = mini(h - 1, y1 + 1)
+		var add := PackedInt32Array()
+		for y in range(y0, y1 + 1):
+			for x in range(x0, x1 + 1):
+				var i := y * w + x
+				if occ[i] == 1:
 					continue
-				var j := yy * W + xx
-				if depth[j] < 1e8 and depth[j] < depth[i] - 1.6:
-					lined.set_pixel(x, y, img.get_pixel(x, y).darkened(0.55))
-					break
-	img = lined
-	# Contour sombre autour de la silhouette, comme les sprites du jeu.
-	var out := img.duplicate() as Image
-	for y in range(H):
-		for x in range(W):
-			if img.get_pixel(x, y).a > 0.0:
-				continue
-			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-				var dd: Vector2i = d
-				var xx := x + dd.x
-				var yy := y + dd.y
-				if xx >= 0 and yy >= 0 and xx < W and yy < H and img.get_pixel(xx, yy).a > 0.0:
-					out.set_pixel(x, y, OUTLINE)
-					break
-	return out
+				if (x + 1 < w and occ[i + 1] == 1) or (x > 0 and occ[i - 1] == 1) or (y + 1 < h and occ[i + w] == 1) or (y > 0 and occ[i - w] == 1):
+					add.append(i)
+		for i in add:
+			occ[i] = 1
+			lined[i] = OUTLINE
+	var img := Image.create_from_data(w, h, false, Image.FORMAT_RGBAF, lined.to_byte_array())
+	img.convert(Image.FORMAT_RGBA8)
+	return img
