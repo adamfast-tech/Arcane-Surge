@@ -1759,6 +1759,13 @@ func _armory_ok() -> bool:
 			errs.append("prix incorrect : %s" % o["price"])
 	if JSON.stringify(Profile.shop_offers(now + 60.0)) != first:
 		errs.append("l'arrivage change dans la même période")
+	# Sauvegarde remplacée par une copie plus ancienne (autre période en mémoire), avec ou sans graine : même arrivage.
+	Profile.data["shop"]["period"] = -1
+	if JSON.stringify(Profile.shop_offers(now)) != first:
+		errs.append("l'arrivage se retire quand la sauvegarde est remplacée")
+	Profile.data["shop"] = {"period": -1, "offers": []}
+	if JSON.stringify(Profile.shop_offers(now)) != first:
+		errs.append("l'arrivage se retire avec une sauvegarde sans graine")
 	if JSON.stringify(Profile.shop_offers(now + Profile.shop_period_len())) == first:
 		errs.append("pas de nouvel arrivage après 5 h")
 	var left := Profile.shop_seconds_left(now)

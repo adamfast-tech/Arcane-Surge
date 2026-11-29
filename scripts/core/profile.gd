@@ -1987,12 +1987,31 @@ static func shop_seconds_left(now: float = -1.0) -> int:
 	return int(ceil(float(shop_period(t) + 1) * shop_period_len() - t))
 
 
-## Offres de la période en cours (l'arrivage se fait à la première visite de la période).
+## Offres de la période en cours (l'arrivage se fait à la première visite de la période). L'arrivage est tiré de
+## la graine du profil et de la période : il reste le même si la sauvegarde est remplacée par une copie plus
+## ancienne (sauvegarde du compte récupérée, autre appareil) ou si la page est rechargée.
 static func shop_offers(now: float = -1.0) -> Array:
 	var per := shop_period(now)
 	if int(_shop().get("period", -1)) != per:
-		shop_restock(per)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash([shop_seed(), per])
+		shop_restock(per, rng)
 	return _shop()["offers"]
+
+
+## Graine de la boutique, propre au profil et gardée dans la sauvegarde. Absente (sauvegarde d'avant), elle se
+## déduit de l'apparence choisie à la création : deux copies du même profil retrouvent la même.
+static func shop_seed() -> int:
+	var sh := _shop()
+	if not sh.has("seed"):
+		var p: Dictionary = data.get("player", {}) if data.get("player") is Dictionary else {}
+		var lk: Dictionary = p.get("look", {}) if p.get("look") is Dictionary else {}
+		var key := str(p.get("race", ""))
+		for k in ["sil", "skin", "face", "hair", "eyes", "head", "outfit"]:
+			var v: Variant = lk.get(k, "")
+			key += "|" + (str(int(v)) if (v is float or v is int) else str(v))
+		sh["seed"] = absi(hash(key))
+	return int(sh["seed"])
 
 
 static func shop_price(rarity: String, ilvl: int) -> int:

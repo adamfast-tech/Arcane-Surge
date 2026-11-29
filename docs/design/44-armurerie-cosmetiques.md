@@ -6,7 +6,7 @@ Aldric, armurier et marchand de curiosités, tient boutique à Havre-Aube (tuile
 
 ## 1. Équipement : l'arrivage
 
-- **Renouvellement toutes les 5 h**, aligné sur l'horloge (périodes de 5 h depuis l'époque Unix) : tous les joueurs voient le compte à rebours tomber au même moment. L'arrivage est tiré à la première visite de la période et gardé dans la sauvegarde (`shop.period`, `shop.offers`). Un objet vendu reste « Vendu » jusqu'au prochain arrivage.
+- **Renouvellement toutes les 5 h**, aligné sur l'horloge (périodes de 5 h depuis l'époque Unix) : tous les joueurs voient le compte à rebours tomber au même moment. L'arrivage est tiré à la première visite de la période et gardé dans la sauvegarde (`shop.period`, `shop.offers`). Il se tire de la graine du profil (`shop.seed`, déduite de l'apparence choisie à la création si absente) et de la période : une sauvegarde remplacée par une copie plus ancienne (sauvegarde du compte récupérée, autre appareil) ou une page rechargée retrouvent le même arrivage, la vitrine ne se retire pas. Un objet vendu reste « Vendu » jusqu'au prochain arrivage.
 - **7 offres** : une **vitrine** (grande carte en tête) et 6 offres courantes réparties par emplacement (arme ; armure ; tête, mains ou pieds ; main secondaire ou charme ; amulette ou anneau ; au choix).
 - Les objets viennent des panoplies des zones déjà atteintes (jamais les légendaires uniques). Niveau d'objet : celui du prochain combat de l'histoire (+1 pour la vitrine, jusqu'à −2 pour les offres courantes).
 
@@ -70,6 +70,6 @@ Les modèles sont gardés en cache par combinaison ; les vignettes sont rendues 
 
 ## 6. Vérifications
 
-`tools/ui_smoke.gd` (`_armory_ok`) : chances de la vitrine sur 20 000 tirages (mythique 12,5 %, épique ou légendaire 16,7 %), arrivage de 7 offres stable dans la période et renouvelé à la suivante, prix, achat (or retiré, objet en réserve avec un identifiant, « Déjà vendu »), refus sans or, 8 kits de 4 pièces, bonus de 2 pièces dans les stats et la Puissance, bonus du kit complet dans les modificateurs, pièce non possédée refusée, barrière +100 en combat, rendu changé par chaque kit de face et de dos, Armurerie (deux onglets, essayage) et panneau Apparence.
+`tools/ui_smoke.gd` (`_armory_ok`) : chances de la vitrine sur 20 000 tirages (mythique 12,5 %, épique ou légendaire 16,7 %), arrivage de 7 offres stable dans la période (même après remplacement de la sauvegarde, avec ou sans graine) et renouvelé à la suivante, prix, achat (or retiré, objet en réserve avec un identifiant, « Déjà vendu »), refus sans or, 8 kits de 4 pièces, bonus de 2 pièces dans les stats et la Puissance, bonus du kit complet dans les modificateurs, pièce non possédée refusée, barrière +100 en combat, rendu changé par chaque kit de face et de dos, Armurerie (deux onglets, essayage) et panneau Apparence.
 
 Aperçus : `?room=armory`, `?room=armory&tab=curios`, `&cos=corsaire` (kit possédé et porté) ou `&cos=mix`.
