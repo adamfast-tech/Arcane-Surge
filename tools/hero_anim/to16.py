@@ -4,7 +4,7 @@ Vues k16 : paires = les vues dessinées (vue_<k16/2>.png) ; impaires 1, 3, 5, 7 
 pixellab/base_<k>.png (rotation PixelLab, couleurs ramenées par k16_colors.py) ; 9 à 15 = miroirs de 16 − k.
 Ancres des vues impaires (mains, cou, dos) : moyenne de celles des deux vues voisines, dans le repère 64 × 64.
 
-    python3 tools/hero_anim/to16.py
+    python3 tools/hero_anim/to16.py   (déjà en 16 vues : refait les vues impaires depuis pixellab/base_<k>.png)
 """
 import json, os, re
 from PIL import Image
@@ -24,10 +24,8 @@ def dump(man):
 def main():
     man = json.load(open(os.path.join(DIR, 'hero.json')))
     old = man['views']
-    if len(old) == 16:
-        print('déjà en 16 vues')
-        return
-    drawn = {2 * k: dict(old[k]) for k in range(5)}
+    refresh = len(old) == 16  # déjà en 16 vues : on refait seulement les vues impaires
+    drawn = {k: dict(old[k]) for k in range(0, 9, 2)} if refresh else {2 * k: dict(old[k]) for k in range(5)}
 
     def vx(e):
         return (G - Image.open(os.path.join(DIR, e['file'])).width) // 2
@@ -56,8 +54,9 @@ def main():
     man['views'] = [views[k] for k in range(9)] + [{'mirror': 16 - k} for k in range(9, 16)]
     man['about'] = man['about'].replace('Coordonnées', '16 vues (une tous les 22,5°, k16 = 0 de face, 9 à 15 en miroir). Coordonnées', 1) if '16 vues' not in man['about'] else man['about']
     # les planches gardent leurs rangées dessinées : k8 → k16 (rangée 2 · k8) ; pixellab_sheets.py les refait
-    for a in man['anims'].values():
-        a['views'] = [2 * v for v in a['views']]
+    if not refresh:
+        for a in man['anims'].values():
+            a['views'] = [2 * v for v in a['views']]
     dump(man)
     print('16 vues')
 
