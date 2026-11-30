@@ -172,3 +172,19 @@ animations) :
 3. Pieds alignés.
 4. Mains et cou mesurés image par image.
 5. Ancres inscrites dans `hero.json`.
+
+## Suite : PixelLab (prochaine session)
+
+- **Clé.** La clé est dans la variable `PIXELLAB_API_KEY` de l'environnement Arcane-Surge, qui autorise
+  `api.pixellab.ai`. La doc est dans `https://api.pixellab.ai/v2/llms.txt` et `/v2/openapi.json`.
+- **Budget.** Environ 40 générations gratuites. Rotation en 8 directions ≈ 1 génération en 64 px ; animation v3 ≈ 1
+  génération par direction en 64 × 64.
+- **Ordre.**
+  1. `GET /balance` (gratuit).
+  2. Une rotation depuis `vue_0`, montrée au joueur.
+  3. Une animation (sort, de face), montrée au joueur.
+  4. Le reste par lots : 6 animations × vues 0 à 4.
+  5. Les couvre-chefs.
+- **Intégration.** Planches `anim_<nom>.png` (rangées = vues, colonnes = images, cellules 48 × 72, pieds sur la
+  dernière rangée). Mains et cou mesurés image par image dans `hero.json`, comme `tools/hero_anim/gen.py` le fait pour
+  la vue de face.
