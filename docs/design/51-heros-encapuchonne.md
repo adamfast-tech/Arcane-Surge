@@ -48,3 +48,6 @@ Les objets qui changent la silhouette (cuirasse, manteau de fourrure, casques…
 ## Réglage
 
 `HeroModel.cloak_hero` (vrai par défaut) active le héros encapuchonné.
+
+Prototype en cours : le héros dessiné d'après la planche elle-même, en sprites, avec l'équipement en calques
+(docs/design/52-heros-en-sprites.md). Il n'est visible que dans l'Équipement, par le bouton « Planche ».

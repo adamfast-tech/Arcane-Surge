@@ -54,6 +54,7 @@ var _wx := 0 ## décalage horizontal de l'arme (main plus écartée)
 var _wy := 0 ## décalage vertical de l'arme (main plus basse)
 var _mirror := false ## arme dans la main gauche (archère)
 var pet := "" ## familier (PetArt) : ses propres poses
+var sprite: Dictionary = {} ## héros en sprites (HeroSprite, prototype de l'Équipement) : vues et calques
 
 static var _models: Dictionary = {}
 
@@ -88,6 +89,18 @@ static func of(look: Dictionary, race: String, cls: String, cos: Dictionary = {}
 		var m := HeroModel.new()
 		m.want_fine = fine
 		m.build(look, race, cls, cos, gear)
+		_models[key] = m
+	return _models[key]
+
+
+## Héros en sprites d'après la planche du joueur (HeroSprite) : prototype, affiché seulement dans l'Équipement.
+static func of_sprite(look: Dictionary, race: String, cls: String, cos: Dictionary = {}, gear: Dictionary = {}) -> HeroModel:
+	var key := "spr|" + PlayerLook.key(look, race) + "|" + cls + "|" + JSON.stringify(cos) + "|" + JSON.stringify(gear)
+	if not _models.has(key):
+		if _models.size() > 10:
+			_models.clear()
+		var m := HeroModel.new()
+		HeroSprite.build(m, look, race, cls, cos, gear)
 		_models[key] = m
 	return _models[key]
 
@@ -2196,7 +2209,11 @@ func frame_at(yaw: float, anim: String, f: int, light: String = "jour") -> Image
 	if not _cache.has(key):
 		if _cache.size() > (600 if res == 1 else (360 if res == 2 else 160)):
 			_cache.clear()
-		_cache[key] = render(float(step) / float(STEPS) * TAU, PetArt.pose(pet, anim, f) if pet != "" else pose(anim, f), light)
+		var pd := PetArt.pose(pet, anim, f) if pet != "" else pose(anim, f)
+		if not sprite.is_empty():
+			pd["_anim"] = anim
+			pd["_f"] = f
+		_cache[key] = render(float(step) / float(STEPS) * TAU, pd, light)
 	return _cache[key]
 
 
@@ -2268,6 +2285,8 @@ static func _shade(base: Color, fl: int, cls: int, rimb: int, wpn: int, ctx: Arr
 ## Rendu en pixel art sous l'angle yaw (radians, 0 = de dos) : projection orthographique, tampon de profondeur,
 ## ombrage en paliers sous l'éclairage choisi, contours intérieurs et contour sombre. pose_d : voir pose().
 func render(yaw: float, pose_d: Dictionary = {}, light_id: String = "jour") -> Image:
+	if not sprite.is_empty():
+		return HeroSprite.render(self, yaw, pose_d, light_id)
 	var w := iw()
 	var h := ih()
 	var base_row := h - res - 1 ## rangée des pieds

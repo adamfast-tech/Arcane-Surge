@@ -814,6 +814,9 @@ func _run() -> void:
 	if not _fx_shaders_kept_ok():
 		quit(1)
 		return
+	if not _hero_sprite_ok():
+		quit(1)
+		return
 	if not await _archives_ok():
 		quit(1)
 		return
@@ -2400,6 +2403,82 @@ func _boss_summons_ok() -> bool:
 
 ## Sorts enchaînés : un effet qui disparaît laisse un témoin de ses matériaux, pour que Godot ne libère pas leur
 ## shader et ne le recompile pas à l'effet suivant (recompilations en rafale : page rechargée sur iPhone).
+## Prototype du héros en sprites (docs/design/52) : 8 vues à 45° selon la convention de HeroModel, miroirs
+## exacts, mains de chaque vue, calques d'équipement indépendants, poses, bouton de l'Équipement.
+func _hero_sprite_ok() -> bool:
+	var errs: Array = []
+	if not HeroSprite.available():
+		push_error("héros en sprites : manifeste absent")
+		return false
+	for k in range(8):
+		if HeroSprite.view_of(PI + float(k) * TAU / 8.0) != k or HeroSprite.view_of(PI + float(k) * TAU / 8.0 + 0.3) != k:
+			errs.append("vue %d : angle mal converti" % k)
+	HeroSprite._load()
+	for pair in [[5, 3], [6, 2], [7, 1]]:
+		var a: Dictionary = HeroSprite._views[pair[0]]
+		var b: Dictionary = HeroSprite._views[pair[1]]
+		var fl := (b["img"] as Image).duplicate() as Image
+		fl.flip_x()
+		if fl.get_data() != (a["img"] as Image).get_data():
+			errs.append("vue %d : pas le miroir exact de la vue %d" % pair)
+		var wb := float((b["img"] as Image).get_width() - 1)
+		if not ((a["hands"] as Array)[0] as Vector2).is_equal_approx(Vector2(wb - ((b["hands"] as Array)[1] as Vector2).x, ((b["hands"] as Array)[1] as Vector2).y)):
+			errs.append("vue %d : mains non échangées" % pair[0])
+	for k in range(8):
+		var v: Dictionary = HeroSprite._views[k]
+		var im: Image = v["img"]
+		for hp in v["hands"]:
+			var q: Vector2 = hp
+			if q.x < 0 or q.y < 0 or q.x >= im.get_width() or q.y >= im.get_height():
+				errs.append("vue %d : main hors de l'image" % k)
+	var look := Profile.look()
+	var g1 := {"weapon": {"t": "epee", "m": "steel", "r": "rare"}}
+	var g2 := {"weapon": {"t": "baton", "m": "wood", "r": "rare"}, "offhand": {"t": "bouclier", "m": "iron", "r": "rare"},
+		"armor": {"t": "cuirasse", "m": "gold", "r": "mythique"}, "head": {"t": "heaume", "m": "steel", "r": "rare"}}
+	var m1 := HeroModel.of_sprite(look, Profile.race(), "chevalier", {}, g1)
+	var m2 := HeroModel.of_sprite(look, Profile.race(), "chevalier", {}, g2)
+	if not (m1.sprite["layers"] as Dictionary).has("wpnR") or (m1.sprite["layers"] as Dictionary).has("wpnL"):
+		errs.append("calques : arme seule attendue %s" % [(m1.sprite["layers"] as Dictionary).keys()])
+	for lay in ["wpnR", "wpnL", "head"]:
+		if not (m2.sprite["layers"] as Dictionary).has(lay):
+			errs.append("calque %s absent" % lay)
+	# L'image d'origine n'est jamais repeinte : les couleurs vont dans une copie par héros.
+	var raw := (load(HeroSprite.DIR + "vue_0.png") as Texture2D).get_image()
+	raw.convert(Image.FORMAT_RGBA8)
+	if (HeroSprite._views[0]["img"] as Image).get_data() != raw.get_data():
+		errs.append("vue d'origine modifiée")
+	var seen := {}
+	for k in range(8):
+		var a := m1.frame_at(PI + float(k) * TAU / 8.0, "", 0)
+		var b := m2.frame_at(PI + float(k) * TAU / 8.0, "", 0)
+		if a.get_size() != Vector2i(m1.iw(), m1.ih()) or a.get_used_rect().size.y < 60:
+			errs.append("vue %d : image incorrecte %s" % [k, a.get_used_rect()])
+		if a.get_data() == b.get_data():
+			errs.append("vue %d : l'équipement ne change rien" % k)
+		seen[a.get_data().hex_encode().sha256_text()] = true
+	if seen.size() < 8:
+		errs.append("%d vues différentes seulement" % seen.size())
+	for an in HeroModel.ANIMS.keys():
+		var fr: Array = []
+		for f in range(int(HeroModel.ANIMS[an]["frames"])):
+			fr.append(m1.frame_at(PI + TAU / 8.0, str(an), f).get_data())
+		if fr.count(fr[0]) == fr.size():
+			errs.append("animation %s immobile" % an)
+	HeroSprite.preview = true
+	var es := EquipmentScreen.new()
+	root.add_child(es)
+	var tts := es.find_children("*", "HeroTurntable", true, false)
+	if tts.is_empty() or ((tts[0] as HeroTurntable)._model as HeroModel).sprite.is_empty():
+		errs.append("Équipement : le bouton Planche n'affiche pas le prototype")
+	es.queue_free()
+	HeroSprite.preview = false
+	if not errs.is_empty():
+		push_error("héros en sprites : %s" % [errs])
+		return false
+	print("héros en sprites (prototype) : 8 vues à 45°, miroirs exacts, calques %s, %d animations, bouton de l'Équipement" % [(m2.sprite["layers"] as Dictionary).keys(), HeroModel.ANIMS.size()])
+	return true
+
+
 func _fx_shaders_kept_ok() -> bool:
 	var fx := SpellFx.new()
 	root.add_child(fx)

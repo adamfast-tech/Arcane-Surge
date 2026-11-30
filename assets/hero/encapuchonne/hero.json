@@ -1,0 +1,22 @@
+{
+	"about": "Héros encapuchonné en sprites (prototype) : voir docs/design/52-heros-en-sprites.md. Coordonnées en pixels de la vue, origine en haut à gauche. hands : [main droite, main gauche] du héros. neck : bas du cou, centre (casque). back : haut du dos, centre (carquois, dos).",
+	"res": 2,
+	"views": [
+		{"file": "vue_0.png", "hands": [[8, 39], [26, 39]], "neck": [17, 21], "back": [17, 26]},
+		{"file": "vue_1.png", "hands": [[7, 39], [23, 40]], "neck": [16, 21], "back": [17, 26]},
+		{"file": "vue_2.png", "hands": [[4, 39], [10, 39]], "neck": [10, 21], "back": [14, 26]},
+		{"file": "vue_3.png", "hands": [[22, 39], [4, 39]], "neck": [12, 21], "back": [13, 26]},
+		{"file": "vue_4.png", "hands": [[27, 39], [5, 39]], "neck": [16, 21], "back": [16, 26]},
+		{"mirror": 3},
+		{"mirror": 2},
+		{"mirror": 1}
+	],
+	"anims": {
+		"idle": {},
+		"walk": {},
+		"cast": {},
+		"hit": {},
+		"victory": {},
+		"defeat": {}
+	}
+}

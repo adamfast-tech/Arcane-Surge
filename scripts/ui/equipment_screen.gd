@@ -161,7 +161,10 @@ func _doll(eqd: Dictionary) -> PanelContainer:
 		# Le personnage en volume : on le fait tourner en le glissant vers la gauche ou la droite.
 		var tt := HeroTurntable.new()
 		tt.light = scene_light()
-		if who == "player":
+		if who == "player" and HeroSprite.preview and HeroSprite.available():
+			# Prototype : le héros en sprites d'après la planche du joueur (docs/design/52-heros-en-sprites.md).
+			tt.setup_model(HeroModel.of_sprite(Profile.look(), Profile.race(), Profile.player_class(), Profile.visible_cosmetics(), Profile.gear_look()))
+		elif who == "player":
 			tt.setup(Profile.look(), Profile.race(), Profile.player_class(), Profile.visible_cosmetics(), Profile.gear_look())
 		else:
 			tt.setup_model(HeroModel.of_companion(who, Profile.companion_class(who)))
@@ -186,6 +189,19 @@ func _doll(eqd: Dictionary) -> PanelContainer:
 		hint.add_child(UiTheme.label("Glisse pour le faire tourner", 13, Color(UiTheme.MUTED, 0.8)))
 		hint.add_child(UiTheme.icon_rect("chevron", 14, Color(UiTheme.MUTED, 0.8)))
 		stage.add_child(hint)
+		if who == "player" and HeroSprite.available():
+			# Bouton du prototype : bascule entre le héros en volume et le héros en sprites.
+			var proto := UiTheme.button("Planche" if not HeroSprite.preview else "Volume", 13)
+			proto.tooltip_text = "Prototype : le héros dessiné d'après la planche de référence (8 vues, équipement en calques)"
+			proto.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+			proto.offset_left = -96
+			proto.offset_right = -4
+			proto.offset_top = 4
+			proto.offset_bottom = 34
+			proto.pressed.connect(func() -> void:
+				HeroSprite.preview = not HeroSprite.preview
+				_rebuild.call_deferred())
+			stage.add_child(proto)
 	else:
 		var fig := GearUi.figure(who, 230)
 		fig.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
