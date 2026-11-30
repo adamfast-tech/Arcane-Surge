@@ -58,13 +58,6 @@ func _rebuild() -> void:
 				_sel = "slot:" + sl
 				break
 	_header()
-	if who == "player" and Profile.data.get("gear_dropped") is Array:
-		# Règle des classes appliquée à une ancienne sauvegarde : ce qui a été rangé en réserve.
-		var names: Array = Profile.data["gear_dropped"]
-		Profile.data.erase("gear_dropped")
-		var note := UiTheme.label("Ta classe (%s) ne peut plus porter : %s. Rangé dans la réserve." % [Profile.class_name_of("player"), ", ".join(names)], 15, UiTheme.GOLD)
-		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_col.add_child(note)
 	var comps := Profile.companions_available()
 	if not comps.is_empty():
 		_col.add_child(_wearer_tabs(comps))

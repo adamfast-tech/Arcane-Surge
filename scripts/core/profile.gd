@@ -112,7 +112,6 @@ static func replace_with(src: Dictionary) -> void:
 	for k in (def["settings"] as Dictionary).keys():
 		if not (data["settings"] as Dictionary).has(k):
 			data["settings"][k] = def["settings"][k]
-	enforce_class_gear()
 	if (data["inventory"] as Array).is_empty():
 		_give_starter()
 	elif not had_runes:
@@ -444,7 +443,7 @@ static func gear_classes_label(it: Dictionary) -> String:
 	return ", ".join(names)
 
 
-## Range en réserve ce que le porteur ne peut plus porter (classe changée, sauvegarde d'avant la règle) ; puis équipe,
+## Range en réserve ce que le porteur ne peut plus porter (changement de classe) ; puis équipe,
 ## pour chaque emplacement vidé, le meilleur objet de la réserve qu'il peut porter. Renvoie les objets retirés.
 static func drop_unfit(who: String) -> Array:
 	var out: Array = []
@@ -466,20 +465,6 @@ static func drop_unfit(who: String) -> Array:
 		if not best.is_empty():
 			eq[slot] = str(best["uid"])
 	return out
-
-
-## Applique la règle des classes à tout le groupe (chargement d'une sauvegarde). Les objets retirés au héros sont
-## notés dans « gear_dropped » (affiché une fois dans l'Équipement).
-static func enforce_class_gear() -> void:
-	var dropped := drop_unfit("player")
-	if data.get("companions") is Dictionary:
-		for who in (data["companions"] as Dictionary).keys():
-			drop_unfit(str(who))
-	if not dropped.is_empty():
-		var names: Array = []
-		for it in dropped:
-			names.append(item_name(it))
-		data["gear_dropped"] = names
 
 
 ## Anneau remplacé : un emplacement libre, sinon le plus faible des deux.
