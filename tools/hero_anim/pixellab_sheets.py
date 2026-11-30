@@ -5,9 +5,11 @@ centrée, pieds en bas). Sortie : assets/hero/encapuchonne/anim_<nom>.png (rang�
 cellules 48 × 72, pieds sur la dernière rangée) et les ancres dans hero.json. Les mains et le cou sont suivis image
 par image : le motif autour de l'ancre de l'image précédente est cherché dans l'image suivante.
 
+Sort : la magie jaunâtre est recolorée en violet et l'ombre grise au sol effacée (clean).
+
     python3 tools/hero_anim/pixellab_sheets.py dossier_images [dossier_apercus]
 """
-import json, os, re, sys
+import colorsys, json, os, re, sys
 from PIL import Image
 
 ROOT = os.path.join(os.path.dirname(__file__), '..', '..')
@@ -44,6 +46,25 @@ def track(prev, cur, p):
     return bp
 
 
+def clean(im, anim):
+    """Sort : la magie jaunâtre passe au violet (nécromancien) ; l'ombre grise posée au sol disparaît."""
+    if anim != 'cast':
+        return im
+    im = im.copy()
+    for y in range(im.height):
+        for x in range(im.width):
+            r, g, b, a = im.getpixel((x, y))
+            if a == 0:
+                continue
+            h, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
+            if y >= G - 2 and v > 0.28 and s < 0.35:
+                im.putpixel((x, y), (0, 0, 0, 0))
+            elif 0.06 < h < 0.22 and 0.12 < s < 0.45 and v > 0.85:  # crème pâle ; l'or des boucles reste
+                nr, ng, nb = colorsys.hsv_to_rgb(0.76, min(1.0, 0.25 + s), v)
+                im.putpixel((x, y), (int(nr * 255), int(ng * 255), int(nb * 255), a))
+    return im
+
+
 def main():
     src = sys.argv[1]
     prev_dir = sys.argv[2] if len(sys.argv) > 2 else None
@@ -63,7 +84,7 @@ def main():
                    (vx + e['neck'][0], G - 64 + e['neck'][1])]
             prev = None
             for f in range(n):
-                im = Image.open(os.path.join(src, '%s_%d_%d.png' % (anim, k, f))).convert('RGBA')
+                im = clean(Image.open(os.path.join(src, '%s_%d_%d.png' % (anim, k, f))).convert('RGBA'), anim)
                 if prev is not None:
                     pts = [track(prev, im, p) for p in pts]
                 prev = im
