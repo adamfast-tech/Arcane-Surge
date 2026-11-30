@@ -2439,9 +2439,12 @@ func _hero_sprite_ok() -> bool:
 	var m2 := HeroModel.of_sprite(look, Profile.race(), "chevalier", {}, g2)
 	if not (m1.sprite["layers"] as Dictionary).has("wpnR") or (m1.sprite["layers"] as Dictionary).has("wpnL"):
 		errs.append("calques : arme seule attendue %s" % [(m1.sprite["layers"] as Dictionary).keys()])
-	for lay in ["wpnR", "wpnL", "head"]:
+	for lay in ["wpnR", "wpnL"]:
 		if not (m2.sprite["layers"] as Dictionary).has(lay):
 			errs.append("calque %s absent" % lay)
+	# Couvre-chef : dessiné (heaume, assets/hero/couvre_chefs/) ou, à défaut, la pièce du modèle en volume.
+	if (m2.sprite.get("helm", []) as Array).is_empty() and not (m2.sprite["layers"] as Dictionary).has("head"):
+		errs.append("couvre-chef absent")
 	# L'image d'origine n'est jamais repeinte : les couleurs vont dans une copie par héros.
 	var raw := (load(HeroSprite.DIR + "vue_0.png") as Texture2D).get_image()
 	raw.convert(Image.FORMAT_RGBA8)
@@ -2475,7 +2478,7 @@ func _hero_sprite_ok() -> bool:
 	if not errs.is_empty():
 		push_error("héros en sprites : %s" % [errs])
 		return false
-	print("héros en sprites (prototype) : 8 vues à 45°, miroirs exacts, calques %s, %d animations, bouton de l'Équipement" % [(m2.sprite["layers"] as Dictionary).keys(), HeroModel.ANIMS.size()])
+	print("héros en sprites (prototype) : 8 vues à 45°, miroirs exacts, calques %s, heaume dessiné %s, %d animations, bouton de l'Équipement" % [(m2.sprite["layers"] as Dictionary).keys(), not (m2.sprite.get("helm", []) as Array).is_empty(), HeroModel.ANIMS.size()])
 	return true
 
 
