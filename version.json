@@ -1,1 +1,1 @@
-{"sha": "a262cac", "time": "2026-11-30T15:43:01Z", "title": "Héros en sprites : vues k16 1, 3, 5, 7 (rotation PixelLab, colorimétrie ramenée aux vues voisines) ; œil de profil corrigé (eyes.py ne le peint plus au menton)"}
+{"sha": "db0bb0e", "time": "2026-11-30T15:53:27Z", "title": "Héros en sprites : outils pour 16 vues (to16.py, planches à N/2 + 1 rangées, eyes.py en k16)"}
