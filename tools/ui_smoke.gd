@@ -2417,6 +2417,9 @@ func _boss_summons_ok() -> bool:
 ## Prototype du héros en sprites (docs/design/52) : 8 vues à 45° selon la convention de HeroModel, miroirs
 ## exacts, mains de chaque vue, calques d'équipement indépendants, poses, bouton de l'Équipement.
 func _hero_sprite_ok() -> bool:
+	# Les calques d'équipement sont coupés pendant le travail sur la rotation (show_gear) : on les vérifie quand même.
+	var gear_was := HeroSprite.show_gear
+	HeroSprite.show_gear = true
 	var errs: Array = []
 	if not HeroSprite.available():
 		push_error("héros en sprites : manifeste absent")
@@ -2490,6 +2493,7 @@ func _hero_sprite_ok() -> bool:
 		errs.append("Équipement : le bouton Planche n'affiche pas le prototype")
 	es.queue_free()
 	HeroSprite.preview = false
+	HeroSprite.show_gear = gear_was
 	if not errs.is_empty():
 		push_error("héros en sprites : %s" % [errs])
 		return false
