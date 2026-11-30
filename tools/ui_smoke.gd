@@ -2410,11 +2410,15 @@ func _hero_sprite_ok() -> bool:
 	if not HeroSprite.available():
 		push_error("héros en sprites : manifeste absent")
 		return false
-	for k in range(8):
-		if HeroSprite.view_of(PI + float(k) * TAU / 8.0) != k or HeroSprite.view_of(PI + float(k) * TAU / 8.0 + 0.3) != k:
+	var nv := HeroSprite.count()
+	for k in range(nv):
+		if HeroSprite.view_of(PI + float(k) * TAU / float(nv)) != k or HeroSprite.view_of(PI + float(k) * TAU / float(nv) + 0.3 * 8.0 / float(nv)) != k:
 			errs.append("vue %d : angle mal converti" % k)
 	HeroSprite._load()
-	for pair in [[5, 3], [6, 2], [7, 1]]:
+	var pairs: Array = []
+	for k in range(nv / 2 + 1, nv):
+		pairs.append([k, nv - k])
+	for pair in pairs:
 		var a: Dictionary = HeroSprite._views[pair[0]]
 		var b: Dictionary = HeroSprite._views[pair[1]]
 		var fl := (b["img"] as Image).duplicate() as Image
@@ -2424,7 +2428,7 @@ func _hero_sprite_ok() -> bool:
 		var wb := float((b["img"] as Image).get_width() - 1)
 		if not ((a["hands"] as Array)[0] as Vector2).is_equal_approx(Vector2(wb - ((b["hands"] as Array)[1] as Vector2).x, ((b["hands"] as Array)[1] as Vector2).y)):
 			errs.append("vue %d : mains non échangées" % pair[0])
-	for k in range(8):
+	for k in range(nv):
 		var v: Dictionary = HeroSprite._views[k]
 		var im: Image = v["img"]
 		for hp in v["hands"]:
@@ -2451,15 +2455,15 @@ func _hero_sprite_ok() -> bool:
 	if (HeroSprite._views[0]["img"] as Image).get_data() != raw.get_data():
 		errs.append("vue d'origine modifiée")
 	var seen := {}
-	for k in range(8):
-		var a := m1.frame_at(PI + float(k) * TAU / 8.0, "", 0)
-		var b := m2.frame_at(PI + float(k) * TAU / 8.0, "", 0)
+	for k in range(nv):
+		var a := m1.frame_at(PI + float(k) * TAU / float(nv), "", 0)
+		var b := m2.frame_at(PI + float(k) * TAU / float(nv), "", 0)
 		if a.get_size() != Vector2i(m1.iw(), m1.ih()) or a.get_used_rect().size.y < 60:
 			errs.append("vue %d : image incorrecte %s" % [k, a.get_used_rect()])
 		if a.get_data() == b.get_data():
 			errs.append("vue %d : l'équipement ne change rien" % k)
 		seen[a.get_data().hex_encode().sha256_text()] = true
-	if seen.size() < 8:
+	if seen.size() < nv:
 		errs.append("%d vues différentes seulement" % seen.size())
 	for an in HeroModel.ANIMS.keys():
 		var fr: Array = []
@@ -2478,7 +2482,7 @@ func _hero_sprite_ok() -> bool:
 	if not errs.is_empty():
 		push_error("héros en sprites : %s" % [errs])
 		return false
-	print("héros en sprites (prototype) : 8 vues à 45°, miroirs exacts, calques %s, heaume dessiné %s, %d animations, bouton de l'Équipement" % [(m2.sprite["layers"] as Dictionary).keys(), not (m2.sprite.get("helm", []) as Array).is_empty(), HeroModel.ANIMS.size()])
+	print("héros en sprites (prototype) : %d vues, miroirs exacts, calques %s, heaume dessiné %s, %d animations, bouton de l'Équipement" % [nv, (m2.sprite["layers"] as Dictionary).keys(), not (m2.sprite.get("helm", []) as Array).is_empty(), HeroModel.ANIMS.size()])
 	return true
 
 
