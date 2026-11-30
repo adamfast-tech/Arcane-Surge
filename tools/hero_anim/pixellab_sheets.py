@@ -5,7 +5,7 @@ centrée, pieds en bas). Sortie : assets/hero/encapuchonne/anim_<nom>.png (rang�
 cellules 64 × 72, pieds sur la dernière rangée) et les ancres dans hero.json. Les mains et le cou sont suivis image
 par image : le motif autour de l'ancre de l'image précédente est cherché dans l'image suivante.
 
-Sort : la magie jaunâtre est recolorée en violet et l'ombre grise au sol effacée (clean).
+Sort : la magie jaunâtre ou bleu-vert est recolorée en violet et l'ombre grise au sol effacée (clean).
 
     python3 tools/hero_anim/pixellab_sheets.py dossier_images [dossier_apercus]
 """
@@ -59,7 +59,8 @@ def clean(im, anim):
             h, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
             if y >= G - 2 and v > 0.28 and s < 0.35:
                 im.putpixel((x, y), (0, 0, 0, 0))
-            elif 0.06 < h < 0.22 and 0.12 < s < 0.45 and v > 0.85:  # crème pâle ; l'or des boucles reste
+            elif (0.06 < h < 0.22 and 0.12 < s < 0.45 and v > 0.85) or (0.3 < h < 0.66 and s > 0.06 and v > 0.6):
+                # crème pâle ou bleu-vert pâle de la magie ; l'or des boucles, plus saturé, reste
                 nr, ng, nb = colorsys.hsv_to_rgb(0.76, min(1.0, 0.25 + s), v)
                 im.putpixel((x, y), (int(nr * 255), int(ng * 255), int(nb * 255), a))
     return im
