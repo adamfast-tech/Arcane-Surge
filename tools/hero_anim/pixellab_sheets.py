@@ -1,0 +1,92 @@
+"""Planches d'animation du héros depuis les images PixelLab (docs/design/52, « Suite : PixelLab »).
+
+Entrée : un dossier d'images <anim>_<vue>_<i>.png de 64 × 64 (animate-with-text-v3, image 0 = la vue de base
+centrée, pieds en bas). Sortie : assets/hero/encapuchonne/anim_<nom>.png (rangées = vues 0 à 4, colonnes = images,
+cellules 48 × 72, pieds sur la dernière rangée) et les ancres dans hero.json. Les mains et le cou sont suivis image
+par image : le motif autour de l'ancre de l'image précédente est cherché dans l'image suivante.
+
+    python3 tools/hero_anim/pixellab_sheets.py dossier_images [dossier_apercus]
+"""
+import json, os, re, sys
+from PIL import Image
+
+ROOT = os.path.join(os.path.dirname(__file__), '..', '..')
+DIR = os.path.join(ROOT, 'assets', 'hero', 'encapuchonne')
+CW, CH, G = 48, 72, 64
+OX, OY = (CW - G) // 2, CH - G  # l'image PixelLab dans la cellule
+FRAMES = {'idle': 4, 'walk': 8, 'cast': 7, 'hit': 5, 'victory': 7, 'defeat': 7}  # HeroModel.ANIMS
+PATCH, SEARCH = 3, 6  # demi-côté du motif suivi, rayon de recherche
+
+
+def px(im, x, y):
+    if 0 <= x < im.width and 0 <= y < im.height:
+        return im.getpixel((x, y))
+    return (0, 0, 0, 0)
+
+
+def track(prev, cur, p):
+    """Position dans cur du motif de prev centré sur p (somme des écarts au carré, préférence au plus proche)."""
+    best, bp = None, p
+    ref = [px(prev, p[0] + dx, p[1] + dy) for dy in range(-PATCH, PATCH + 1) for dx in range(-PATCH, PATCH + 1)]
+    for sy in range(-SEARCH, SEARCH + 1):
+        for sx in range(-SEARCH, SEARCH + 1):
+            q = (p[0] + sx, p[1] + sy)
+            s = 0
+            i = 0
+            for dy in range(-PATCH, PATCH + 1):
+                for dx in range(-PATCH, PATCH + 1):
+                    a, b = ref[i], px(cur, q[0] + dx, q[1] + dy)
+                    i += 1
+                    s += sum((a[c] - b[c]) ** 2 for c in range(4))
+            s += 40 * (sx * sx + sy * sy)
+            if best is None or s < best:
+                best, bp = s, q
+    return bp
+
+
+def main():
+    src = sys.argv[1]
+    prev_dir = sys.argv[2] if len(sys.argv) > 2 else None
+    man = json.load(open(os.path.join(DIR, 'hero.json')))
+    for anim, n in FRAMES.items():
+        views = [k for k in range(5) if os.path.exists(os.path.join(src, '%s_%d_0.png' % (anim, k)))]
+        if not views:
+            continue
+        sheet = Image.new('RGBA', (CW * n, CH * 5), (0, 0, 0, 0))
+        hands_all = [[] for _ in range(5)]
+        necks_all = [[] for _ in range(5)]
+        for k in views:
+            e = man['views'][k]
+            vw = Image.open(os.path.join(DIR, e['file'])).size[0]
+            vx = (G - vw) // 2  # la vue dans l'image PixelLab
+            pts = [(vx + e['hands'][0][0], G - 64 + e['hands'][0][1]), (vx + e['hands'][1][0], G - 64 + e['hands'][1][1]),
+                   (vx + e['neck'][0], G - 64 + e['neck'][1])]
+            prev = None
+            for f in range(n):
+                im = Image.open(os.path.join(src, '%s_%d_%d.png' % (anim, k, f))).convert('RGBA')
+                if prev is not None:
+                    pts = [track(prev, im, p) for p in pts]
+                prev = im
+                cell = Image.new('RGBA', (CW, CH), (0, 0, 0, 0))
+                cell.alpha_composite(im, (OX, OY)) if OX >= 0 else cell.alpha_composite(im.crop((-OX, 0, -OX + CW, G)), (0, OY))
+                sheet.alpha_composite(cell, (f * CW, k * CH))
+                hands_all[k].append([[pts[0][0] + OX, pts[0][1] + OY], [pts[1][0] + OX, pts[1][1] + OY]])
+                necks_all[k].append([pts[2][0] + OX, pts[2][1] + OY])
+        name = 'anim_%s.png' % anim
+        sheet.save(os.path.join(DIR, name))
+        man['anims'][anim] = {'sheet': name, 'cell': [CW, CH], 'views': views, 'hands': hands_all, 'neck': necks_all,
+                              'source': 'pixellab'}
+        if prev_dir:
+            big = sheet.resize((sheet.width * 4, sheet.height * 4), Image.NEAREST)
+            bg = Image.new('RGBA', big.size, (27, 24, 48, 255))
+            bg.alpha_composite(big)
+            bg.save(os.path.join(prev_dir, 'anim_%s_x4.png' % anim))
+    txt = json.dumps(man, ensure_ascii=False, indent='\t')
+    txt = re.sub(r'\[\s*(-?\d+),\s*(-?\d+)\s*\]', r'[\1, \2]', txt)
+    txt = re.sub(r'\[\s*(\[-?\d+, -?\d+\]),\s*(\[-?\d+, -?\d+\])\s*\]', r'[\1, \2]', txt)
+    with open(os.path.join(DIR, 'hero.json'), 'w') as fh:
+        fh.write(txt + '\n')
+
+
+if __name__ == '__main__':
+    main()
