@@ -1,1 +1,1 @@
-{"sha": "5054b75", "time": "2026-11-30T16:29:10Z", "title": "Héros en sprites : 16 directions (vues k16 1, 3, 5, 7 animées par PixelLab, planches en 9 rangées, hero.json à 16 vues, magie bleu-vert ramenée au violet)"}
+{"sha": "21dfca9", "time": "2026-11-30T16:35:23Z", "title": "Héros en sprites : yeux sur les vues 22,5° et 67,5°, import des vues 16, archive PixelLab exclue de l'export (.gdignore)"}
