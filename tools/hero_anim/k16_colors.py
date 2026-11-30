@@ -1,7 +1,7 @@
 """Vues intermédiaires du héros à 16 directions (k16 impair) : les ramène à la colorimétrie des vues dessinées voisines.
 
 La rotation PixelLab (/v2/rotate) rend des vues plus violettes que les vues dessinées : liserés plus larges, violets
-plus saturés, palette réduite. Ici : (1) chaque pixel prend la couleur la plus proche des deux vues voisines ;
+plus saturés, palette réduite. Ici : (1) chaque pixel prend la couleur la plus proche des vues dessinées ;
 (2) les pixels violet vif en trop (au-delà de la moyenne des voisines) passent à l'étoffe sombre la plus proche,
 en commençant par les moins lumineux, pour garder les liserés nets.
 
@@ -28,7 +28,9 @@ def dist(a, b):
 
 def match(src, k):
     nb = [Image.open(os.path.join(P, 'base_%d.png' % j)).convert('RGBA') for j in (k - 1, k + 1)]
-    pal = sorted({q[:3] for im in nb for q in pixels(im) if q[3] > 128})
+    # palette : toutes les vues dessinées (les deux voisines seules n'ont pas toujours la peau claire de l'oreille)
+    drawn = [Image.open(os.path.join(P, 'base_%d.png' % j)).convert('RGBA') for j in (0, 2, 4, 6, 8)]
+    pal = sorted({q[:3] for im in drawn for q in pixels(im) if q[3] > 128})
     dull = [c for c in pal if not vivid(c)]
     target = sum(sum(1 for q in pixels(im) if q[3] > 128 and vivid(q[:3])) for im in nb) // 2
     im = Image.open(src).convert('RGBA')
