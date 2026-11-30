@@ -438,7 +438,7 @@ static func _map(d: Dictionary, p: Vector2, vh: int) -> Vector2:
 ## Image de la vue k pour l'image f d'une animation : sa planche si le manifeste en donne une, sinon la vue de base.
 static func _frame(m: HeroModel, k: int, anim: String, f: int) -> Dictionary:
 	var a: Dictionary = (_man.get("anims", {}) as Dictionary).get(anim, {})
-	if a.has("sheet"):
+	if a.has("sheet") and _has_view(a, k if k <= 4 else 8 - k):
 		var key := "%s|%d|%d" % [anim, k, f]
 		var cache: Dictionary = m.sprite.get("sheet_frames", {})
 		if not cache.has(key):
@@ -449,6 +449,14 @@ static func _frame(m: HeroModel, k: int, anim: String, f: int) -> Dictionary:
 		if not got.is_empty():
 			return got
 	return (m.sprite["views"] as Array)[k]
+
+
+## La planche d'une animation a-t-elle la vue k (0 à 4) ? Les nombres du JSON sont des flottants.
+static func _has_view(a: Dictionary, k: int) -> bool:
+	for v in (a.get("views", [0, 1, 2, 3, 4]) as Array):
+		if int(v) == k:
+			return true
+	return false
 
 
 ## Une image d'une planche d'animation : rangées = vues 0 à 4 (les vues 5 à 7 en miroir), colonnes = images.
