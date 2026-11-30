@@ -2,7 +2,7 @@
 
 Entrée : un dossier d'images <anim>_<vue>_<i>.png de 64 × 64 (animate-with-text-v3, image 0 = la vue de base
 centrée, pieds en bas). Sortie : assets/hero/encapuchonne/anim_<nom>.png (rangées = vues 0 à 4, colonnes = images,
-cellules 48 × 72, pieds sur la dernière rangée) et les ancres dans hero.json. Les mains et le cou sont suivis image
+cellules 64 × 72, pieds sur la dernière rangée) et les ancres dans hero.json. Les mains et le cou sont suivis image
 par image : le motif autour de l'ancre de l'image précédente est cherché dans l'image suivante.
 
 Sort : la magie jaunâtre est recolorée en violet et l'ombre grise au sol effacée (clean).
@@ -14,7 +14,7 @@ from PIL import Image
 
 ROOT = os.path.join(os.path.dirname(__file__), '..', '..')
 DIR = os.path.join(ROOT, 'assets', 'hero', 'encapuchonne')
-CW, CH, G = 48, 72, 64
+CW, CH, G = 64, 72, 64
 OX, OY = (CW - G) // 2, CH - G  # l'image PixelLab dans la cellule
 FRAMES = {'idle': 4, 'walk': 8, 'cast': 7, 'hit': 5, 'victory': 7, 'defeat': 7}  # HeroModel.ANIMS
 PATCH, SEARCH = 3, 6  # demi-côté du motif suivi, rayon de recherche

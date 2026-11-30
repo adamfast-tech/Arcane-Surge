@@ -184,8 +184,8 @@ animations) :
   `assets/hero/couvre_chefs/heaume.png` (vues 0 à 4), posé sur `neck` par `HeroSprite` à la place de la pièce
   du modèle en volume. Les autres couvre-chefs restent ceux du modèle en volume.
 
-Limites connues : marche peu marquée de face et de dos, recul faible au coup reçu, magie rognée au bord des
-cellules de 48 de large, couleurs du heaume fixes (pas de matière ni de rareté). Un couvre-chef en 5 vues sur
+Limites connues : marche peu marquée de face et de dos, recul faible au coup reçu, couleurs du heaume fixes (pas de matière ni de rareté). Les planches PixelLab ont des cellules de 64 × 72 (celles de 48
+rognaient la magie et les poses larges). Un couvre-chef en 5 vues sur
 une seule image (`create-image-bitforge`) échoue : PixelLab dessine des personnages. L'objet en 8 directions
 coûte 10 à 25 générations.
 
