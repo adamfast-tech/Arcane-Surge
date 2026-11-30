@@ -126,7 +126,7 @@ func _process(delta: float) -> void:
 				elif bool(ad["loop"]):
 					_frame = 0
 				elif _anim != idle:
-					_hold = 1.6 if _anim == "defeat" else 0.7
+					_hold = 1.0 if _anim == "defeat" else 0.15
 	_refresh()
 	# Préparer d'avance : les images du repos sous cet angle, puis les autres angles.
 	if _warm < int(HeroModel.ANIMS[idle]["frames"]) if idle != "" else false:

@@ -83,6 +83,250 @@
     "cel": "Célérité",
     "des": "Destin"
   },
+  "class_gear_doc": "Formes portables par classe, par emplacement (docs/design/53-equipement-par-classe.md). Emplacement absent (anneaux, amulette, charme) : toutes les classes.",
+  "class_gear": {
+    "weapon": {
+      "baton": [
+        "mage",
+        "necromancien",
+        "clerc"
+      ],
+      "baguette": [
+        "mage",
+        "necromancien"
+      ],
+      "sceptre": [
+        "mage",
+        "clerc",
+        "necromancien"
+      ],
+      "faux": [
+        "necromancien",
+        "berserker"
+      ],
+      "dague": [
+        "necromancien",
+        "archer",
+        "epeiste"
+      ],
+      "masse": [
+        "clerc",
+        "chevalier",
+        "berserker"
+      ],
+      "marteau": [
+        "clerc",
+        "chevalier",
+        "berserker"
+      ],
+      "fleau": [
+        "clerc",
+        "chevalier",
+        "berserker"
+      ],
+      "arc": [
+        "archer"
+      ],
+      "arbalete": [
+        "archer"
+      ],
+      "epee": [
+        "epeiste",
+        "chevalier"
+      ],
+      "rapiere": [
+        "epeiste"
+      ],
+      "cimeterre": [
+        "epeiste",
+        "berserker"
+      ],
+      "glaive": [
+        "chevalier",
+        "epeiste",
+        "berserker"
+      ],
+      "lance": [
+        "chevalier",
+        "archer"
+      ],
+      "hache": [
+        "berserker",
+        "chevalier"
+      ]
+    },
+    "offhand": {
+      "bouclier": [
+        "chevalier",
+        "clerc",
+        "epeiste"
+      ],
+      "orbe": [
+        "mage",
+        "necromancien",
+        "clerc"
+      ],
+      "tome": [
+        "mage",
+        "clerc",
+        "necromancien"
+      ],
+      "lanterne": [
+        "clerc",
+        "mage",
+        "archer"
+      ],
+      "crane": [
+        "necromancien"
+      ],
+      "miroir": [
+        "mage",
+        "necromancien"
+      ],
+      "cor": [
+        "berserker",
+        "chevalier",
+        "archer"
+      ],
+      "carquois": [
+        "archer"
+      ],
+      "enclume": [
+        "berserker",
+        "chevalier"
+      ]
+    },
+    "head": {
+      "capuche": [
+        "necromancien",
+        "archer",
+        "mage",
+        "clerc",
+        "epeiste"
+      ],
+      "masque": [
+        "necromancien",
+        "berserker",
+        "archer",
+        "epeiste"
+      ],
+      "couronne": [
+        "mage",
+        "clerc",
+        "chevalier",
+        "necromancien"
+      ],
+      "heaume": [
+        "chevalier",
+        "berserker",
+        "epeiste"
+      ],
+      "chapeau": [
+        "mage",
+        "archer"
+      ],
+      "bandeau": [
+        "epeiste",
+        "berserker",
+        "archer"
+      ],
+      "nemes": [
+        "clerc",
+        "necromancien",
+        "mage"
+      ]
+    },
+    "armor": {
+      "robe": [
+        "mage",
+        "necromancien",
+        "clerc"
+      ],
+      "manteau": [
+        "archer",
+        "necromancien",
+        "mage",
+        "berserker"
+      ],
+      "cuirasse": [
+        "chevalier",
+        "clerc"
+      ],
+      "brigandine": [
+        "epeiste",
+        "archer",
+        "berserker",
+        "chevalier"
+      ],
+      "mailles": [
+        "chevalier",
+        "clerc",
+        "berserker",
+        "epeiste"
+      ],
+      "tunique": [
+        "archer",
+        "epeiste",
+        "clerc"
+      ]
+    },
+    "hands": {
+      "gants": [
+        "mage",
+        "necromancien",
+        "clerc",
+        "archer",
+        "epeiste",
+        "chevalier",
+        "berserker"
+      ],
+      "gantelets": [
+        "chevalier",
+        "berserker",
+        "epeiste",
+        "clerc"
+      ],
+      "brassards": [
+        "archer",
+        "epeiste",
+        "berserker",
+        "necromancien"
+      ],
+      "bandes": [
+        "berserker",
+        "epeiste",
+        "archer"
+      ],
+      "bandages": [
+        "berserker",
+        "epeiste",
+        "clerc",
+        "necromancien"
+      ]
+    },
+    "feet": {
+      "bottes": [
+        "mage",
+        "necromancien",
+        "clerc",
+        "archer",
+        "epeiste",
+        "chevalier",
+        "berserker"
+      ],
+      "sandales": [
+        "mage",
+        "clerc",
+        "necromancien"
+      ],
+      "greves": [
+        "chevalier",
+        "berserker",
+        "clerc",
+        "epeiste"
+      ]
+    }
+  },
   "bases": {
     "baton_chene": {
       "name": "Bâton de chêne",
