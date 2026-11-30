@@ -113,8 +113,10 @@ def main():
     man = json.load(open(os.path.join(DIR, 'hero.json')))
     tiles = []
     # vues de base (repli quand une animation manque)
-    for k in (0, 1, 2):
-        p = os.path.join(DIR, 'vue_%d.png' % k)
+    for k, name in ((0, 'vue_0.png'), (1, 'vue_1.png'), (2, 'vue_2.png'), (0, 'vue16_1.png'), (1, 'vue16_3.png')):
+        p = os.path.join(DIR, name)
+        if not os.path.exists(p):
+            continue
         img = Image.open(p).convert('RGBA')
         pad = Image.new('RGBA', (48, 72), (0, 0, 0, 0))
         pad.alpha_composite(img, ((48 - img.width) // 2, 72 - img.height))
@@ -128,9 +130,10 @@ def main():
         cw, ch = a['cell']
         n = sheet.width // cw
         for row, k in enumerate(a.get('views', [0, 1, 2, 3, 4])):
-            # manifeste à 16 vues : rangée k16 ; seules les vues dessinées 0, 2, 4 (face, trois quarts, profil)
+            # manifeste à 16 vues : rangée k16 ; visage visible de 0 à 4 (0, 1 : de face ; 2, 3 : trois quarts ;
+            # 4 : profil)
             if len(man['views']) == 16:
-                k = {0: 0, 2: 1, 4: 2}.get(k, 3)
+                k = {0: 0, 1: 0, 2: 1, 3: 1, 4: 2}.get(k, 3)
             if k > 2:
                 continue
             for f in range(n):
