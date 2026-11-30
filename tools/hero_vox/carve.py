@@ -239,17 +239,23 @@ def colorize(views, vox, maps):
     return col
 
 
-def pick(cs, yaw):
-    """Couleur vue sous l'angle yaw : celle de la vue de la planche la plus proche qui voit ce cube."""
+EARS = set()  # cubes des oreilles (toujours visibles, même de dos)
+
+
+def pick(cs, yaw, ear=False):
+    """Couleur vue sous l'angle yaw : celle de la vue de la planche la plus proche qui voit ce cube. Au-delà de 100°
+    de la face, le visage, le regard et l'or ne s'affichent plus (le bord de la capuche les cache) : étoffe sombre."""
     if not cs:
         return None
     a = (yaw - math.pi) % (2 * math.pi)
+    off = abs((a + math.pi) % (2 * math.pi) - math.pi)
     best, bd = None, 99.0
     for k, c in cs.items():
         d = abs((a - k * math.pi / 4 + math.pi) % (2 * math.pi) - math.pi)
         if d < bd:
             bd, best = d, c
-    # une vue à plus de 67,5° ne sait rien de cette face : pas de couleur empruntée de l'autre côté
+    if not ear and off > math.radians(100) and front_only(best):
+        return FILL
     return best
 
 
@@ -261,7 +267,7 @@ def render(col, yaw, w=72, h=88):
     rx, rz = math.cos(yaw), -math.sin(yaw)
     base = h - 3
     for (x, y, z), cs in col.items():
-        c = pick(cs, yaw)
+        c = pick(cs, yaw, (x, y, z) in EARS)
         if c is None:
             c = FILL
         u = int(math.floor((x + 0.5) * rx + (z + 0.5) * rz + w / 2))
@@ -282,6 +288,25 @@ def render(col, yaw, w=72, h=88):
     return img
 
 
+def export(col):
+    """assets/hero/encapuchonne/volume.json : palette, et par cube de surface [x, y, z, oreille, vue, couleur, …]."""
+    pal, idx = [], {}
+    cubes = []
+    for (x, y, z), cs in sorted(col.items()):
+        row = [x, y, z, 1 if (x, y, z) in EARS else 0]
+        for k, c in sorted(cs.items()):
+            if c not in idx:
+                idx[c] = len(pal)
+                pal.append('%02x%02x%02x' % c)
+            row += [k, idx[c]]
+        cubes.append(row)
+    data = {'about': 'Héros sculpté d\'après la planche (tools/hero_vox/carve.py, docs/design/54). Repère : x à droite du '
+                     'héros, y vers le haut (0 aux pieds), z vers son dos ; vues tous les 45°, 0 de face.',
+            'h': H, 'fill': '%02x%02x%02x' % FILL, 'palette': pal, 'cubes': cubes}
+    with open(os.path.join(DIR, 'volume.json'), 'w') as fh:
+        json.dump(data, fh, separators=(',', ':'))
+
+
 def main():
     prev = sys.argv[1] if len(sys.argv) > 1 else None
     views = load_views()
@@ -291,7 +316,9 @@ def main():
     ev = ears(views, vox)
     for p, cs in ev.items():
         col[p] = cs
+        EARS.add(p)
     print('oreilles', len(ev))
+    export(col)
     print('cubes', len(vox), 'surface', len(col), 'sans couleur', sum(1 for c in col.values() if not c))
     if prev:
         frames = []

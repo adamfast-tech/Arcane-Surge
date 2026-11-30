@@ -29,6 +29,8 @@ static var preview := false ## prototype affiché dans l'Équipement
 ## travail sur la rotation du corps : les teintes devinées par zones et les armes en volume variaient d'un angle à l'autre
 ## (docs/design/52, « Rotation d'abord »).
 static var show_gear := false
+## Corps en volume sculpté d'après la planche (HeroVolume) plutôt que les vues dessinées une à une.
+static var use_volume := true
 static var _man: Dictionary = {}
 static var _views: Array = [] ## par vue : {img, mask, hands: [droite, gauche], neck, back, belt}
 static var _sheet_cache: Dictionary = {}
@@ -354,6 +356,12 @@ static func render(m: HeroModel, yaw: float, pose_d: Dictionary, light_id: Strin
 	var base_row := h - RES - 1
 	var k := view_of(yaw)
 	var fr := _frame(m, k, str(pose_d.get("_anim", "")), int(pose_d.get("_f", 0)))
+	if use_volume and HeroVolume.available():
+		# Le héros en volume (docs/design/54) : le même personnage sous tous les angles, au pas de 7,5°. Les poses
+		# déforment l'image (en attendant le squelette).
+		var full := HeroVolume.frame(yaw)
+		fr = {"img": full.get_region(Rect2i(0, HeroVolume.H - 3 - 63, HeroVolume.W, 64)),
+			"hands": [Vector2(26, 39), Vector2(46, 39)], "neck": Vector2(36, 21), "back": Vector2(36, 26)}
 	var deform := not bool(fr.get("drawn", false))
 	var v: Image = fr["img"]
 	var vw := v.get_width()
