@@ -54,12 +54,26 @@ def fix(img, ox, oy, view):
         rows.setdefault(y, []).append(x)
     top = min(y for y, xs in rows.items() if len(xs) >= (2 if view == 2 else 3))
     span = {y: (min(xs), max(xs)) for y, xs in rows.items()}
+    if view == 2:
+        # De profil, le visage fait 3 ou 4 pixels de large : l'œil déjà peint le coupe en deux taches, et la plus
+        # grande (le bas du visage) était prise pour tout le visage ; l'œil retombait au menton, comme une bouche.
+        # On remonte donc à la peau juste au-dessus, colonnes du visage comprises.
+        x0, x1 = min(x for x, _ in comp), max(x for x, _ in comp)
+        y = top - 1
+        while y >= top - 6:
+            xs = [x for x in range(x0 - 1, x1 + 2) if skin(px[x, y])]
+            if xs:
+                span[y] = (min(xs), max(xs))
+                rows[y] = xs
+                top = y
+            y -= 1
+        top = min(y for y, xs in rows.items() if len(xs) >= 2) if any(len(xs) >= 2 for xs in rows.values()) else top
     # bord du visage aux rangées des yeux (le haut, plus large que le menton)
     ys = [y for y in range(top, top + 6) if y in span]
     fx0 = min(span[y][0] for y in ys)
     fx1 = max(span[y][1] for y in ys)
     # rebouche : tout ce qui n'est pas de la peau entre les bords du visage, autour des yeux
-    for y in range(top + 1, top + 5):
+    for y in range(top + 1, (max(span) + 1) if view == 2 else top + 5):
         if y not in span:
             continue
         a, b = min(span[y][0], fx0), max(span[y][1], fx1)
