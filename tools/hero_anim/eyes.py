@@ -128,6 +128,9 @@ def main():
         cw, ch = a['cell']
         n = sheet.width // cw
         for row, k in enumerate(a.get('views', [0, 1, 2, 3, 4])):
+            # manifeste à 16 vues : rangée k16 ; seules les vues dessinées 0, 2, 4 (face, trois quarts, profil)
+            if len(man['views']) == 16:
+                k = {0: 0, 2: 1, 4: 2}.get(k, 3)
             if k > 2:
                 continue
             for f in range(n):

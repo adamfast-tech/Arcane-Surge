@@ -1,6 +1,6 @@
 """Planches d'animation du héros depuis les images PixelLab (docs/design/52, « Suite : PixelLab »).
 
-Entrée : un dossier d'images <anim>_<vue>_<i>.png de 64 × 64 (animate-with-text-v3, image 0 = la vue de base
+Entrée : un dossier d'images <anim>_<vue>_<i>.png (assets/hero/encapuchonne/pixellab/, vues k16) de 64 × 64 (animate-with-text-v3, image 0 = la vue de base
 centrée, pieds en bas). Sortie : assets/hero/encapuchonne/anim_<nom>.png (rangées = vues 0 à 4, colonnes = images,
 cellules 64 × 72, pieds sur la dernière rangée) et les ancres dans hero.json. Les mains et le cou sont suivis image
 par image : le motif autour de l'ancre de l'image précédente est cherché dans l'image suivante.
@@ -69,13 +69,14 @@ def main():
     src = sys.argv[1]
     prev_dir = sys.argv[2] if len(sys.argv) > 2 else None
     man = json.load(open(os.path.join(DIR, 'hero.json')))
+    R = len(man['views']) // 2 + 1  # rangées : vues dessinées k = 0 .. N/2 (les autres sont des miroirs)
     for anim, n in FRAMES.items():
-        views = [k for k in range(5) if os.path.exists(os.path.join(src, '%s_%d_0.png' % (anim, k)))]
+        views = [k for k in range(R) if os.path.exists(os.path.join(src, '%s_%d_0.png' % (anim, k)))]
         if not views:
             continue
-        sheet = Image.new('RGBA', (CW * n, CH * 5), (0, 0, 0, 0))
-        hands_all = [[] for _ in range(5)]
-        necks_all = [[] for _ in range(5)]
+        sheet = Image.new('RGBA', (CW * n, CH * R), (0, 0, 0, 0))
+        hands_all = [[] for _ in range(R)]
+        necks_all = [[] for _ in range(R)]
         for k in views:
             e = man['views'][k]
             vw = Image.open(os.path.join(DIR, e['file'])).size[0]
