@@ -173,7 +173,23 @@ animations) :
 4. Mains et cou mesurés image par image.
 5. Ancres inscrites dans `hero.json`.
 
-## Suite : PixelLab (prochaine session)
+## Suite : PixelLab
+
+**Fait (30/11/2026).** 40 générations dépensées :
+- rotation 8 directions depuis `vue_0` (essai, non intégrée : les vues dessinées restent la référence) ;
+- 6 animations × vues 0 à 4 (`animate-with-text-v3`, une génération par vue), assemblées par
+  `tools/hero_anim/pixellab_sheets.py` (ancres suivies image par image ; magie du sort ramenée au violet du
+  nécromancien) ; sort et marche des vues 0 et 4 refaits une fois ;
+- heaume : face en `create-image-pixflux` 32 × 32, puis rotation 8 directions →
+  `assets/hero/couvre_chefs/heaume.png` (vues 0 à 4), posé sur `neck` par `HeroSprite` à la place de la pièce
+  du modèle en volume. Les autres couvre-chefs restent ceux du modèle en volume.
+
+Limites connues : marche peu marquée de face et de dos, recul faible au coup reçu, magie rognée au bord des
+cellules de 48 de large, couleurs du heaume fixes (pas de matière ni de rareté). Un couvre-chef en 5 vues sur
+une seule image (`create-image-bitforge`) échoue : PixelLab dessine des personnages. L'objet en 8 directions
+coûte 10 à 25 générations.
+
+### Plan d'origine
 
 - **Clé.** La clé est dans la variable `PIXELLAB_API_KEY` de l'environnement Arcane-Surge, qui autorise
   `api.pixellab.ai`. La doc est dans `https://api.pixellab.ai/v2/llms.txt` et `/v2/openapi.json`.

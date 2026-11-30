@@ -28,6 +28,8 @@ static var preview := false ## prototype affiché dans l'Équipement
 static var _man: Dictionary = {}
 static var _views: Array = [] ## par vue : {img, mask, hands: [droite, gauche], neck, back, belt}
 static var _sheet_cache: Dictionary = {}
+static var _helm_cache: Dictionary = {}
+const HELM_DIR := "res://assets/hero/couvre_chefs/"
 
 
 ## La planche est-elle là ?
@@ -176,6 +178,10 @@ static func build(m: HeroModel, look: Dictionary, race: String, cls: String, cos
 			var col: Color = (full.vox[p] as Array)[0]
 			if not (col.is_equal_approx(hair[0]) or col.is_equal_approx(hair[1]) or col.is_equal_approx(hair[2])):
 				hd[p] = full.vox[p]
+	# Couvre-chef dessiné (assets/hero/couvre_chefs/<type>.png) : il remplace la pièce du modèle en volume.
+	var helm := [] if cos.has("tete") else _helm_views(gear.get("head", {}))
+	if not helm.is_empty():
+		hd = {}
 	var layers := {}
 	for pair in [["wpnR", wr], ["wpnL", wl], ["back", bk], ["head", hd]]:
 		var sub := _sub(pair[1])
@@ -196,7 +202,7 @@ static func build(m: HeroModel, look: Dictionary, race: String, cls: String, cos
 	var views: Array = []
 	for v in _views:
 		views.append(_paint(v, info))
-	m.sprite = {"views": views, "layers": layers, "info": info}
+	m.sprite = {"views": views, "layers": layers, "info": info, "helm": helm}
 	m.res = RES
 	m.vox = {}
 	m._surface = []
@@ -401,7 +407,48 @@ static func render(m: HeroModel, yaw: float, pose_d: Dictionary, light_id: Strin
 		var front := name == "head" or depth < (-0.5 if name == "back" else 0.0)
 		var at := _map(d, spec[2], vh) if deform else (spec[2] as Vector2) + Vector2(d["x0"], d["top"])
 		_pin(layers[name], yaw, pd, light_id, str(spec[1]), piv, at, out, front)
+	var helm: Array = m.sprite.get("helm", [])
+	if not helm.is_empty():
+		var nk := _map(d, fr["neck"], vh) if deform else (fr["neck"] as Vector2) + Vector2(d["x0"], d["top"])
+		_put_helm(helm[k if k <= 4 else 8 - k], k > 4, nk, out)
 	return out
+
+
+## Vues 0 à 4 du couvre-chef dessiné, s'il y en a un pour ce type (planche d'une rangée, cellules carrées).
+static func _helm_views(g: Variant) -> Array:
+	if not (g is Dictionary):
+		return []
+	var path := HELM_DIR + str((g as Dictionary).get("t", "")) + ".png"
+	if not ResourceLoader.exists(path):
+		return []
+	if not _helm_cache.has(path):
+		var sheet := (load(path) as Texture2D).get_image()
+		sheet.decompress()
+		sheet.convert(Image.FORMAT_RGBA8)
+		var c := sheet.get_height()
+		var views: Array = []
+		for i in 5:
+			views.append(sheet.get_region(Rect2i(c * i, 0, c, c)))
+		_helm_cache[path] = views
+	return _helm_cache[path]
+
+
+## Couvre-chef posé sur le cou (bas de la pièce deux pixels sous at), toujours devant ; miroir pour les vues 5 à 7.
+static func _put_helm(src: Image, flip: bool, at: Vector2, out: Image) -> void:
+	var img := src
+	if flip:
+		img = src.duplicate() as Image
+		img.flip_x()
+	var used := img.get_used_rect()
+	var ox := int(round(at.x)) - (used.position.x + used.size.x / 2)
+	var oy := int(round(at.y)) + 2 - (used.position.y + used.size.y)
+	for y in range(used.position.y, used.end.y):
+		for x in range(used.position.x, used.end.x):
+			var c := img.get_pixel(x, y)
+			var tx := ox + x
+			var ty := oy + y
+			if c.a > 0.5 and tx >= 0 and ty >= 0 and tx < out.get_width() and ty < out.get_height():
+				out.set_pixel(tx, ty, Color(c.r, c.g, c.b, 1.0))
 
 
 ## Rangée de la vue lue par la rangée oy de l'image déformée.
