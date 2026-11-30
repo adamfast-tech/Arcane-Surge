@@ -327,7 +327,20 @@ static func _ramp(pal: Array, c: Color, lo: float, hi: float) -> Color:
 
 ## Vue la plus proche de l'angle yaw (PI : de face).
 static func view_of(yaw: float) -> int:
-	return posmod(int(round(fposmod(yaw - PI, TAU) / (TAU / 8.0))), 8)
+	var n := count()
+	return posmod(int(round(fposmod(yaw - PI, TAU) / (TAU / float(n)))), n)
+
+
+## Nombre de directions (manifeste : 8, ou 16 tous les 22,5°). Les vues au-delà de la moitié sont des miroirs.
+static func count() -> int:
+	_load()
+	return maxi(1, _views.size())
+
+
+## Vue dessinée d'où vient la vue k (k, ou son miroir N − k).
+static func src_of(k: int) -> int:
+	var n := count()
+	return k if k <= n / 2 else n - k
 
 
 ## Image d'une pose : même taille et même repère que HeroModel.render (pieds sur la rangée du bas).
@@ -410,7 +423,8 @@ static func render(m: HeroModel, yaw: float, pose_d: Dictionary, light_id: Strin
 	var helm: Array = m.sprite.get("helm", [])
 	if not helm.is_empty():
 		var nk := _map(d, fr["neck"], vh) if deform else (fr["neck"] as Vector2) + Vector2(d["x0"], d["top"])
-		_put_helm(helm[k if k <= 4 else 8 - k], k > 4, nk, out)
+		# Couvre-chef : 5 vues tous les 45° ; la plus proche de la vue k.
+		_put_helm(helm[clampi(int(round(float(src_of(k)) * 8.0 / float(count()))), 0, helm.size() - 1)], k > count() / 2, nk, out)
 	return out
 
 
@@ -485,7 +499,7 @@ static func _map(d: Dictionary, p: Vector2, vh: int) -> Vector2:
 ## Image de la vue k pour l'image f d'une animation : sa planche si le manifeste en donne une, sinon la vue de base.
 static func _frame(m: HeroModel, k: int, anim: String, f: int) -> Dictionary:
 	var a: Dictionary = (_man.get("anims", {}) as Dictionary).get(anim, {})
-	if a.has("sheet") and _has_view(a, k if k <= 4 else 8 - k):
+	if a.has("sheet") and _has_view(a, src_of(k)):
 		var key := "%s|%d|%d" % [anim, k, f]
 		var cache: Dictionary = m.sprite.get("sheet_frames", {})
 		if not cache.has(key):
@@ -498,18 +512,20 @@ static func _frame(m: HeroModel, k: int, anim: String, f: int) -> Dictionary:
 	return (m.sprite["views"] as Array)[k]
 
 
-## La planche d'une animation a-t-elle la vue k (0 à 4) ? Les nombres du JSON sont des flottants.
+## La planche d'une animation a-t-elle la vue dessinée k ? Les nombres du JSON sont des flottants.
 static func _has_view(a: Dictionary, k: int) -> bool:
-	for v in (a.get("views", [0, 1, 2, 3, 4]) as Array):
+	if not a.has("views"):
+		return k <= count() / 2
+	for v in (a["views"] as Array):
 		if int(v) == k:
 			return true
 	return false
 
 
-## Une image d'une planche d'animation : rangées = vues 0 à 4 (les vues 5 à 7 en miroir), colonnes = images.
+## Une image d'une planche d'animation : rangées = vues dessinées 0 à N/2 (les autres en miroir), colonnes = images.
 ## Manifeste : {"sheet": fichier, "cell": [l, h], "hands": [vue][image] = [[x, y], [x, y]], "neck": [vue][image]}.
 static func _sheet_frame(a: Dictionary, k: int, f: int) -> Dictionary:
-	var src_k := k if k <= 4 else 8 - k
+	var src_k := src_of(k)
 	var key := "%s|%d|%d" % [str(a["sheet"]), src_k, f]
 	if not _sheet_cache.has(key):
 		var t: Texture2D = load(DIR + str(a["sheet"]))
@@ -527,7 +543,7 @@ static func _sheet_frame(a: Dictionary, k: int, f: int) -> Dictionary:
 		v["drawn"] = true
 		_sheet_cache[key] = v
 	var base: Dictionary = _sheet_cache[key]
-	var out := base if k <= 4 else _mirror(base)
+	var out := base if k <= count() / 2 else _mirror(base)
 	out["drawn"] = true
 	return out
 
