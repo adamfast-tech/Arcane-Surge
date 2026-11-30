@@ -182,6 +182,20 @@ static func backup(d: Dictionary, tag: String) -> void:
 		f.close()
 
 
+## Objet d'un butin : 3 fois sur 4, une forme que la classe du héros peut porter (le reste sert aux compagnons).
+static func loot_base(pool: Array, rng: RandomNumberGenerator) -> String:
+	var pick := str(pool[rng.randi_range(0, pool.size() - 1)])
+	if rng.randf() < 0.75:
+		var fit: Array = []
+		for bid in pool:
+			var cl := gear_classes({"base": str(bid)})
+			if cl.is_empty() or cl.has(player_class()):
+				fit.append(str(bid))
+		if not fit.is_empty():
+			pick = str(fit[rng.randi_range(0, fit.size() - 1)])
+	return pick
+
+
 static func _give_starter() -> void:
 	var rng := RandomNumberGenerator.new()
 	for s in items_db()["starter"]:
@@ -375,11 +389,12 @@ static func holder_of(uid: String) -> String:
 	return ""
 
 
-## Équipe un objet sur le héros ou un compagnon (il quitte son porteur précédent).
-static func equip_to(who: String, uid: String) -> void:
+## Équipe un objet sur le héros ou un compagnon (il quitte son porteur précédent). Faux si sa classe ne peut pas
+## le porter (can_equip).
+static func equip_to(who: String, uid: String) -> bool:
 	var it := find_item(uid)
-	if it.is_empty():
-		return
+	if it.is_empty() or not can_equip(who, it):
+		return false
 	var holder := holder_of(uid)
 	if holder != "":
 		var heq := equipment_of(holder)
@@ -391,6 +406,65 @@ static func equip_to(who: String, uid: String) -> void:
 	if slot == "ring":
 		slot = _ring_target(eq)
 	eq[slot] = uid
+	return true
+
+
+# ---------------------------------------------------------------- équipement par classe (docs/design/53)
+
+## Classes qui peuvent porter un objet ; vide : toutes. Règle : items.json « class_gear » [emplacement][forme].
+static func gear_classes(it: Dictionary) -> Array:
+	var b := base_of(it)
+	var rules: Dictionary = (items_db().get("class_gear", {}) as Dictionary).get(str(b.get("slot", "")), {})
+	if rules.is_empty():
+		return []
+	return rules.get(str((b.get("art", {}) as Dictionary).get("t", "")), [])
+
+
+## Classe du héros ou d'un compagnon.
+static func class_of(who: String) -> String:
+	return player_class() if who == "player" or who == "" else companion_class(who)
+
+
+static func class_name_of(who: String) -> String:
+	var c := class_of(who)
+	return str(((GameData.party()["classes"] as Dictionary).get(c, {}) as Dictionary).get("name", c))
+
+
+static func can_equip(who: String, it: Dictionary) -> bool:
+	var cl := gear_classes(it)
+	return cl.is_empty() or cl.has(class_of(who))
+
+
+## Noms des classes qui peuvent porter l'objet (« Mage, Clerc »), ou "" si toutes.
+static func gear_classes_label(it: Dictionary) -> String:
+	var names: Array = []
+	for c in gear_classes(it):
+		names.append(str(((GameData.party()["classes"] as Dictionary).get(c, {}) as Dictionary).get("name", c)))
+	return ", ".join(names)
+
+
+## Range en réserve ce que le porteur ne peut plus porter (changement de classe) ; puis équipe,
+## pour chaque emplacement vidé, le meilleur objet de la réserve qu'il peut porter. Renvoie les objets retirés.
+static func drop_unfit(who: String) -> Array:
+	var out: Array = []
+	var eq := equipment_of(who)
+	for sl in eq.keys():
+		var it := find_item(str(eq[sl]))
+		if not it.is_empty() and not can_equip(who, it):
+			out.append(it)
+			eq.erase(sl)
+	for it in out:
+		var slot := str(base_of(it).get("slot", ""))
+		if eq.has(slot):
+			continue
+		var best := {}
+		for c in data["inventory"]:
+			if holder_of(str(c["uid"])) == "" and str(base_of(c).get("slot", "")) == slot and can_equip(who, c):
+				if best.is_empty() or item_score(c) > item_score(best):
+					best = c
+		if not best.is_empty():
+			eq[slot] = str(best["uid"])
+	return out
 
 
 ## Anneau remplacé : un emplacement libre, sinon le plus faible des deux.
@@ -438,7 +512,7 @@ static func compare_to_equipped(who: String, it: Dictionary) -> Dictionary:
 static func better_items(who: String) -> Array:
 	var out: Array = []
 	for it in data["inventory"]:
-		if holder_of(str(it["uid"])) == "" and bool(compare_to_equipped(who, it)["better"]):
+		if holder_of(str(it["uid"])) == "" and can_equip(who, it) and bool(compare_to_equipped(who, it)["better"]):
 			out.append(it)
 	return out
 
@@ -582,7 +656,7 @@ static func apply_battle(level_id: String, victory: bool, stars: int, time: floa
 			var rar := _roll(table, rng)
 			if rng.randf() < better:
 				rar = _better_rarity(rar, _roll(table, rng))
-			var it := make_item(str(pool[rng.randi_range(0, pool.size() - 1)]), rar, gl, rng)
+			var it := make_item(loot_base(pool, rng), rar, gl, rng)
 			items.append(it)
 		for m in (p["materials"][zone] as Dictionary).keys():
 			var r: Array = p["materials"][zone][m]
@@ -1362,7 +1436,27 @@ static func set_class(c: String) -> bool:
 	if ci.is_empty() or not bool(ci.get("playable", false)):
 		return false
 	data["player"]["class"] = c
+	drop_unfit("player")
+	_class_starter("player")
 	return true
+
+
+## Arme et armure de départ de la classe, si l'emplacement est vide et que la réserve n'a rien à porter.
+static func _class_starter(who: String) -> void:
+	var eq := equipment_of(who)
+	var rng := RandomNumberGenerator.new()
+	for slot in ["weapon", "armor"]:
+		if eq.has(slot):
+			continue
+		for bid in (items_db()["loot_pool"]["1"] as Array) + (items_db()["bases"] as Dictionary).keys():
+			var b: Dictionary = items_db()["bases"].get(str(bid), {})
+			if str(b.get("slot", "")) != slot or b.has("unique"):
+				continue
+			var it := make_item(str(bid), "commun", 1, rng)
+			if can_equip(who, it):
+				(data["inventory"] as Array).append(it)
+				eq[slot] = str(it["uid"])
+				break
 
 
 ## Personnage créé (sinon l'écran de création s'affiche à l'arrivée à Havre-Aube).
@@ -1810,6 +1904,7 @@ static func set_companion_class(who: String, cls: String) -> bool:
 	if ci.is_empty() or not bool(ci.get("playable", false)) or not meditation_unlocked() or _bot_def(who).is_empty():
 		return false
 	_comp(who)["class"] = cls
+	drop_unfit(who)
 	var circ := circle()
 	if circ.get(who) is Dictionary and not companion_spells(who).has(str((circ[who] as Dictionary).get("spell", ""))):
 		(circ[who] as Dictionary)["spell"] = companion_spells(who)[0]
@@ -2619,7 +2714,7 @@ static func tower_floor_done(won: bool) -> Dictionary:
 			var zone := str(int(GameData.level(next_level()).get("zone", 1)))
 			var pool: Array = items_db()["loot_pool"].get(zone, items_db()["loot_pool"]["1"])
 			var rar := "legendaire" if floor >= 40 else ("epique" if floor >= 20 else "rare")
-			var it := make_item(str(pool[rng.randi_range(0, pool.size() - 1)]), rar, maxi(1, shop_ilvl() + floor / 10), rng)
+			var it := make_item(loot_base(pool, rng), rar, maxi(1, shop_ilvl() + floor / 10), rng)
 			(data["inventory"] as Array).append(it)
 			out["items"] = [it]
 		run["floor"] = floor + 1

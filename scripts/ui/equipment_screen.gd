@@ -653,6 +653,10 @@ func _item_detail(it: Dictionary) -> PanelContainer:
 	eq.custom_minimum_size = Vector2(0, 56)
 	eq.add_theme_color_override("font_color", UiTheme.GOLD)
 	eq.add_theme_stylebox_override("normal", UiTheme.box(Color(UiTheme.WARM, 0.94), Color(UiTheme.GOLD, 0.85), 12, 2, 8, UiTheme.GOLD))
+	if not Profile.can_equip(who, it):
+		eq.text = "Réservé : " + Profile.gear_classes_label(it)
+		eq.disabled = true
+		eq.add_theme_font_size_override("font_size", 16)
 	eq.pressed.connect(func() -> void: _act(func() -> void:
 		Profile.equip_to(who, uid)
 		Snd.sfx("ui_equip", -3.0)
@@ -769,6 +773,10 @@ func _inventory() -> void:
 			flow.add_child(_filter_chip(str(f), "%s · %d" % [_slot_name(str(f)), int(counts[f])]))
 	# Les objets meilleurs que l'équipement porté d'abord (le plus gros gain en tête), puis le reste.
 	items.sort_custom(func(a: Dictionary, c: Dictionary) -> bool:
+		var fa := Profile.can_equip(who, a)
+		var fc := Profile.can_equip(who, c)
+		if fa != fc:
+			return fa
 		var pa := int(_cmp[str(a["uid"])]["power"]) if bool(_cmp[str(a["uid"])]["better"]) else 0
 		var pc := int(_cmp[str(c["uid"])]["power"]) if bool(_cmp[str(c["uid"])]["better"]) else 0
 		if pa != pc:
@@ -782,8 +790,11 @@ func _inventory() -> void:
 	for it in items:
 		var uid := str(it["uid"])
 		var slot := str(Profile.base_of(it).get("slot", ""))
-		var b := GearUi.item_button(it, slot, 100, _sel == "item:" + uid, 1 if bool(_cmp[uid]["better"]) else 0)
-		b.tooltip_text = Profile.item_name(it)
+		var fits := Profile.can_equip(who, it)
+		var b := GearUi.item_button(it, slot, 100, _sel == "item:" + uid, 1 if fits and bool(_cmp[uid]["better"]) else 0)
+		b.tooltip_text = Profile.item_name(it) + ("" if fits else "\nRéservé : " + Profile.gear_classes_label(it))
+		if not fits:
+			b.modulate = Color(1, 1, 1, 0.38) ## une autre classe le porte
 		b.pressed.connect(func() -> void:
 			_sel = "item:" + uid
 			_rebuild.call_deferred())

@@ -25,6 +25,10 @@ const RES := 2 ## image 72 × 88 (HeroModel.W, H × 2) : un pixel de la planche 
 enum Z { NONE, CLOTH, TRIM, GLOW, CLASP, BUCKLE, SKIN, GLOVE, BOOT, TORSO, TABARD }
 
 static var preview := false ## prototype affiché dans l'Équipement
+## Équipement visible (armes, couvre-chef, teintes d'armure, de gants, de bottes, d'amulette, charme). Coupé pendant le
+## travail sur la rotation du corps : les teintes devinées par zones et les armes en volume variaient d'un angle à l'autre
+## (docs/design/52, « Rotation d'abord »).
+static var show_gear := false
 static var _man: Dictionary = {}
 static var _views: Array = [] ## par vue : {img, mask, hands: [droite, gauche], neck, back, belt}
 static var _sheet_cache: Dictionary = {}
@@ -195,7 +199,7 @@ static func build(m: HeroModel, look: Dictionary, race: String, cls: String, cos
 		o = [Color(str(tp[0])), Color(str(tp[1])), Color(str(tp[2])), Color(str(tp[3]))]
 		trim = Color(str(tp[4]))
 	var gt: Variant = HeroGear.trim_of(gear)
-	if gt != null and not HeroModel.TENUE.has(k_tenue):
+	if gt != null and not HeroModel.TENUE.has(k_tenue) and show_gear:
 		trim = gt
 	var info := {"outfit": o, "trim": trim, "eyes": pal["eyes"], "skin": pal["skin"],
 		"gear": gear if not HeroModel.TENUE.has(k_tenue) else {}}
@@ -245,7 +249,7 @@ static func _paint(v: Dictionary, info: Dictionary) -> Dictionary:
 	var img := src.duplicate() as Image
 	var mask: PackedByteArray = v["mask"]
 	var w := img.get_width()
-	var gear: Dictionary = info["gear"]
+	var gear: Dictionary = info["gear"] if show_gear else {}
 	var trim: Color = info["trim"]
 	var eyes: Color = info["eyes"]
 	var cloth: Color = (info["outfit"] as Array)[2]
@@ -409,7 +413,7 @@ static func render(m: HeroModel, yaw: float, pose_d: Dictionary, light_id: Strin
 	# Calques de l'équipement, épinglés sur les ancres de l'image.
 	var hands: Array = fr["hands"]
 	var fwd := Vector3(-sin(yaw), 0.0, -cos(yaw))
-	var layers: Dictionary = m.sprite["layers"]
+	var layers: Dictionary = m.sprite["layers"] if show_gear else {}
 	var pd := pose_d.duplicate()
 	for spec in [["back", "back", fr["back"]], ["wpnR", "wpnR", hands[0]], ["wpnL", "wpnL", hands[1]], ["head", "head", fr["neck"]]]:
 		var name := str(spec[0])
@@ -420,7 +424,7 @@ static func render(m: HeroModel, yaw: float, pose_d: Dictionary, light_id: Strin
 		var front := name == "head" or depth < (-0.5 if name == "back" else 0.0)
 		var at := _map(d, spec[2], vh) if deform else (spec[2] as Vector2) + Vector2(d["x0"], d["top"])
 		_pin(layers[name], yaw, pd, light_id, str(spec[1]), piv, at, out, front)
-	var helm: Array = m.sprite.get("helm", [])
+	var helm: Array = m.sprite.get("helm", []) if show_gear else []
 	if not helm.is_empty():
 		var nk := _map(d, fr["neck"], vh) if deform else (fr["neck"] as Vector2) + Vector2(d["x0"], d["top"])
 		# Couvre-chef : 5 vues tous les 45° ; la plus proche de la vue k.

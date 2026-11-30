@@ -441,9 +441,13 @@ func _meditation_ok() -> bool:
 	var cr: Dictionary = r.get("companions", {})
 	var xp_ok: bool = cr.has("brann") and cr.has("sylwen") and bool(cr["brann"]["active"]) and not bool(cr["sylwen"]["active"]) \
 		and int(cr["brann"]["xp"]) > int(cr["sylwen"]["xp"]) * 2
-	var it := Profile.make_item("baton_chene", "rare", 10, RandomNumberGenerator.new())
+	# Gants : toutes les classes les portent (le bâton, non : Brann est chevalier, docs/design/53).
+	var it := Profile.make_item("gants_cuir", "rare", 10, RandomNumberGenerator.new())
 	(Profile.data["inventory"] as Array).append(it)
 	var uid := str(it["uid"])
+	var staff := Profile.make_item("baton_chene", "rare", 10, RandomNumberGenerator.new())
+	(Profile.data["inventory"] as Array).append(staff)
+	var class_rule_ok := not Profile.equip_to("brann", str(staff["uid"])) and Profile.holder_of(str(staff["uid"])) == ""
 	var pg := Profile.gear_stats().duplicate()
 	Profile.equip_to("brann", uid)
 	var on_brann := Profile.holder_of(uid) == "brann" and not Profile.gear_stats_of("brann").is_empty() and Profile.gear_stats() == pg
@@ -463,8 +467,8 @@ func _meditation_ok() -> bool:
 	sim.terrain.sim = null
 	print("compagnons : XP Brann ", cr.get("brann", {}).get("xp", 0), " (combat) / Sylwen ", cr.get("sylwen", {}).get("xp", 0), " (Havre-Aube) · équipement ", on_brann, "/", moved,
 		" · Brann en Clerc ", cls_ok, " · en combat ", sim_ok, " (niv. ", bot.level if bot != null else -1, ", ", bot.familiar if bot != null else "", ")")
-	if not (xp_ok and on_brann and moved and cls_ok and sim_ok):
-		push_error("progression des compagnons incorrecte")
+	if not (xp_ok and on_brann and moved and cls_ok and sim_ok and class_rule_ok):
+		push_error("progression des compagnons incorrecte (règle des classes %s)" % class_rule_ok)
 		return false
 	# Écrans : Méditation, équipement d'un compagnon, Cercle.
 	main.call("_show_room", "meditation")
@@ -1513,7 +1517,10 @@ func _gear_ok() -> bool:
 	Profile.rune_inventory().append_array([pyr, kaor])
 	var ok1 := Profile.engrave(wuid, str(pyr["uid"]))
 	var fire_spells := float(Profile.all_mods().get("elem_dmg.feu", 0.0))
+	# Un couvre-chef que la classe du héros peut porter (docs/design/53) : heaume, sinon une capuche.
 	var helm := Profile.make_item("heaume_milicien", "commun", 10, rng)
+	if not Profile.can_equip("player", helm):
+		helm = Profile.make_item("capuche_toile", "commun", 10, rng)
 	(Profile.data["inventory"] as Array).append(helm)
 	Profile.equip(str(helm["uid"]))
 	var pou0 := int(Profile.item_stats(helm).get("pou", 0))
@@ -1925,11 +1932,15 @@ func _hero_rig_ok() -> bool:
 	Profile.data["equipped"] = {}
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3
+	# Heaume, cuirasse et épée : l'équipement d'un chevalier (docs/design/53).
+	var cls_before := Profile.player_class()
+	Profile.data["player"]["class"] = "chevalier"
 	for pk in [["heaume_cornu", "rare"], ["cuirasse_naine", "epique"], ["epee_ecuyer", "legendaire"]]:
 		var it := Profile.make_item(str(pk[0]), str(pk[1]), 10, rng)
 		(Profile.data["inventory"] as Array).append(it)
 		Profile.equip(str(it["uid"]))
 	var gl := Profile.gear_look()
+	Profile.data["player"]["class"] = cls_before
 	if not (gl.has("head") and gl.has("armor") and gl.has("weapon")) or str(gl["armor"]["r"]) != "epique":
 		errs.append("allure de l'équipement : %s" % [gl.keys()])
 	Profile.set_helmet_shown(false)
@@ -2406,6 +2417,9 @@ func _boss_summons_ok() -> bool:
 ## Prototype du héros en sprites (docs/design/52) : 8 vues à 45° selon la convention de HeroModel, miroirs
 ## exacts, mains de chaque vue, calques d'équipement indépendants, poses, bouton de l'Équipement.
 func _hero_sprite_ok() -> bool:
+	# Les calques d'équipement sont coupés pendant le travail sur la rotation (show_gear) : on les vérifie quand même.
+	var gear_was := HeroSprite.show_gear
+	HeroSprite.show_gear = true
 	var errs: Array = []
 	if not HeroSprite.available():
 		push_error("héros en sprites : manifeste absent")
@@ -2479,6 +2493,7 @@ func _hero_sprite_ok() -> bool:
 		errs.append("Équipement : le bouton Planche n'affiche pas le prototype")
 	es.queue_free()
 	HeroSprite.preview = false
+	HeroSprite.show_gear = gear_was
 	if not errs.is_empty():
 		push_error("héros en sprites : %s" % [errs])
 		return false
