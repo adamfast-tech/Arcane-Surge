@@ -1,8 +1,12 @@
 # État vérifié — 1er décembre 2026
 
+## Repos équipé stabilisé
+
+Adam a précisé que sa validation précédente concernait le sort. Au repos, les poses 2 et 4 penchaient les calques d’armes de trois degrés avec les bras voxel. Le corps dessiné et les attaches étaient identiques à la pose 1. Le repos dessiné garde maintenant l’orientation neutre des pièces et les déplace avec les seules ancres de la planche. La sonde compare les poses 1, 2 et 4 au pixel près et vérifie que la respiration de la pose 3 translate le bâton d’un pixel sans le déformer. Trois configurations synthétiques avec armes, orbe, carquois et heaume ont aussi été vérifiées aux huit angles. Les 56 poses du sort approuvé restent identiques. L’épreuve voxel fidèle reste un [chantier ultérieur](DECISIONS.md).
+
 ## Repos et sort à huit angles
 
-Adam a validé le repos et le sort du prototype. Les 33 rendus des trois vues approuvées sont conservés au pixel près. Le repos reprend les miroirs de droite et le sort dessine ses huit vues pour conserver le bâton dans la main droite. La sonde Godot vérifie les 88 poses, les attaches, le cadrage et la visibilité de la gemme à la pose 3. Les 16 captures de l’Équipement ont été prises sous Chromium dans l’export d’essai local avec profils vierges et origines externes bloquées. Voir [la procédure de reproduction](../design/52-heros-en-sprites.md#épreuve-de-repos-et-de-sort-à-huit-vues).
+L’extension aux huit vues reprenait les 33 rendus des trois vues initiales au pixel près. Le repos reprend les miroirs de droite et le sort dessine ses huit vues pour conserver le bâton dans la main droite. La sonde Godot vérifie les 88 poses, les attaches, le cadrage et la visibilité de la gemme à la pose 3. Les 16 captures de l’Équipement ont été prises sous Chromium dans l’export d’essai local avec profils vierges et origines externes bloquées. Voir [la procédure de reproduction](../design/52-heros-en-sprites.md#épreuve-de-repos-et-de-sort-à-huit-vues).
 
 ## Repos et sort à trois angles
 

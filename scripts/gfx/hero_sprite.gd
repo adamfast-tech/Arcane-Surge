@@ -443,6 +443,9 @@ static func render(m: HeroModel, yaw: float, pose_d: Dictionary, light_id: Strin
 
 ## Ajustement du poignet droit d'une pose dessinée, sans modifier la prise ni le corps.
 static func _equipment_pose(pose_d: Dictionary, frame: Dictionary) -> Dictionary:
+	# Le repos dessiné anime les ancres. Les rotations du mannequin voxel déformaient les pièces entre deux poses identiques.
+	if str(pose_d.get("_anim", "")) == "idle" and bool(frame.get("drawn", false)):
+		return {}
 	var pitch := float(frame.get("right_wrist_pitch_offset", 0.0))
 	if is_zero_approx(pitch):
 		return pose_d

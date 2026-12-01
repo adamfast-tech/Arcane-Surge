@@ -237,6 +237,10 @@ huit rangées dessinées pour conserver la main qui lance le sort à droite du p
 le geste, se tend, tient la pose un instant puis revient au repos. Les sept images suivent le rythme de
 `HeroModel.ANIMS`. Le bâton est rendu sur son calque et suit la main droite.
 
+Pour le repos dessiné, les calques d’équipement gardent leur orientation de repos et suivent les ancres de la
+planche. Les poses 1, 2 et 4 sont identiques avec l’équipement. À la pose 3, la prise monte d’un pixel et
+le bâton garde exactement sa forme. La sonde vérifie ces invariants aux huit angles.
+
 Après l’import Godot, lancer depuis la racine du dépôt.
 
 ```bash

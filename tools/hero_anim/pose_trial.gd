@@ -48,6 +48,9 @@ func _render_poses(dir: String) -> Array[String]:
 			var manifest: Dictionary = HeroSprite._man["anims"][animation]
 			var count := int(HeroModel.ANIMS[animation]["frames"])
 			var unique := {}
+			var idle_pixels := PackedByteArray()
+			var idle_staff := Rect2i()
+			var idle_staff_pixels := PackedByteArray()
 			for f in range(count):
 				var frame := HeroSprite._sheet_frame(manifest, view, f)
 				var body: Image = frame["img"]
@@ -74,6 +77,17 @@ func _render_poses(dir: String) -> Array[String]:
 				HeroSprite._pin(staff, yaw, equipment_pose, "jour", "wpnR", HeroModel.HERO_PIVOTS["wpnR"],
 					Vector2(grip + staff_margin), wide, true)
 				var staff_rect := wide.get_used_rect()
+				if animation == "idle" and staff_rect.has_area():
+					var staff_pixels := wide.get_region(staff_rect).get_data()
+					if f == 0:
+						idle_pixels = equipped.get_data()
+						idle_staff = staff_rect
+						idle_staff_pixels = staff_pixels
+					elif f in [1, 3] and equipped.get_data() != idle_pixels:
+						errors.append("Équipement instable au repos : vue %d, pose %d" % [row, f + 1])
+					elif f == 2 and (staff_rect != Rect2i(idle_staff.position + Vector2i.UP, idle_staff.size)
+							or staff_pixels != idle_staff_pixels):
+						errors.append("La respiration déforme le bâton : vue %d" % row)
 				# Compare au rendu de référence, cadré plus large aux deux étapes.
 				uncropped.resize(uncropped.get_width() * 2, uncropped.get_height() * 2, Image.INTERPOLATE_NEAREST)
 				HeroSprite._thin_outline(uncropped)
