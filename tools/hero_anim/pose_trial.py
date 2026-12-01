@@ -7,7 +7,7 @@ from PIL import Image, ImageDraw, ImageOps
 
 from walk_trial import CELL, SOURCE, TOP, VIEWS, cut, decompose
 
-IDLE = (0, 0, -1, 0)
+IDLE_FRAMES = 4
 CAST_LIFT = (0, 1, -1, -1, 0, 0, 0)
 # Inclinaison du poignet pendant le geste, par vue, pour dégager la gemme du bâton.
 CAST_WRIST = (
@@ -43,7 +43,7 @@ CAST_ARMS = (
 
 
 def body_pose(body, dy):
-    # La respiration et l’élan s’arrêtent à la taille. L’ourlet et les pieds restent posés.
+    # L’élan s’arrête à la taille. L’ourlet et les pieds restent posés.
     pose = Image.new("RGBA", CELL)
     ox = (CELL[0] - body.width) // 2
     pose.alpha_composite(body.crop((0, 0, body.width, 36)), (ox, TOP + dy))
@@ -66,7 +66,7 @@ def casting_arm(shoulder, elbow, hand):
 
 
 def render_pose(source, arm_free, anchors, view, anim, frame):
-    dy = (IDLE if anim == "idle" else CAST_LIFT)[frame]
+    dy = 0 if anim == "idle" else CAST_LIFT[frame]
     ox = (CELL[0] - source.width) // 2
 
     def place(point):
@@ -113,7 +113,7 @@ def main():
     output = parser.parse_args().output
     output.mkdir(parents=True, exist_ok=True)
     reference = json.loads((SOURCE / "hero.json").read_text())
-    for anim, count in (("idle", len(IDLE)), ("cast", len(CAST_LIFT))):
+    for anim, count in (("idle", IDLE_FRAMES), ("cast", len(CAST_LIFT))):
         rows = 5 if anim == "idle" else len(CAST_ARMS)
         views = list(range(rows))
         manifest = {"sheet": f"{anim}-trial.png", "cell": CELL, "angles": [45 * v for v in views], "views": views}

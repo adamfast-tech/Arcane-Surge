@@ -1,5 +1,9 @@
 # État vérifié — 1er décembre 2026
 
+## Repos immobile
+
+Adam a choisi un repos fixe pour le prototype. Les quatre images sont identiques avec et sans bâton aux huit angles. La vérification combinée confirme que la marche, le sort et le raccord avec le repos conservent leurs rendus.
+
 ## Marche, repos et sort consolidés
 
 Adam a confirmé la version stabilisée du repos. La sonde combinée charge les trois animations simultanément

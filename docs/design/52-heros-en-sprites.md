@@ -231,15 +231,15 @@ manifeste sont écrits dans le dossier d’essai. Le décalage des miroirs s’a
 
 ## Épreuve de repos et de sort à huit vues
 
-Les huit angles réutilisent les pixels de référence. Au repos, le haut du corps monte d’un pixel et l’ourlet
-et les pieds gardent leur position. La planche de repos a cinq rangées dessinées et trois miroirs. Le sort a
+Les huit angles réutilisent les pixels de référence. Au repos, le héros et son équipement sont immobiles.
+La planche de repos a cinq rangées dessinées et trois miroirs. Le sort a
 huit rangées dessinées pour conserver la main qui lance le sort à droite du personnage. Le bras droit arme
 le geste, se tend, tient la pose un instant puis revient au repos. Les sept images suivent le rythme de
 `HeroModel.ANIMS`. Le bâton est rendu sur son calque et suit la main droite.
 
-Pour le repos dessiné, les calques d’équipement gardent leur orientation de repos et suivent les ancres de la
-planche. Les poses 1, 2 et 4 sont identiques avec l’équipement. À la pose 3, la prise monte d’un pixel et
-le bâton garde exactement sa forme. La sonde vérifie ces invariants aux huit angles.
+Pour le repos dessiné, les calques d’équipement gardent leur orientation et suivent les ancres fixes de la
+planche. Les quatre cellules répètent la même image pour conserver le format des planches. La sonde exige
+l’identité des quatre rendus, avec et sans bâton, aux huit angles.
 
 Après l’import Godot, lancer depuis la racine du dépôt.
 
