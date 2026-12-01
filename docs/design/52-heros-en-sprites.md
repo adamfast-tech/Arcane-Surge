@@ -245,6 +245,8 @@ XDG_DATA_HOME="$trial_dir/data" XDG_CONFIG_HOME="$trial_dir/config" XDG_CACHE_HO
   godot --headless --path . --script res://tools/hero_anim/pose_trial.gd -- "$trial_dir"
 ```
 
-La sonde rend les 33 poses avec et sans bâton. Elle contrôle le cadre, la transition de la silhouette vers le
-repos et la présence du calque du bâton près de son ancre pendant le geste. Les planches servent à la revue
-du prototype.
+La sonde rend les 33 poses avec et sans bâton. Lors de l’épinglage, le calque voxel est rendu avec une marge
+avant d’être recadré et placé dans la main. La sonde compare son emprise à celle d’un rendu de référence élargi,
+puis vérifie qu’il tient dans le cadre final. Ce contrôle couvre la pointe coupée sur les poses 3 à 5 de
+trois-quarts et de profil. La sonde vérifie aussi le raccord de silhouette avec le repos et la présence du calque
+près de l’ancre pendant le geste. Les planches servent à la revue du prototype.

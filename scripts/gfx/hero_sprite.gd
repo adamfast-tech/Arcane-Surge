@@ -20,6 +20,7 @@ extends RefCounted
 
 const DIR := "res://assets/hero/encapuchonne/"
 const RES := 2 ## image 72 × 88 (HeroModel.W, H × 2) : un pixel de la planche par pixel de l'image
+const LAYER_MARGIN := 24 ## marge du rendu voxel avant épinglage, pour les armes tendues
 
 ## Zones des vues (masques).
 enum Z { NONE, CLOTH, TRIM, GLOW, CLASP, BUCKLE, SKIN, GLOVE, BOOT, TORSO, TABARD }
@@ -567,11 +568,14 @@ static func _sheet_frame(a: Dictionary, k: int, f: int) -> Dictionary:
 ## épinglée : son point piv (partie part) tombe sur at. Devant le corps (front) ou seulement là où il n'y a rien.
 static func _pin(lay: HeroModel, yaw: float, pd: Dictionary, light_id: String, part: String, piv: Vector3, at: Vector2,
 		out: Image, front: bool) -> void:
-	var img := lay.render(yaw, pd, light_id)
-	var big := img.duplicate() as Image
-	big.resize(img.get_width() * 2, img.get_height() * 2, Image.INTERPOLATE_NEAREST)
+	var img := lay.render(yaw, pd, light_id, LAYER_MARGIN)
+	var bounds := img.get_used_rect()
+	if not bounds.has_area():
+		return
+	var big := img.get_region(bounds)
+	big.resize(bounds.size.x * 2, bounds.size.y * 2, Image.INTERPOLATE_NEAREST)
 	_thin_outline(big)
-	var hp := lay.project(yaw, pd, part, piv) * 2.0
+	var hp := (lay.project(yaw, pd, part, piv) + Vector2.ONE * LAYER_MARGIN - Vector2(bounds.position)) * 2.0
 	var ox := int(round(at.x - hp.x))
 	var oy := int(round(at.y - hp.y))
 	var w := out.get_width()

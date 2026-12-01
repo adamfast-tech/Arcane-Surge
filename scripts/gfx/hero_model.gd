@@ -2284,12 +2284,13 @@ static func _shade(base: Color, fl: int, cls: int, rimb: int, wpn: int, ctx: Arr
 
 ## Rendu en pixel art sous l'angle yaw (radians, 0 = de dos) : projection orthographique, tampon de profondeur,
 ## ombrage en paliers sous l'éclairage choisi, contours intérieurs et contour sombre. pose_d : voir pose().
-func render(yaw: float, pose_d: Dictionary = {}, light_id: String = "jour") -> Image:
+## La marge s'ajoute autour du rendu voxel pour les pièces qui seront recadrées et épinglées.
+func render(yaw: float, pose_d: Dictionary = {}, light_id: String = "jour", margin: int = 0) -> Image:
 	if not sprite.is_empty():
 		return HeroSprite.render(self, yaw, pose_d, light_id)
-	var w := iw()
-	var h := ih()
-	var base_row := h - res - 1 ## rangée des pieds
+	var w := iw() + 2 * margin
+	var h := ih() + 2 * margin
+	var base_row := h - margin - res - 1 ## rangée des pieds
 	var npx := w * h
 	var buf := PackedColorArray()
 	buf.resize(npx)

@@ -36,6 +36,9 @@ func _render_poses(dir: String) -> Array[String]:
 	var layers: Dictionary = model.sprite["layers"]
 	if not layers.has("wpnR"):
 		return ["Calque du bâton absent"]
+	var staff: HeroModel = layers["wpnR"]
+	var source_margin := HeroSprite.LAYER_MARGIN
+	var staff_margin := Vector2i.ONE * source_margin * 2
 	for row in range(3):
 		var yaw := PI + float(row) * TAU / 8.0
 		var view := HeroSprite.view_of(yaw)
@@ -58,6 +61,29 @@ func _render_poses(dir: String) -> Array[String]:
 				var pose := HeroModel.pose(animation, f)
 				pose["_anim"] = animation
 				pose["_f"] = f
+				var uncropped := staff.render(yaw, pose, "jour", 2 * source_margin)
+				var source_rect := Rect2i(Vector2i.ONE * source_margin,
+					Vector2i(staff.iw(), staff.ih()) + 2 * source_margin * Vector2i.ONE)
+				if not source_rect.encloses(uncropped.get_used_rect()):
+					errors.append("Projection source trop étroite : %s, vue %d, pose %d" % [animation, row, f + 1])
+				var wide := Image.create_empty(model.iw() + 2 * staff_margin.x, model.ih() + 2 * staff_margin.y,
+					false, Image.FORMAT_RGBA8)
+				grip += Vector2i((model.iw() - body.get_width()) / 2, model.ih() - HeroSprite.RES - body.get_height())
+				HeroSprite._pin(staff, yaw, pose, "jour", "wpnR", HeroModel.HERO_PIVOTS["wpnR"],
+					Vector2(grip + staff_margin), wide, true)
+				var staff_rect := wide.get_used_rect()
+				# Compare au rendu de référence, cadré plus large aux deux étapes.
+				uncropped.resize(uncropped.get_width() * 2, uncropped.get_height() * 2, Image.INTERPOLATE_NEAREST)
+				HeroSprite._thin_outline(uncropped)
+				var expected := uncropped.get_used_rect()
+				var pivot := staff.project(yaw, pose, "wpnR", HeroModel.HERO_PIVOTS["wpnR"]) + Vector2(staff_margin)
+				expected.position += Vector2i((Vector2(grip + staff_margin) - 2.0 * pivot).round())
+				if not expected.has_area() or staff_rect != expected:
+					errors.append("Bâton tronqué avant composition : %s, vue %d, pose %d" % [animation, row, f + 1])
+				var frame_rect := Rect2i(staff_margin + Vector2i.ONE, equipped.get_size() - 2 * Vector2i.ONE)
+				if not staff_rect.has_area() or not frame_rect.encloses(staff_rect):
+					errors.append("Bâton coupé : %s, vue %d, pose %d, emprise %s" %
+						[animation, row, f + 1, staff_rect.position - staff_margin])
 				var used := equipped.get_used_rect()
 				if not Rect2i(Vector2i.ONE, equipped.get_size() - 2 * Vector2i.ONE).encloses(used):
 					errors.append("Rendu au bord du cadre : %s %d %d" % [animation, row, f])
@@ -65,7 +91,6 @@ func _render_poses(dir: String) -> Array[String]:
 				var bare := model.render(yaw, pose)
 				model.sprite["layers"] = layers
 				if animation == "cast" and f in [2, 3, 4]:
-					grip += Vector2i((model.iw() - body.get_width()) / 2, model.ih() - HeroSprite.RES - body.get_height())
 					var contact := Rect2i(grip - Vector2i(4, 4), Vector2i(9, 9))
 					if equipped.get_region(contact).get_data() == bare.get_region(contact).get_data():
 						errors.append("Bâton hors de la prise : vue %d, pose %d" % [row, f])
