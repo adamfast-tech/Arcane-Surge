@@ -1,5 +1,15 @@
 # État vérifié — 1er décembre 2026
 
+## Reprise HeroCloak
+
+Base synchronisée sur `d07901d4c01415fb3da2a7b07d0962389989adc2` (`codex/bootstrap`). Dans `HeroCloak._hood()`, la tranche de l’ogive à `y = 86` avait deux rayons nuls. Une sonde Godot sur un elfe nécromancien à capuche a reproduit quatre avertissements de normale non finie. La correction écarte cette tranche dégénérée et conserve la pointe construite séparément. La même sonde ne signale plus ces avertissements.
+
+La comparaison Godot, à pose et lumière identiques, porte sur huit angles pour chacune des six animations. 39 images sur 48 diffèrent, avec au plus neuf pixels modifiés par image. L’export Web a été reconstruit et l’Équipement capturé avant/après sur Chromium en 420 × 900, avec un contexte vierge par version et les origines externes bloquées. Le test de fumée isolé termine sur `OK smoke` (code 0), sans avertissement de normale non finie. Les avertissements d’ancres UI et de ressources à la fermeture persistent. La simulation 1-8 donne trois victoires à trois étoiles.
+
+Le comparatif des archives montre des variations dans les épaules, les plis et l’ourlet de la cape, et le tabard entre angles voisins. Le rendu en jeu reste `HeroCloak`. La prochaine validation artistique porte sur une petite épreuve à trois vues tirée de la référence à huit directions. Aucun appel de génération PixelLab. Voir [les tâches restantes](TASKS.md).
+
+## Bootstrap initial
+
 Le bootstrap part de `77f1f9e`, alors en tête de la branche par défaut `claude/trusting-carson-4r7v7e`. Les commits héros cités comme locaux dans la [passation 01](../handoff/01-etat-du-projet.md) sont présents dans son historique distant. La direction artistique du prototype Planche reste à valider, voir la [passation 03](../handoff/03-heros-historique-et-pistes.md).
 
 | Vérification locale | Résultat |

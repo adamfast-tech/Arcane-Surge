@@ -287,7 +287,7 @@ static func _hood(m: HeroModel, cloth: Array) -> void:
 		var ez: float
 		if y >= 65:
 			var dy := float(y - 65) / 21.0
-			if dy > 1.0:
+			if dy >= 1.0: # La tranche à deux rayons nuls est couverte par la pointe.
 				continue
 			var k := sqrt(1.0 - dy * dy)
 			ex = 13.0 * k * (1.0 - 0.18 * dy)
