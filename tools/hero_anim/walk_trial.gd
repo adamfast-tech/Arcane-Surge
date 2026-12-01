@@ -2,18 +2,20 @@ extends SceneTree
 ## Rend l'épreuve de marche avec le moteur du jeu et teste les calques.
 ## godot --headless --path . --script res://tools/hero_anim/walk_trial.gd -- <dossier_sortie>
 
-static func install(sheet: Image, trial: Dictionary) -> void:
+static func install(sheet: Image, trial: Dictionary, animation: String = "walk") -> void:
 	HeroSprite._load()
 	HeroSprite.use_volume = false
 	HeroSprite.show_gear = true
-	var anim := {"sheet": trial["sheet"], "views": [], "mirror_phase": trial["mirror_phase"]}
-	HeroSprite._man["anims"]["walk"] = anim
+	var anim := {"sheet": trial["sheet"], "views": []}
+	if trial.has("mirror_phase"):
+		anim["mirror_phase"] = trial["mirror_phase"]
+	HeroSprite._man["anims"][animation] = anim
 	var cell := Vector2i(int(trial["cell"][0]), int(trial["cell"][1]))
 	for row in trial["views"].size():
 		var source := int(trial["views"][row])
 		var view := HeroSprite.view_of(PI + deg_to_rad(float(trial["angles"][row])))
 		anim["views"].append(view)
-		for f in int(HeroModel.ANIMS["walk"]["frames"]):
+		for f in int(HeroModel.ANIMS[animation]["frames"]):
 			var img := sheet.get_region(Rect2i(Vector2i(f, row) * cell, cell))
 			var hs: Array = trial["hands"][source][f]
 			var hands := [HeroSprite._v2(hs[0]), HeroSprite._v2(hs[1])]

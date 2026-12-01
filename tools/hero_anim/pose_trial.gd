@@ -1,0 +1,78 @@
+extends SceneTree
+## Rend les poses de repos et de sort aux trois angles de l'épreuve.
+
+const Trial := preload("res://tools/hero_anim/walk_trial.gd")
+
+
+func _initialize() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.size() != 1:
+		push_error("Dossier d'épreuve requis")
+		quit(1)
+		return
+	var dir := args[0]
+	var errors: Array[String] = []
+	for animation: String in ["idle", "cast"]:
+		var trial: Variant = JSON.parse_string(FileAccess.get_file_as_string("%s/%s-trial.json" % [dir, animation]))
+		var sheet := Image.load_from_file("%s/%s-trial.png" % [dir, animation])
+		var count := int(HeroModel.ANIMS[animation]["frames"])
+		if not trial is Dictionary or sheet == null or sheet.get_size() != Vector2i(64 * count, 216):
+			errors.append("Planche invalide : " + animation)
+			continue
+		Trial.install(sheet, trial, animation)
+	if errors.is_empty():
+		errors = _render_poses(dir)
+	if errors.is_empty():
+		print("OK poses : 12 rendus de repos et 21 de sort, prise du bâton vérifiée aux trois angles")
+	else:
+		push_error("\n".join(errors))
+	quit(int(not errors.is_empty()))
+
+
+func _render_poses(dir: String) -> Array[String]:
+	var errors: Array[String] = []
+	var model := HeroModel.of_sprite({"head": "capuche", "eyes": "violet", "outfit": "nuit"},
+		"elfe", "necromancien", {}, {"weapon": {"t": "baton", "m": "wood", "r": "rare"}})
+	var layers: Dictionary = model.sprite["layers"]
+	if not layers.has("wpnR"):
+		return ["Calque du bâton absent"]
+	for row in range(3):
+		var yaw := PI + float(row) * TAU / 8.0
+		var view := HeroSprite.view_of(yaw)
+		var idle := HeroSprite._sheet_frame(HeroSprite._man["anims"]["idle"], view, 0)
+		for animation: String in ["idle", "cast"]:
+			var manifest: Dictionary = HeroSprite._man["anims"][animation]
+			var count := int(HeroModel.ANIMS[animation]["frames"])
+			var unique := {}
+			for f in range(count):
+				var frame := HeroSprite._sheet_frame(manifest, view, f)
+				var body: Image = frame["img"]
+				var grip := Vector2i(frame["hands"][0])
+				unique[body.get_data()] = true
+				for point: Vector2 in frame["hands"] + [frame["neck"], frame["back"]]:
+					if not Rect2i(Vector2i.ZERO, body.get_size()).has_point(Vector2i(point)):
+						errors.append("Ancre hors cadre : %s %d %d" % [animation, row, f])
+				if animation == "cast" and f in [0, count - 1] and body.get_data() != (idle["img"] as Image).get_data():
+					errors.append("La pose de sort ne rejoint pas le repos à l'angle %d" % row)
+				var equipped := model.frame_at(yaw, animation, f)
+				var pose := HeroModel.pose(animation, f)
+				pose["_anim"] = animation
+				pose["_f"] = f
+				var used := equipped.get_used_rect()
+				if not Rect2i(Vector2i.ONE, equipped.get_size() - 2 * Vector2i.ONE).encloses(used):
+					errors.append("Rendu au bord du cadre : %s %d %d" % [animation, row, f])
+				model.sprite["layers"] = {}
+				var bare := model.render(yaw, pose)
+				model.sprite["layers"] = layers
+				if animation == "cast" and f in [2, 3, 4]:
+					grip += Vector2i((model.iw() - body.get_width()) / 2, model.ih() - HeroSprite.RES - body.get_height())
+					var contact := Rect2i(grip - Vector2i(4, 4), Vector2i(9, 9))
+					if equipped.get_region(contact).get_data() == bare.get_region(contact).get_data():
+						errors.append("Bâton hors de la prise : vue %d, pose %d" % [row, f])
+				for spec in [["corps", bare], ["equipement", equipped]]:
+					var image: Image = spec[1]
+					if image.save_png("%s/%s-%s-%d-%d.png" % [dir, animation, spec[0], row, f]) != OK:
+						errors.append("Impossible d'enregistrer un rendu")
+			if unique.size() < (2 if animation == "idle" else 6):
+				errors.append("Poses trop proches : %s, vue %d" % [animation, row])
+	return errors

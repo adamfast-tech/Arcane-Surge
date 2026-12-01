@@ -228,3 +228,23 @@ XDG_DATA_HOME="$trial_dir/data" XDG_CONFIG_HOME="$trial_dir/config" XDG_CACHE_HO
 La sonde charge la planche en mémoire aux huit angles correspondants du prototype 16 directions et rend le corps
 seul puis l’équipement composé. Le carquois est testé isolément, car la cape peut le masquer. Les rendus et le
 manifeste sont écrits dans le dossier d’essai. Le décalage des miroirs s’applique aux planches qui le déclarent.
+
+## Épreuve de repos et de sort à trois vues
+
+La face, le trois-quarts et le profil réutilisent les mêmes pixels de référence. Au repos, le haut du corps
+monte d’un pixel et l’ourlet et les pieds gardent leur position. Pour le sort, le bras droit arme le geste, se
+tend, tient la pose un instant puis revient au repos. Les sept images suivent le rythme de `HeroModel.ANIMS`.
+Le bâton est rendu sur son calque et suit la main droite avec la rotation du poignet existante.
+
+Après l’import Godot, lancer depuis la racine du dépôt.
+
+```bash
+trial_dir="$(mktemp -d)"
+python3 tools/hero_anim/pose_trial.py "$trial_dir"
+XDG_DATA_HOME="$trial_dir/data" XDG_CONFIG_HOME="$trial_dir/config" XDG_CACHE_HOME="$trial_dir/cache" \
+  godot --headless --path . --script res://tools/hero_anim/pose_trial.gd -- "$trial_dir"
+```
+
+La sonde rend les 33 poses avec et sans bâton. Elle contrôle le cadre, la transition de la silhouette vers le
+repos et la présence du calque du bâton près de son ancre pendant le geste. Les planches servent à la revue
+du prototype.

@@ -1,5 +1,9 @@
 # État vérifié — 1er décembre 2026
 
+## Repos et sort à trois angles
+
+L’épreuve ajoute une respiration d’un pixel avec ourlet stable et un lancer de sort en sept poses. La sonde a rendu les 33 poses et vérifié la prise du bâton lors du geste aux trois angles, la marge du cadre et le raccord de silhouette avec le repos. Les six captures portrait de l’Équipement ont été prises sous Chromium dans l’export d’essai local avec profils vierges et origines externes bloquées. Voir [la procédure de reproduction](../design/52-heros-en-sprites.md#épreuve-de-repos-et-de-sort-à-trois-vues). Le repos et le sort attendent la revue avant extension aux huit directions.
+
 ## Marche à huit directions
 
 La marche recentrée a été validée par Adam dans le fil principal. L’épreuve reprend les 24 poses validées au pixel près et ajoute le trois-quarts dos, le dos et les trois vues de droite. Les miroirs décalent la marche d’un demi-cycle pour conserver le pied d’appui. La sonde Godot a vérifié les 64 poses, les ancres et les calques. Les huit captures portrait de l’Équipement ont été prises sous Chromium dans l’export d’essai isolé. Le test de fumée isolé termine sur `OK smoke`. Le cycle reste une épreuve pour le prototype.
