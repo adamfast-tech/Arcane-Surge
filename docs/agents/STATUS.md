@@ -6,6 +6,8 @@ Adam a validé le lancement de l’épreuve dans le fil principal. Les vues de f
 
 L’épreuve est reproductible avec les [outils de marche](../design/52-heros-en-sprites.md#épreuve-de-marche-à-trois-vues). Elle attend un retour sur le mouvement avant extension. Le jeu sert toujours `HeroCloak`. Aucun appel de génération PixelLab ni accès aux données Supabase.
 
+Après le retour d’Adam, le pas frontal a été accentué par le transfert d’appui, la levée des bottes et le contre-mouvement des bras. L’ourlet et le tabard ont leur propre balancement sous la ceinture. La vérification de l’étoffe seule donne huit poses distinctes pour le tabard et l’ourlet dans chacune des trois vues. La sonde de rendu et de calques (24 poses) et les trois captures dans l’Équipement ont été rejouées sur cette révision. Le comparatif du fil permet de basculer entre les deux cycles à pose et équipement identiques.
+
 ## Reprise HeroCloak
 
 Base synchronisée sur `d07901d4c01415fb3da2a7b07d0962389989adc2` (`codex/bootstrap`). Dans `HeroCloak._hood()`, la tranche de l’ogive à `y = 86` avait deux rayons nuls. Une sonde Godot sur un elfe nécromancien à capuche a reproduit quatre avertissements de normale non finie. La correction écarte cette tranche dégénérée et conserve la pointe construite séparément. La même sonde ne signale plus ces avertissements.
