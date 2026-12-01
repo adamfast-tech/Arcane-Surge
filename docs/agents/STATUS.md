@@ -1,10 +1,14 @@
 # État vérifié — 1er décembre 2026
 
+## Marche à huit directions
+
+La marche recentrée a été validée par Adam dans le fil principal. L’épreuve reprend les 24 poses validées au pixel près et ajoute le trois-quarts dos, le dos et les trois vues de droite. Les miroirs décalent la marche d’un demi-cycle pour conserver le pied d’appui. La sonde Godot a vérifié les 64 poses, les ancres et les calques. Les huit captures portrait de l’Équipement ont été prises sous Chromium dans l’export d’essai isolé. Le test de fumée isolé termine sur `OK smoke`. Le cycle reste une épreuve pour le prototype.
+
 ## Épreuve de marche à trois vues
 
 Adam a validé le lancement de l’épreuve dans le fil principal. Les vues de face, de trois-quarts et de profil sont tirées directement de la planche de référence. Le cycle de huit poses utilise les mêmes épaules, la même cape à ourlet violet et le même tabard. La sonde Godot a rendu les 24 poses et vérifié les ancres des mains, du cou et du dos, les calques du bâton et de l’orbe et le carquois isolé. Les trois angles ont aussi été capturés dans l’Équipement sous Chromium à 414 × 920, dans un export d’essai local avec profils vierges et origines externes bloquées.
 
-L’épreuve est reproductible avec les [outils de marche](../design/52-heros-en-sprites.md#épreuve-de-marche-à-trois-vues). Elle attend un retour sur le mouvement avant extension. Le jeu sert toujours `HeroCloak`. Aucun appel de génération PixelLab ni accès aux données Supabase.
+L’épreuve est reproductible avec les [outils de marche](../design/52-heros-en-sprites.md#épreuve-de-marche-à-huit-vues). Le jeu sert toujours `HeroCloak`. Aucun appel de génération PixelLab ni accès aux données Supabase.
 
 Après le retour d’Adam, le pas frontal a été accentué par le transfert d’appui, la levée des bottes et le contre-mouvement des bras. L’ourlet et le tabard ont leur propre balancement sous la ceinture. La vérification de l’étoffe seule donne huit poses distinctes pour le tabard et l’ourlet dans chacune des trois vues. La sonde de rendu et de calques (24 poses) et les trois captures dans l’Équipement ont été rejouées sur cette révision. Le comparatif du fil permet de basculer entre les deux cycles à pose et équipement identiques.
 

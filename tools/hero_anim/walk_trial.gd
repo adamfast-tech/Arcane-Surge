@@ -6,7 +6,7 @@ static func install(sheet: Image, trial: Dictionary) -> void:
 	HeroSprite._load()
 	HeroSprite.use_volume = false
 	HeroSprite.show_gear = true
-	var anim := {"sheet": trial["sheet"], "views": []}
+	var anim := {"sheet": trial["sheet"], "views": [], "mirror_phase": trial["mirror_phase"]}
 	HeroSprite._man["anims"]["walk"] = anim
 	var cell := Vector2i(int(trial["cell"][0]), int(trial["cell"][1]))
 	for row in trial["views"].size():
@@ -33,14 +33,14 @@ func _initialize() -> void:
 	var dir := OS.get_cmdline_user_args()[0]
 	var trial: Variant = JSON.parse_string(FileAccess.get_file_as_string(dir + "/walk-trial.json"))
 	var sheet := Image.load_from_file(dir + "/walk-trial.png")
-	if not trial is Dictionary or sheet == null or sheet.get_size() != Vector2i(512, 216):
+	if not trial is Dictionary or sheet == null or sheet.get_size() != Vector2i(512, 360):
 		push_error("Planche ou manifeste invalide")
 		quit(1)
 		return
 	install(sheet, trial)
 	var errors := _check_trial(dir, trial)
 	if errors.is_empty():
-		print("OK marche : 3 angles × 8 images, ancres animées, bâton, orbe et dos indépendants")
+		print("OK marche : 8 angles × 8 images, miroirs en phase et équipement indépendant")
 	else:
 		push_error("\n".join(errors))
 	quit(int(not errors.is_empty()))
@@ -59,16 +59,19 @@ func _check_trial(dir: String, trial: Dictionary) -> Array[String]:
 		return ["Calques synthétiques manquants"]
 	var back_layer: HeroModel = with_back.sprite["layers"]["back"]
 	var walk: Dictionary = HeroSprite._man["anims"]["walk"]
-	var views: Array = trial["views"]
-	for row in views.size():
-		var yaw := PI + deg_to_rad(float(trial["angles"][row]))
+	for row in range(8):
+		var yaw := PI + float(row) * TAU / 8.0
 		var view := HeroSprite.view_of(yaw)
-		if view != int(views[row]) * HeroSprite.count() / 8:
+		if view != row * HeroSprite.count() / 8:
 			errors.append("Angle inattendu : %d" % view)
 		var unique := {}
 		var grips := [{}, {}, {}, {}]
+		var fwd := Vector3(-sin(yaw), 0.0, -cos(yaw))
+		var visible := {}
 		for f in int(HeroModel.ANIMS["walk"]["frames"]):
 			var frame := HeroSprite._sheet_frame(walk, view, f)
+			if row > 4 and not _mirror_matches(walk, frame, view, f, int(trial["mirror_phase"])):
+				errors.append("Miroir désynchronisé : angle %d image %d" % [view, f])
 			var body: Image = frame["img"]
 			unique[body.get_data()] = true
 			var sockets: Array = frame["hands"] + [frame["neck"], frame["back"]]
@@ -85,8 +88,12 @@ func _check_trial(dir: String, trial: Dictionary) -> Array[String]:
 			var bare := model.render(yaw, pose)
 			for item in ["wpnR", "wpnL"]:
 				model.sprite["layers"] = {item: layers[item]}
-				if model.render(yaw, pose).get_data() == bare.get_data():
-					errors.append("Calque %s entièrement masqué : angle %d image %d" % [item, view, f])
+				# La silhouette peut masquer complètement une pièce du côté éloigné.
+				var pivot: Vector3 = HeroModel.HERO_PIVOTS[item]
+				if model.render(yaw, pose).get_data() != bare.get_data():
+					visible[item] = true
+				elif pivot.dot(fwd) < -0.01:
+					errors.append("Calque proche %s masqué : angle %d image %d" % [item, view, f])
 			model.sprite["layers"] = layers
 			# Teste le carquois isolé : la cape peut le masquer entièrement une fois composé.
 			var back_img := Image.create_empty(model.iw(), model.ih(), false, Image.FORMAT_RGBA8)
@@ -103,7 +110,24 @@ func _check_trial(dir: String, trial: Dictionary) -> Array[String]:
 					errors.append("Impossible d'enregistrer un rendu")
 		if unique.size() != 8:
 			errors.append("Images identiques à l'angle %d" % view)
+		if not visible.has_all(["wpnR", "wpnL"]):
+			errors.append("Une pièce n'apparaît dans aucune pose à l'angle %d" % view)
 		for positions: Dictionary in grips:
 			if positions.size() < 3:
 				errors.append("Ancre quasi fixe à l'angle %d" % view)
 	return errors
+
+
+func _mirror_matches(walk: Dictionary, frame: Dictionary, view: int, f: int, phase: int) -> bool:
+	var source := HeroSprite._sheet_frame(walk, HeroSprite.src_of(view), (f + phase) % 8)
+	var expected := (source["img"] as Image).duplicate() as Image
+	expected.flip_x()
+	if (frame["img"] as Image).get_data() != expected.get_data():
+		return false
+	var last_x := float(expected.get_width() - 1)
+	var hands: Array = source["hands"]
+	for i in range(2):
+		var opposite: Vector2 = hands[1 - i]
+		if frame["hands"][i] != Vector2(last_x - opposite.x, opposite.y):
+			return false
+	return true

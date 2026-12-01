@@ -205,10 +205,11 @@ coûte 10 à 25 générations.
   dernière rangée). Mains et cou mesurés image par image dans `hero.json`, comme `tools/hero_anim/gen.py` le fait pour
   la vue de face.
 
-## Épreuve de marche à trois vues
+## Épreuve de marche à huit vues
 
-La planche d’essai utilise les trois premières vues du cycle à huit directions (face, trois-quarts gauche, profil
-gauche). Elle reprend les pixels de la référence et articule les avant-bras et les bottes sur huit poses communes.
+La planche d’essai utilise les cinq vues dessinées de la référence, de face à dos par la gauche. Elle articule
+les avant-bras et les bottes sur huit poses communes. Les trois angles de droite sont des miroirs décalés de
+quatre poses (`mirror_phase`), avec les mains échangées. Ce décalage garde le même pied d’appui en tournant le héros.
 De face, les bottes suivent chacune un axe fixe. L’appui alterne et la botte levée monte jusqu’à quatre pixels.
 Le buste reste centré et les avant-bras jouent en opposition aux jambes. Sous la ceinture, les pans de l’ourlet
 et le tabard suivent le pas avec un décalage entre eux et la moitié de l’amplitude de l’essai précédent.
@@ -224,6 +225,6 @@ XDG_DATA_HOME="$trial_dir/data" XDG_CONFIG_HOME="$trial_dir/config" XDG_CACHE_HO
   godot --headless --path . --script res://tools/hero_anim/walk_trial.gd -- "$trial_dir"
 ```
 
-La sonde charge la planche en mémoire aux trois angles correspondants du prototype 16 directions et rend le corps
+La sonde charge la planche en mémoire aux huit angles correspondants du prototype 16 directions et rend le corps
 seul puis l’équipement composé. Le carquois est testé isolément, car la cape peut le masquer. Les rendus et le
-manifeste sont écrits dans le dossier d’essai. La planche et le manifeste utilisés par le jeu restent ceux du dépôt.
+manifeste sont écrits dans le dossier d’essai. Le décalage des miroirs s’applique aux planches qui le déclarent.

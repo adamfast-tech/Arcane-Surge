@@ -1,4 +1,4 @@
-"""Construit l'épreuve de marche à trois vues depuis la planche de référence.
+"""Construit les cinq rangées de la marche à huit directions.
 
 Usage : python3 tools/hero_anim/walk_trial.py <dossier_sortie>
 Les fichiers d'origine et le manifeste chargé en jeu sont préservés.
@@ -64,6 +64,32 @@ VIEWS = (
         "arm_step": 3,
         "foot_step": 7,
         "tabard": (6, 4),
+    },
+    {
+        "arms": (
+            (),
+            ((5, 33), (9, 34), (9, 37), (8, 41), (5, 43), (3, 42), (3, 37)),
+        ),
+        "boots": (
+            ((12, 59), (17, 58), (19, 59), (20, 63), (12, 63)),
+            ((8, 56), (11, 57), (12, 61), (10, 63), (5, 63), (4, 61), (6, 58)),
+        ),
+        "arm_step": 2,
+        "foot_step": 4,
+        "tabard": (13, 0),
+    },
+    {
+        "arms": (
+            ((24, 34), (28, 34), (29, 38), (28, 42), (26, 43), (24, 41)),
+            ((4, 34), (8, 34), (8, 39), (6, 43), (3, 43), (3, 38)),
+        ),
+        "boots": (
+            ((20, 59), (25, 58), (27, 60), (26, 63), (19, 63), (18, 61)),
+            ((10, 59), (15, 59), (16, 62), (15, 63), (9, 63), (8, 61)),
+        ),
+        "arm_step": 0,
+        "foot_step": 0,
+        "tabard": (16, 0),
     },
 )
 
@@ -145,7 +171,7 @@ def draw_cloth(cell, body, origin, bob, tabard, frame):
         for x in range(-2, body.width + 2):
             # La rune reste solidaire du tabard. La cape tourne autour de la
             # ceinture et ses deux pans se soulèvent à tour de rôle.
-            band = max(0.0, min(1.0, (radius + 2 - abs(x - center)) / 3))
+            band = max(0.0, min(1.0, (radius + 2 - abs(x - center)) / 3)) if radius else 0.0
             side = (x - half_width) / half_width
             sway = cape * (1.0 - band) + panel * band
             lift = (1.0 + side * cape) * (1.0 - band) + abs(panel) * band * 0.5
@@ -162,8 +188,8 @@ def walk_frame(source, parts, anchors, view_index, frame):
     ox = (CELL[0] - source.width) // 2
     bob = BOB[frame]
     step = STRIDE[frame]
-    front = view_index == 0
-    boot_lift = FRONT_LIFT if front else LIFT
+    on_axis = view["foot_step"] == 0
+    boot_lift = FRONT_LIFT if on_axis else LIFT
     cell = Image.new("RGBA", CELL)
     # Les bottes passent derrière le tabard et l'ourlet. Entre deux contacts,
     # la jambe gauche suit la même trajectoire avec une demi-période de retard.
@@ -177,7 +203,7 @@ def walk_frame(source, parts, anchors, view_index, frame):
         x, y = anchors["hands"][i]
         direction = 1 if i == 0 else -1
         dx = round(direction * step * view["arm_step"])
-        lift = -round(max(0.0, -direction * step) * 3) if front else -int(abs(step) >= 0.75)
+        lift = -round(max(0.0, -direction * step) * 3) if on_axis else -int(abs(step) >= 0.75)
         moved = move_rows(layer, 33, y, dx, lift)
         cell.alpha_composite(moved, (ox, TOP + bob))
         hands.append([ox + x + dx, TOP + y + bob + lift])
@@ -195,7 +221,14 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     reference = json.loads((SOURCE / "hero.json").read_text())
     sheet = Image.new("RGBA", (CELL[0] * len(BOB), CELL[1] * len(VIEWS)))
-    manifest = {"sheet": "walk-trial.png", "cell": CELL, "angles": [0, 45, 90], "views": [0, 1, 2]}
+    views = list(range(len(VIEWS)))
+    manifest = {
+        "sheet": "walk-trial.png",
+        "cell": CELL,
+        "angles": [45 * view for view in views],
+        "views": views,
+        "mirror_phase": len(BOB) // 2,
+    }
     for key in ("hands", "neck", "back"):
         manifest[key] = [[] for _ in range(max(manifest["views"]) + 1)]
     for row, view_id in enumerate(manifest["views"]):

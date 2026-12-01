@@ -538,6 +538,9 @@ static func _has_view(a: Dictionary, k: int) -> bool:
 ## Manifeste : {"sheet": fichier, "cell": [l, h], "hands": [vue][image] = [[x, y], [x, y]], "neck": [vue][image]}.
 static func _sheet_frame(a: Dictionary, k: int, f: int) -> Dictionary:
 	var src_k := src_of(k)
+	# Une marche à appuis alternés décale ses miroirs d'un demi-cycle pour garder le même pied à chaque angle.
+	if k != src_k and a.has("mirror_phase"):
+		f = posmod(f + int(a["mirror_phase"]), int(HeroModel.ANIMS["walk"]["frames"]))
 	var key := "%s|%d|%d" % [str(a["sheet"]), src_k, f]
 	if not _sheet_cache.has(key):
 		var t: Texture2D = load(DIR + str(a["sheet"]))
