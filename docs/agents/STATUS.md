@@ -8,6 +8,13 @@ reprennent ce visage de face. Les 304 rendus du repos, de la marche et du sort c
 corrigé au pixel près. Les sondes du coup reçu et de la victoire passent. La défaite archivée reste à adapter,
 ainsi que l’intégration des épreuves dans le prototype. HeroCloak reste le personnage en jeu.
 
+La planche de défaite archivée a été réexaminée : les sept poses de face changent progressivement
+l’orientation de la tête, qui se baisse nettement dans les dernières images. Un essai local du visage
+validé sur les deux premières poses existe uniquement comme comparatif ; il ne valide pas les raccords
+avec les poses inclinées ni avec l’équipement. Ne pas appliquer mécaniquement le visage frontal aux
+sept images. Reprendre cette animation existante pose par pose, puis vérifier les huit angles et les
+calques avant de l’intégrer au prototype.
+
 ## Vue de dos validée
 
 Adam a validé la silhouette de dos symétrique. Les générateurs d’épreuve de repos, marche et sort utilisent
