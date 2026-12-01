@@ -21,7 +21,8 @@ static func install(sheet: Image, trial: Dictionary, animation: String = "walk")
 			var hands := [HeroSprite._v2(hs[0]), HeroSprite._v2(hs[1])]
 			var neck := HeroSprite._v2(trial["neck"][source][f])
 			var back := HeroSprite._v2(trial["back"][source][f])
-			var frame := HeroSprite._view(img, hands, neck, back)
+			var skin_pixels: Array = trial["skin_pixels"][source][f] if trial.has("skin_pixels") else []
+			var frame := HeroSprite._view(img, hands, neck, back, skin_pixels)
 			frame["drawn"] = true
 			if trial.has("right_wrist_pitch_offset"):
 				frame["right_wrist_pitch_offset"] = trial["right_wrist_pitch_offset"][source][f]

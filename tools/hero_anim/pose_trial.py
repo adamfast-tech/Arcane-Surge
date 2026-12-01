@@ -5,7 +5,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageOps
 
-from walk_trial import CELL, SOURCE, TOP, VIEWS, cut, decompose
+from walk_trial import CELL, SOURCE, TOP, VIEWS, cut, decompose, face_pixels
 
 IDLE_FRAMES = 4
 CAST_LIFT = (0, 1, -1, -1, 0, 0, 0)
@@ -84,7 +84,8 @@ def render_pose(source, arm_free, anchors, view, anim, frame):
         else:
             arm.alpha_composite(pose)
             pose = arm
-    return pose, {"hands": hands, "neck": place(anchors["neck"]), "back": place(anchors["back"])}
+    return pose, {"hands": hands, "neck": place(anchors["neck"]), "back": place(anchors["back"]),
+                  "skin_pixels": [place(point) for point in anchors["skin_pixels"]]}
 
 
 def view_source(reference, view):
@@ -92,6 +93,7 @@ def view_source(reference, view):
     source_view = 8 - view if mirrored else view
     anchors = reference["views"][source_view * 2]
     source = Image.open(SOURCE / anchors["file"]).convert("RGBA")
+    anchors = {**anchors, "skin_pixels": face_pixels(source, source_view)}
     arm_free = source.copy()
     clean, _, _ = decompose(source, VIEWS[source_view])
     _, mask = cut(source, VIEWS[source_view]["arms"][int(mirrored)])
@@ -104,6 +106,7 @@ def view_source(reference, view):
 
     mirrored_anchors = {key: mirror(anchors[key]) for key in ("neck", "back")}
     mirrored_anchors["hands"] = [mirror(point) for point in reversed(anchors["hands"])]
+    mirrored_anchors["skin_pixels"] = [mirror(point) for point in anchors["skin_pixels"]]
     return ImageOps.mirror(source), ImageOps.mirror(arm_free), mirrored_anchors
 
 
@@ -120,7 +123,7 @@ def main():
         if anim == "cast":
             manifest["right_wrist_pitch_offset"] = CAST_WRIST
             manifest["static_equipment_frames"] = [0, count - 1]
-        for key in ("hands", "neck", "back"):
+        for key in ("hands", "neck", "back", "skin_pixels"):
             manifest[key] = [[] for _ in views]
         sheet = Image.new("RGBA", (CELL[0] * count, CELL[1] * rows))
         for view in views:

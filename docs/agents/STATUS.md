@@ -1,5 +1,9 @@
 # État vérifié — 1er décembre 2026
 
+## Visage du héros en sprites
+
+Adam a signalé des taches bleu-gris sous le nez et autour de la mâchoire. La recoloration du tissu captait des ombres de peau de la planche. Les épreuves de repos, de marche et de sort portent maintenant un masque de peau par pose, y compris dans les angles en miroir. Le comparatif des 304 rendus avec et sans bâton limite les différences aux pixels de peau. La retouche est soumise à la validation d’Adam.
+
 ## Repos immobile
 
 Adam a choisi un repos fixe pour le prototype. Les quatre images sont identiques avec et sans bâton aux huit angles. La vérification combinée confirme que la marche, le sort et le raccord avec le repos conservent leurs rendus.

@@ -214,6 +214,21 @@ def walk_frame(source, parts, anchors, view_index, frame):
     return cell, sockets
 
 
+def face_pixels(source, view):
+    """Ombres de peau dans l'ouverture de la capuche sur les vues de référence."""
+    bounds = ((14, 11, 21, 20), (11, 11, 19, 20), (3, 12, 7, 19))
+    if view >= len(bounds):
+        return []
+    x0, y0, x1, y1 = bounds[view]
+    points = []
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            r, g, b, alpha = source.getpixel((x, y))
+            if alpha >= 128 and r >= 90 and r > g > b:
+                points.append([x, y])
+    return points
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
@@ -229,15 +244,18 @@ def main():
         "views": views,
         "mirror_phase": len(BOB) // 2,
     }
-    for key in ("hands", "neck", "back"):
+    for key in ("hands", "neck", "back", "skin_pixels"):
         manifest[key] = [[] for _ in range(max(manifest["views"]) + 1)]
     for row, view_id in enumerate(manifest["views"]):
         # Le manifeste du prototype existant intercale les angles à 22,5°.
         anchors = reference["views"][view_id * 2]
         source = Image.open(SOURCE / anchors["file"]).convert("RGBA")
         parts = decompose(source, VIEWS[row])
+        face = face_pixels(source, row)
+        ox = (CELL[0] - source.width) // 2
         for frame in range(len(BOB)):
             cell, sockets = walk_frame(source, parts, anchors, row, frame)
+            sockets["skin_pixels"] = [[x + ox, y + TOP + BOB[frame]] for x, y in face]
             sheet.alpha_composite(cell, (frame * CELL[0], row * CELL[1]))
             for key, values in sockets.items():
                 manifest[key][view_id].append(values)

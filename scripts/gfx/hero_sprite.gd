@@ -66,9 +66,15 @@ static func _v2(a: Variant) -> Vector2:
 
 
 ## Une vue et ses masques.
-static func _view(img: Image, hands: Array, neck: Vector2, back: Vector2) -> Dictionary:
-	var v := {"img": img, "hands": hands, "neck": neck, "back": back}
-	v["mask"] = _classify(v)
+static func _view(img: Image, hands: Array, neck: Vector2, back: Vector2, skin_pixels: Array = []) -> Dictionary:
+	var v := {"img": img, "hands": hands, "neck": neck, "back": back, "skin_pixels": skin_pixels}
+	var mask := _classify(v)
+	var bounds := Rect2i(Vector2i.ZERO, img.get_size())
+	for point in skin_pixels:
+		var p := Vector2i(_v2(point))
+		if bounds.has_point(p) and img.get_pixelv(p).a > 0.5:
+			mask[p.y * img.get_width() + p.x] = Z.SKIN
+	v["mask"] = mask
 	return v
 
 
@@ -79,7 +85,10 @@ static func _mirror(src: Dictionary) -> Dictionary:
 	var w := float(img.get_width() - 1)
 	var hs: Array = src["hands"]
 	var fl := func(p: Vector2) -> Vector2: return Vector2(w - p.x, p.y)
-	return _view(img, [fl.call(hs[1]), fl.call(hs[0])], fl.call(src["neck"]), fl.call(src["back"]))
+	var skin_pixels: Array = []
+	for point in src["skin_pixels"]:
+		skin_pixels.append([int(w) - int(point[0]), point[1]])
+	return _view(img, [fl.call(hs[1]), fl.call(hs[0])], fl.call(src["neck"]), fl.call(src["back"]), skin_pixels)
 
 
 ## Violet vif des liserés et du tabard (les étoffes sombres, à peine violacées, n'en sont pas).
@@ -572,7 +581,8 @@ static func _sheet_frame(a: Dictionary, k: int, f: int) -> Dictionary:
 		var hs: Array = ((a["hands"] as Array)[src_k] as Array)[f]
 		var nk: Vector2 = _v2(((a["neck"] as Array)[src_k] as Array)[f]) if a.has("neck") else Vector2(cell.x * 0.5, cell.y * 0.33)
 		var bk: Vector2 = nk + Vector2(0, 5)
-		var v := _view(img, [_v2(hs[0]), _v2(hs[1])], nk, bk)
+		var skin_pixels: Array = a["skin_pixels"][src_k][f] if a.has("skin_pixels") else []
+		var v := _view(img, [_v2(hs[0]), _v2(hs[1])], nk, bk, skin_pixels)
 		v["drawn"] = true
 		if a.has("right_wrist_pitch_offset"):
 			v["right_wrist_pitch_offset"] = a["right_wrist_pitch_offset"][src_k][f]

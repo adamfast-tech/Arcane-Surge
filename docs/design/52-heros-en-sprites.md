@@ -270,3 +270,7 @@ animations dans la même instance de Godot et produit 152 poses avec et sans bâ
 Le manifeste du sort déclare ses images de début et de fin dans `static_equipment_frames`. L’équipement y
 reprend l’orientation neutre sur les mêmes attaches qu’au repos. La sonde exige un raccord au pixel près,
 bâton compris, à ces deux extrémités. Les images centrales du sort gardent leurs rotations de poignet.
+
+Les planches de revue déclarent aussi les pixels de peau dans `skin_pixels` pour chaque vue et pose. Les ombres
+du nez et de la mâchoire utilisent la palette de peau du personnage. Les coordonnées suivent le visage lors
+des déplacements et sont retournées avec les vues en miroir. Les yeux et la capuche gardent leurs masques.
