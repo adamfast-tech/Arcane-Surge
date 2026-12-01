@@ -2,6 +2,8 @@
 
 ## Visage du héros en sprites
 
+Retouche ciblée validée par la sonde après le retour d’Adam : deux pixels sous l’œil de face, dont le vert et le bleu étaient identiques sur la planche, reprennent la palette de peau. Les sept autres angles sont identiques au pixel près.
+
 Adam a signalé des taches bleu-gris sous le nez et autour de la mâchoire. La recoloration du tissu captait des ombres de peau de la planche. Les épreuves de repos, de marche et de sort portent maintenant un masque de peau par pose, y compris dans les angles en miroir. Le comparatif des 304 rendus avec et sans bâton limite les différences aux pixels de peau. La retouche est soumise à la validation d’Adam.
 
 ## Repos immobile

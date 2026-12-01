@@ -224,7 +224,9 @@ def face_pixels(source, view):
     for y in range(y0, y1):
         for x in range(x0, x1):
             r, g, b, alpha = source.getpixel((x, y))
-            if alpha >= 128 and r >= 90 and r > g > b:
+            # Ces deux pixels de joue ont les mêmes valeurs de vert et de bleu sur la planche.
+            under_eye = view == 0 and y == 16 and x in (14, 15)
+            if alpha >= 128 and ((r >= 90 and r > g > b) or under_eye):
                 points.append([x, y])
     return points
 
