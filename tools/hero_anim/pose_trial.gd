@@ -1,36 +1,39 @@
 extends SceneTree
-## Rend les poses de repos et de sort aux huit angles de l'épreuve.
+## Rend le repos et le sort, et la marche si demandée, aux huit angles de l'épreuve.
 
 const Trial := preload("res://tools/hero_anim/walk_trial.gd")
 
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
-	if args.size() != 1:
-		push_error("Dossier d'épreuve requis")
+	if args.is_empty() or args.size() > 2 or (args.size() == 2 and args[1] != "--with-walk"):
+		push_error("Dossier d'épreuve requis, option --with-walk")
 		quit(1)
 		return
 	var dir := args[0]
 	var errors: Array[String] = []
-	for animation: String in ["idle", "cast"]:
+	var animations: Array[String] = ["idle", "cast"]
+	if args.size() == 2:
+		animations.insert(1, "walk")
+	for animation in animations:
 		var trial: Variant = JSON.parse_string(FileAccess.get_file_as_string("%s/%s-trial.json" % [dir, animation]))
 		var sheet := Image.load_from_file("%s/%s-trial.png" % [dir, animation])
 		var count := int(HeroModel.ANIMS[animation]["frames"])
-		var rows := 5 if animation == "idle" else 8
+		var rows := 8 if animation == "cast" else 5
 		if not trial is Dictionary or sheet == null or sheet.get_size() != Vector2i(64 * count, 72 * rows):
 			errors.append("Planche invalide : " + animation)
 			continue
 		Trial.install(sheet, trial, animation)
 	if errors.is_empty():
-		errors = _render_poses(dir)
+		errors = _render_poses(dir, animations)
 	if errors.is_empty():
-		print("OK poses : 32 rendus de repos et 56 de sort, prise du bâton vérifiée aux huit angles")
+		print("OK poses : %s, prise du bâton vérifiée aux huit angles" % ", ".join(animations))
 	else:
 		push_error("\n".join(errors))
 	quit(int(not errors.is_empty()))
 
 
-func _render_poses(dir: String) -> Array[String]:
+func _render_poses(dir: String, animations: Array[String]) -> Array[String]:
 	var errors: Array[String] = []
 	var model := HeroModel.of_sprite({"head": "capuche", "eyes": "violet", "outfit": "nuit"},
 		"elfe", "necromancien", {}, {"weapon": {"t": "baton", "m": "wood", "r": "rare"}})
@@ -44,7 +47,8 @@ func _render_poses(dir: String) -> Array[String]:
 		var yaw := PI + float(row) * TAU / 8.0
 		var view := HeroSprite.view_of(yaw)
 		var idle := HeroSprite._sheet_frame(HeroSprite._man["anims"]["idle"], view, 0)
-		for animation: String in ["idle", "cast"]:
+		var rest := model.frame_at(yaw, "idle", 0).get_data()
+		for animation in animations:
 			var manifest: Dictionary = HeroSprite._man["anims"][animation]
 			var count := int(HeroModel.ANIMS[animation]["frames"])
 			var unique := {}
@@ -62,6 +66,8 @@ func _render_poses(dir: String) -> Array[String]:
 				if animation == "cast" and f in [0, count - 1] and body.get_data() != (idle["img"] as Image).get_data():
 					errors.append("La pose de sort ne rejoint pas le repos à l'angle %d" % row)
 				var equipped := model.frame_at(yaw, animation, f)
+				if animation == "cast" and f in [0, count - 1] and equipped.get_data() != rest:
+					errors.append("Le sort équipé ne rejoint pas le repos : vue %d, pose %d" % [row, f + 1])
 				var pose := HeroModel.pose(animation, f)
 				pose["_anim"] = animation
 				pose["_f"] = f
@@ -122,7 +128,8 @@ func _render_poses(dir: String) -> Array[String]:
 					var image: Image = spec[1]
 					if image.save_png("%s/%s-%s-%d-%d.png" % [dir, animation, spec[0], row, f]) != OK:
 						errors.append("Impossible d'enregistrer un rendu")
-			if unique.size() < (2 if animation == "idle" else 6):
+			var distinct := {"idle": 2, "cast": 6, "walk": 8}
+			if unique.size() < int(distinct[animation]):
 				errors.append("Poses trop proches : %s, vue %d" % [animation, row])
 	return errors
 

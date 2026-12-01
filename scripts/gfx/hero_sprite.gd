@@ -444,7 +444,7 @@ static func render(m: HeroModel, yaw: float, pose_d: Dictionary, light_id: Strin
 ## Ajustement du poignet droit d'une pose dessinée, sans modifier la prise ni le corps.
 static func _equipment_pose(pose_d: Dictionary, frame: Dictionary) -> Dictionary:
 	# Le repos dessiné anime les ancres. Les rotations du mannequin voxel déformaient les pièces entre deux poses identiques.
-	if str(pose_d.get("_anim", "")) == "idle" and bool(frame.get("drawn", false)):
+	if bool(frame.get("static_equipment", false)) or (str(pose_d.get("_anim", "")) == "idle" and bool(frame.get("drawn", false))):
 		return {}
 	var pitch := float(frame.get("right_wrist_pitch_offset", 0.0))
 	if is_zero_approx(pitch):
@@ -576,10 +576,14 @@ static func _sheet_frame(a: Dictionary, k: int, f: int) -> Dictionary:
 		v["drawn"] = true
 		if a.has("right_wrist_pitch_offset"):
 			v["right_wrist_pitch_offset"] = a["right_wrist_pitch_offset"][src_k][f]
+		if a.has("static_equipment_frames"):
+			v["static_equipment"] = a["static_equipment_frames"].any(func(index: Variant) -> bool: return int(index) == f)
 		_sheet_cache[key] = v
 	var base: Dictionary = _sheet_cache[key]
 	var out := base if k == src_k else _mirror(base)
 	out["drawn"] = true
+	if base.has("static_equipment"):
+		out["static_equipment"] = base["static_equipment"]
 	return out
 
 

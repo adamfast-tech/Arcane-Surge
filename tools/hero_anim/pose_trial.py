@@ -119,6 +119,7 @@ def main():
         manifest = {"sheet": f"{anim}-trial.png", "cell": CELL, "angles": [45 * v for v in views], "views": views}
         if anim == "cast":
             manifest["right_wrist_pitch_offset"] = CAST_WRIST
+            manifest["static_equipment_frames"] = [0, count - 1]
         for key in ("hands", "neck", "back"):
             manifest[key] = [[] for _ in views]
         sheet = Image.new("RGBA", (CELL[0] * count, CELL[1] * rows))

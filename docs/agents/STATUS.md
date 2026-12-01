@@ -1,5 +1,13 @@
 # État vérifié — 1er décembre 2026
 
+## Marche, repos et sort consolidés
+
+Adam a confirmé la version stabilisée du repos. La sonde combinée charge les trois animations simultanément
+et vérifie 152 poses aux huit angles. Le bâton se raccorde maintenant exactement au repos au début et à la
+fin du sort. La marche et le repos gardent leurs planches, et les cinq poses centrales du sort sont identiques
+avec le bâton. Les trois animations sont réunies dans l’aperçu du fil et ont été capturées sous Chromium dans
+l’Équipement de l’export isolé. Voir [la revue combinée](../design/52-heros-en-sprites.md#revue-des-trois-animations-ensemble).
+
 ## Repos équipé stabilisé
 
 Adam a précisé que sa validation précédente concernait le sort. Au repos, les poses 2 et 4 penchaient les calques d’armes de trois degrés avec les bras voxel. Le corps dessiné et les attaches étaient identiques à la pose 1. Le repos dessiné garde maintenant l’orientation neutre des pièces et les déplace avec les seules ancres de la planche. La sonde compare les poses 1, 2 et 4 au pixel près et vérifie que la respiration de la pose 3 translate le bâton d’un pixel sans le déformer. Trois configurations synthétiques avec armes, orbe, carquois et heaume ont aussi été vérifiées aux huit angles. Les 56 poses du sort approuvé restent identiques. L’épreuve voxel fidèle reste un [chantier ultérieur](DECISIONS.md).

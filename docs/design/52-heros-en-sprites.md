@@ -260,3 +260,13 @@ Le champ facultatif `right_wrist_pitch_offset` règle la rotation par vue et par
 le bâton de six degrés en trois-quarts gauche et de profil gauche. La sonde vérifie la gemme à la pose 3 aux
 huit angles et sur les poses 3 à 5 des cinq nouvelles vues. La marge gauche minimale de six pixels est vérifiée
 sur les deux vues latérales validées.
+
+## Revue des trois animations ensemble
+
+Générer les deux jeux de planches dans le même dossier avec `walk_trial.py` et `pose_trial.py`, puis appeler
+`pose_trial.gd` avec `-- <dossier> --with-walk` et des répertoires XDG isolés. La sonde charge les trois
+animations dans la même instance de Godot et produit 152 poses avec et sans bâton aux huit angles.
+
+Le manifeste du sort déclare ses images de début et de fin dans `static_equipment_frames`. L’équipement y
+reprend l’orientation neutre sur les mêmes attaches qu’au repos. La sonde exige un raccord au pixel près,
+bâton compris, à ces deux extrémités. Les images centrales du sort gardent leurs rotations de poignet.

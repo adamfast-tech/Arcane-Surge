@@ -25,6 +25,8 @@ static func install(sheet: Image, trial: Dictionary, animation: String = "walk")
 			frame["drawn"] = true
 			if trial.has("right_wrist_pitch_offset"):
 				frame["right_wrist_pitch_offset"] = trial["right_wrist_pitch_offset"][source][f]
+			if trial.has("static_equipment_frames"):
+				frame["static_equipment"] = trial["static_equipment_frames"].any(func(index: Variant) -> bool: return int(index) == f)
 			var key := "%s|%d|%d" % [trial["sheet"], view, f]
 			HeroSprite._sheet_cache[key] = frame
 
