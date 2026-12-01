@@ -250,3 +250,7 @@ avant d’être recadré et placé dans la main. La sonde compare son emprise à
 puis vérifie qu’il tient dans le cadre final. Ce contrôle couvre la pointe coupée sur les poses 3 à 5 de
 trois-quarts et de profil. La sonde vérifie aussi le raccord de silhouette avec le repos et la présence du calque
 près de l’ancre pendant le geste. Les planches servent à la revue du prototype.
+
+Sur la pose 3, le champ facultatif `right_wrist_pitch_offset` redresse le bâton de six degrés en trois-quarts et
+de profil. La prise garde sa position. La sonde contrôle la visibilité de la gemme du bâton d’essai et une marge
+gauche d’au moins six pixels sur ces deux vues.

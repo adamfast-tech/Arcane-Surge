@@ -423,7 +423,7 @@ static func render(m: HeroModel, yaw: float, pose_d: Dictionary, light_id: Strin
 	var hands: Array = fr["hands"]
 	var fwd := Vector3(-sin(yaw), 0.0, -cos(yaw))
 	var layers: Dictionary = m.sprite["layers"] if show_gear else {}
-	var pd := pose_d.duplicate()
+	var pd := _equipment_pose(pose_d, fr)
 	for spec in [["back", "back", fr["back"]], ["wpnR", "wpnR", hands[0]], ["wpnL", "wpnL", hands[1]], ["head", "head", fr["neck"]]]:
 		var name := str(spec[0])
 		if not layers.has(name):
@@ -439,6 +439,20 @@ static func render(m: HeroModel, yaw: float, pose_d: Dictionary, light_id: Strin
 		# Couvre-chef : 5 vues tous les 45° ; la plus proche de la vue k.
 		_put_helm(helm[clampi(int(round(float(src_of(k)) * 8.0 / float(count()))), 0, helm.size() - 1)], k > count() / 2, nk, out)
 	return out
+
+
+## Ajustement du poignet droit d'une pose dessinée, sans modifier la prise ni le corps.
+static func _equipment_pose(pose_d: Dictionary, frame: Dictionary) -> Dictionary:
+	var pitch := float(frame.get("right_wrist_pitch_offset", 0.0))
+	if is_zero_approx(pitch):
+		return pose_d
+	var pd := pose_d.duplicate()
+	var wrist: Array = pd.get("wpnR", [Vector3.ZERO, Vector3.ZERO]).duplicate()
+	var rotation: Vector3 = wrist[0]
+	rotation.x += pitch
+	wrist[0] = rotation
+	pd["wpnR"] = wrist
+	return pd
 
 
 ## Vues 0 à 4 du couvre-chef dessiné, s'il y en a un pour ce type (planche d'une rangée, cellules carrées).
@@ -557,6 +571,8 @@ static func _sheet_frame(a: Dictionary, k: int, f: int) -> Dictionary:
 		var bk: Vector2 = nk + Vector2(0, 5)
 		var v := _view(img, [_v2(hs[0]), _v2(hs[1])], nk, bk)
 		v["drawn"] = true
+		if a.has("right_wrist_pitch_offset"):
+			v["right_wrist_pitch_offset"] = a["right_wrist_pitch_offset"][src_k][f]
 		_sheet_cache[key] = v
 	var base: Dictionary = _sheet_cache[key]
 	var out := base if k <= count() / 2 else _mirror(base)

@@ -9,6 +9,8 @@ from walk_trial import CELL, SOURCE, TOP, VIEWS, cut, decompose
 
 IDLE = (0, 0, -1, 0)
 CAST_LIFT = (0, 1, -1, -1, 0, 0, 0)
+# À la sortie du sort, redresse le bâton de six degrés sur les vues latérales.
+CAST_WRIST = ((0,) * 7, (0, 0, 6, 0, 0, 0, 0), (0, 0, 6, 0, 0, 0, 0))
 SHOULDERS = ((9, 29), (7, 29), (8, 29))
 # Coude et main droite à l’armement, à la frappe et au retour.
 CAST_ARMS = (
@@ -74,6 +76,8 @@ def main():
     reference = json.loads((SOURCE / "hero.json").read_text())
     for anim, count in (("idle", len(IDLE)), ("cast", len(CAST_LIFT))):
         manifest = {"sheet": f"{anim}-trial.png", "cell": CELL, "angles": [0, 45, 90], "views": [0, 1, 2]}
+        if anim == "cast":
+            manifest["right_wrist_pitch_offset"] = CAST_WRIST
         for key in ("hands", "neck", "back"):
             manifest[key] = [[], [], []]
         sheet = Image.new("RGBA", (CELL[0] * count, CELL[1] * 3))

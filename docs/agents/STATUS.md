@@ -6,6 +6,8 @@ L’épreuve ajoute une respiration d’un pixel avec ourlet stable et un lancer
 
 Après le retour d’Adam, la pointe tronquée aux poses 3 à 5 de trois-quarts et de profil a été retrouvée dans le rendu voxel du calque, avant son épinglage. Le calque est rendu avec une marge et la prise a été rapprochée du corps sur ces poses pour que la pièce entière tienne dans le cadre final. La sonde vérifie désormais le cadrage aux deux étapes. Les six poses signalées ont chacune été recapturées dans l’Équipement sous Chromium.
 
+La revue sur iPhone a montré que la pointe de la pose 3 ressemblait encore à un bâton coupé. La gemme était masquée par le bois dans les deux angles latéraux. Une rotation de six degrés au poignet la rend visible et augmente la marge à gauche. Les deux poses ont été recapturées dans l’Équipement. Le reste du cycle est identique au pixel près.
+
 ## Marche à huit directions
 
 La marche recentrée a été validée par Adam dans le fil principal. L’épreuve reprend les 24 poses validées au pixel près et ajoute le trois-quarts dos, le dos et les trois vues de droite. Les miroirs décalent la marche d’un demi-cycle pour conserver le pied d’appui. La sonde Godot a vérifié les 64 poses, les ancres et les calques. Les huit captures portrait de l’Équipement ont été prises sous Chromium dans l’export d’essai isolé. Le test de fumée isolé termine sur `OK smoke`. Le cycle reste une épreuve pour le prototype.

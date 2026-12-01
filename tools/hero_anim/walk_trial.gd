@@ -23,6 +23,8 @@ static func install(sheet: Image, trial: Dictionary, animation: String = "walk")
 			var back := HeroSprite._v2(trial["back"][source][f])
 			var frame := HeroSprite._view(img, hands, neck, back)
 			frame["drawn"] = true
+			if trial.has("right_wrist_pitch_offset"):
+				frame["right_wrist_pitch_offset"] = trial["right_wrist_pitch_offset"][source][f]
 			var key := "%s|%d|%d" % [trial["sheet"], view, f]
 			HeroSprite._sheet_cache[key] = frame
 

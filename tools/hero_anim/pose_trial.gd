@@ -61,7 +61,8 @@ func _render_poses(dir: String) -> Array[String]:
 				var pose := HeroModel.pose(animation, f)
 				pose["_anim"] = animation
 				pose["_f"] = f
-				var uncropped := staff.render(yaw, pose, "jour", 2 * source_margin)
+				var equipment_pose := HeroSprite._equipment_pose(pose, frame)
+				var uncropped := staff.render(yaw, equipment_pose, "jour", 2 * source_margin)
 				var source_rect := Rect2i(Vector2i.ONE * source_margin,
 					Vector2i(staff.iw(), staff.ih()) + 2 * source_margin * Vector2i.ONE)
 				if not source_rect.encloses(uncropped.get_used_rect()):
@@ -69,14 +70,14 @@ func _render_poses(dir: String) -> Array[String]:
 				var wide := Image.create_empty(model.iw() + 2 * staff_margin.x, model.ih() + 2 * staff_margin.y,
 					false, Image.FORMAT_RGBA8)
 				grip += Vector2i((model.iw() - body.get_width()) / 2, model.ih() - HeroSprite.RES - body.get_height())
-				HeroSprite._pin(staff, yaw, pose, "jour", "wpnR", HeroModel.HERO_PIVOTS["wpnR"],
+				HeroSprite._pin(staff, yaw, equipment_pose, "jour", "wpnR", HeroModel.HERO_PIVOTS["wpnR"],
 					Vector2(grip + staff_margin), wide, true)
 				var staff_rect := wide.get_used_rect()
 				# Compare au rendu de référence, cadré plus large aux deux étapes.
 				uncropped.resize(uncropped.get_width() * 2, uncropped.get_height() * 2, Image.INTERPOLATE_NEAREST)
 				HeroSprite._thin_outline(uncropped)
 				var expected := uncropped.get_used_rect()
-				var pivot := staff.project(yaw, pose, "wpnR", HeroModel.HERO_PIVOTS["wpnR"]) + Vector2(staff_margin)
+				var pivot := staff.project(yaw, equipment_pose, "wpnR", HeroModel.HERO_PIVOTS["wpnR"]) + Vector2(staff_margin)
 				expected.position += Vector2i((Vector2(grip + staff_margin) - 2.0 * pivot).round())
 				if not expected.has_area() or staff_rect != expected:
 					errors.append("Bâton tronqué avant composition : %s, vue %d, pose %d" % [animation, row, f + 1])
@@ -84,6 +85,9 @@ func _render_poses(dir: String) -> Array[String]:
 				if not staff_rect.has_area() or not frame_rect.encloses(staff_rect):
 					errors.append("Bâton coupé : %s, vue %d, pose %d, emprise %s" %
 						[animation, row, f + 1, staff_rect.position - staff_margin])
+				if animation == "cast" and f == 2 and row > 0:
+					if staff_rect.position.x - staff_margin.x < 6 or not _staff_gem_visible(equipped, grip.y):
+						errors.append("Pointe peu lisible à la pose 3, vue %d" % row)
 				var used := equipped.get_used_rect()
 				if not Rect2i(Vector2i.ONE, equipped.get_size() - 2 * Vector2i.ONE).encloses(used):
 					errors.append("Rendu au bord du cadre : %s %d %d" % [animation, row, f])
@@ -101,3 +105,13 @@ func _render_poses(dir: String) -> Array[String]:
 			if unique.size() < (2 if animation == "idle" else 6):
 				errors.append("Poses trop proches : %s, vue %d" % [animation, row])
 	return errors
+
+
+func _staff_gem_visible(image: Image, grip_y: int) -> bool:
+	# Gemme turquoise du bâton d'essai, au-dessus de la main.
+	for y in range(grip_y - 8):
+		for x in range(image.get_width()):
+			var c := image.get_pixel(x, y)
+			if c.a > 0.5 and c.g > 0.6 and c.g > c.r and c.b > c.r:
+				return true
+	return false
