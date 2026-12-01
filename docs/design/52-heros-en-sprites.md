@@ -204,3 +204,23 @@ coûte 10 à 25 générations.
 - **Intégration.** Planches `anim_<nom>.png` (rangées = vues, colonnes = images, cellules 48 × 72, pieds sur la
   dernière rangée). Mains et cou mesurés image par image dans `hero.json`, comme `tools/hero_anim/gen.py` le fait pour
   la vue de face.
+
+## Épreuve de marche à trois vues
+
+La planche d’essai utilise les trois premières vues du cycle à huit directions (face, trois-quarts gauche, profil
+gauche). Elle reprend les pixels de la référence et articule les avant-bras et les bottes sur huit poses communes.
+Le buste se déplace d’un pixel au cours du pas. Les rangées sont les vues, les colonnes les poses, sur des cellules
+de 64 × 72. Le manifeste d’épreuve liste les ancres des deux mains, du cou et du dos pour chaque pose.
+
+Après l’import Godot, lancer depuis la racine du dépôt avec un dossier de données de test isolé.
+
+```bash
+trial_dir="$(mktemp -d)"
+python3 tools/hero_anim/walk_trial.py "$trial_dir"
+XDG_DATA_HOME="$trial_dir/data" XDG_CONFIG_HOME="$trial_dir/config" XDG_CACHE_HOME="$trial_dir/cache" \
+  godot --headless --path . --script res://tools/hero_anim/walk_trial.gd -- "$trial_dir"
+```
+
+La sonde charge la planche en mémoire aux trois angles correspondants du prototype 16 directions et rend le corps
+seul puis l’équipement composé. Le carquois est testé isolément, car la cape peut le masquer. Les rendus et le
+manifeste sont écrits dans le dossier d’essai. La planche et le manifeste utilisés par le jeu restent ceux du dépôt.
