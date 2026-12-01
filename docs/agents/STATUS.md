@@ -8,6 +8,13 @@ reprennent ce visage de face. Les 304 rendus du repos, de la marche et du sort c
 corrigé au pixel près. Les sondes du coup reçu et de la victoire passent. La défaite archivée reste à adapter,
 ainsi que l’intégration des épreuves dans le prototype. HeroCloak reste le personnage en jeu.
 
+Le raccord initial du coup reçu et de la victoire a été corrigé dans leurs générateurs d'épreuve : leur
+première pose équipée correspond au repos sur huit angles (test Godot `start_trial.gd`, éclair du coup
+retiré pour la comparaison). Les autres poses des planches restent identiques. La sonde indépendante
+`check_trial_faces.py` vérifie le visage frontal validé et les deux pixels du menton dans les 31 images
+des cinq épreuves. Ces tests ne prouvent pas que les planches sont intégrées au Studio ou au jeu :
+le raccord de la défaite et le chemin réel d'intégration au Studio restent à vérifier.
+
 La planche de défaite archivée a été réexaminée : les sept poses de face changent progressivement
 l’orientation de la tête, qui se baisse nettement dans les dernières images. Un essai local du visage
 validé sur les deux premières poses existe uniquement comme comparatif ; il ne valide pas les raccords

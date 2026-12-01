@@ -21,11 +21,11 @@ poses=(
     (None,((12,35),(15,32)),((12,30),(17,26)),((13,28),(18,24)),((13,28),(18,24)),((13,30),(17,26)),((12,31),(16,27))),
     (None,((12,34),(13,31)),((13,29),(14,26)),((13,28),(15,24)),((13,28),(15,24)),((13,30),(14,26)),((12,31),(14,27))),
 )
-dy=(1,0,-1,-1,0,0,0)
+dy=(0,0,-1,-1,0,0,0)
 w,h=CELL
 sheet=Image.new('RGBA',(7*w,8*h))
 plan={k:[[] for _ in range(8)] for k in ['hands','neck','back','skin_pixels']}
-plan.update(sheet='victory-trial.png',cell=CELL,views=list(range(8)),angles=list(range(0,360,45)))
+plan.update(sheet='victory-trial.png',cell=CELL,views=list(range(8)),angles=list(range(0,360,45)),static_equipment_frames=[0])
 for view in range(8):
     source,clean,anchors=view_source(reference,view)
     ox=(w-source.width)//2

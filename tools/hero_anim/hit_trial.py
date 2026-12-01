@@ -12,10 +12,10 @@ idle=json.loads((base/'idle-trial.json').read_text())
 source=Image.open(base/'idle-trial.png').convert('RGBA')
 w,h=idle['cell']
 hit=Image.new('RGBA',(5*w,8*h))
-recoil=((2,2,1,1,0),(3,3,2,1,0),(4,3,2,1,0),(3,3,2,1,0),(0,0,0,0,0),(-3,-3,-2,-1,0),(-4,-3,-2,-1,0),(-3,-3,-2,-1,0))
+recoil=((0,2,1,1,0),(0,3,2,1,0),(0,3,2,1,0),(0,3,2,1,0),(0,0,0,0,0),(0,-3,-2,-1,0),(0,-3,-2,-1,0),(0,-3,-2,-1,0))
 keys=['hands','neck','back','skin_pixels']
 plan={k:[[] for _ in range(8)] for k in keys}
-plan.update(sheet='hit-trial.png',cell=[w,h],views=list(range(8)),angles=list(range(0,360,45)))
+plan.update(sheet='hit-trial.png',cell=[w,h],views=list(range(8)),angles=list(range(0,360,45)),static_equipment_frames=[0,4])
 for view in range(8):
     mirrored=view>4
     src=8-view if mirrored else view
