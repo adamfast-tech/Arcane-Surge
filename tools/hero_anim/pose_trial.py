@@ -1,17 +1,26 @@
-"""Construit les épreuves de repos et de sort à trois angles."""
+"""Construit les épreuves de repos et de sort à huit angles."""
 import argparse
 import json
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageOps
 
 from walk_trial import CELL, SOURCE, TOP, VIEWS, cut, decompose
 
 IDLE = (0, 0, -1, 0)
 CAST_LIFT = (0, 1, -1, -1, 0, 0, 0)
-# À la sortie du sort, redresse le bâton de six degrés sur les vues latérales.
-CAST_WRIST = ((0,) * 7, (0, 0, 6, 0, 0, 0, 0), (0, 0, 6, 0, 0, 0, 0))
-SHOULDERS = ((9, 29), (7, 29), (8, 29))
+# Inclinaison du poignet pendant le geste, par vue, pour dégager la gemme du bâton.
+CAST_WRIST = (
+    (0,) * 7,
+    (0, 0, 6, 0, 0, 0, 0),
+    (0, 0, 6, 0, 0, 0, 0),
+    (0, 0, 0, 4, 10, 0, 0),
+    (0, 0, 0, 4, 4, 0, 0),
+    (0, 0, 6, 4, 10, 0, 0),
+    (0, 0, 4, 6, 8, 0, 0),
+    (0, 0, 6, 4, 4, 0, 0),
+)
+SHOULDERS = ((9, 29), (7, 29), (8, 29), (18, 30), (26, 29), (20, 29), (12, 29), (13, 29))
 # Coude et main droite à l’armement, à la frappe et au retour.
 CAST_ARMS = (
     (None, ((7, 36), (11, 28)), ((6, 27), (2, 20)), ((5, 27), (1, 20)),
@@ -20,6 +29,16 @@ CAST_ARMS = (
      ((5, 28), (8, 24)), ((4, 34), (3, 33)), None),
     (None, ((5, 36), (3, 29)), ((5, 28), (6, 24)), ((4, 27), (5, 24)),
      ((5, 28), (6, 25)), ((5, 34), (1, 33)), None),
+    (None, ((22, 35), (24, 28)), ((21, 28), (18, 22)), ((21, 27), (18, 22)),
+     ((21, 28), (19, 23)), ((22, 34), (23, 33)), None),
+    (None, ((28, 35), (25, 28)), ((28, 27), (32, 21)), ((29, 27), (33, 21)),
+     ((29, 28), (32, 22)), ((28, 34), (29, 33)), None),
+    (None, ((23, 35), (22, 28)), ((22, 28), (25, 22)), ((22, 27), (25, 22)),
+     ((22, 28), (24, 23)), ((22, 34), (23, 33)), None),
+    (None, ((12, 35), (11, 29)), ((13, 29), (18, 24)), ((14, 28), (19, 24)),
+     ((14, 29), (18, 25)), ((13, 34), (15, 33)), None),
+    (None, ((13, 35), (12, 28)), ((15, 28), (20, 23)), ((15, 27), (21, 23)),
+     ((15, 28), (20, 24)), ((14, 34), (16, 33)), None),
 )
 
 
@@ -60,12 +79,32 @@ def render_pose(source, arm_free, anchors, view, anim, frame):
         elbow, grip = joints
         hands[0] = place(grip)
         arm = casting_arm(tuple(place(SHOULDERS[view])), tuple(place(elbow)), tuple(hands[0]))
-        if view == 0:
+        if view == 0 or view >= 5:
             pose.alpha_composite(arm)
         else:
             arm.alpha_composite(pose)
             pose = arm
     return pose, {"hands": hands, "neck": place(anchors["neck"]), "back": place(anchors["back"])}
+
+
+def view_source(reference, view):
+    mirrored = view > 4
+    source_view = 8 - view if mirrored else view
+    anchors = reference["views"][source_view * 2]
+    source = Image.open(SOURCE / anchors["file"]).convert("RGBA")
+    arm_free = source.copy()
+    clean, _, _ = decompose(source, VIEWS[source_view])
+    _, mask = cut(source, VIEWS[source_view]["arms"][int(mirrored)])
+    arm_free.paste(clean, mask=mask)
+    if not mirrored:
+        return source, arm_free, anchors
+
+    def mirror(point):
+        return [source.width - 1 - point[0], point[1]]
+
+    mirrored_anchors = {key: mirror(anchors[key]) for key in ("neck", "back")}
+    mirrored_anchors["hands"] = [mirror(point) for point in reversed(anchors["hands"])]
+    return ImageOps.mirror(source), ImageOps.mirror(arm_free), mirrored_anchors
 
 
 def main():
@@ -75,19 +114,16 @@ def main():
     output.mkdir(parents=True, exist_ok=True)
     reference = json.loads((SOURCE / "hero.json").read_text())
     for anim, count in (("idle", len(IDLE)), ("cast", len(CAST_LIFT))):
-        manifest = {"sheet": f"{anim}-trial.png", "cell": CELL, "angles": [0, 45, 90], "views": [0, 1, 2]}
+        rows = 5 if anim == "idle" else len(CAST_ARMS)
+        views = list(range(rows))
+        manifest = {"sheet": f"{anim}-trial.png", "cell": CELL, "angles": [45 * v for v in views], "views": views}
         if anim == "cast":
             manifest["right_wrist_pitch_offset"] = CAST_WRIST
         for key in ("hands", "neck", "back"):
-            manifest[key] = [[], [], []]
-        sheet = Image.new("RGBA", (CELL[0] * count, CELL[1] * 3))
-        for view in range(3):
-            anchors = reference["views"][view * 2]
-            source = Image.open(SOURCE / anchors["file"]).convert("RGBA")
-            arm_free = source.copy()
-            clean, _, _ = decompose(source, VIEWS[view])
-            _, mask = cut(source, VIEWS[view]["arms"][0])
-            arm_free.paste(clean, mask=mask)
+            manifest[key] = [[] for _ in views]
+        sheet = Image.new("RGBA", (CELL[0] * count, CELL[1] * rows))
+        for view in views:
+            source, arm_free, anchors = view_source(reference, view)
             for frame in range(count):
                 cell, sockets = render_pose(source, arm_free, anchors, view, anim, frame)
                 sheet.alpha_composite(cell, (frame * CELL[0], view * CELL[1]))

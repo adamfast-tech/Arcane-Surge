@@ -1,8 +1,12 @@
 # État vérifié — 1er décembre 2026
 
+## Repos et sort à huit angles
+
+Adam a validé le repos et le sort du prototype. Les 33 rendus des trois vues approuvées sont conservés au pixel près. Le repos reprend les miroirs de droite et le sort dessine ses huit vues pour conserver le bâton dans la main droite. La sonde Godot vérifie les 88 poses, les attaches, le cadrage et la visibilité de la gemme à la pose 3. Les 16 captures de l’Équipement ont été prises sous Chromium dans l’export d’essai local avec profils vierges et origines externes bloquées. Voir [la procédure de reproduction](../design/52-heros-en-sprites.md#épreuve-de-repos-et-de-sort-à-huit-vues).
+
 ## Repos et sort à trois angles
 
-L’épreuve ajoute une respiration d’un pixel avec ourlet stable et un lancer de sort en sept poses. La sonde a rendu les 33 poses et vérifié la prise du bâton lors du geste aux trois angles, la marge du cadre et le raccord de silhouette avec le repos. Les six captures portrait de l’Équipement ont été prises sous Chromium dans l’export d’essai local avec profils vierges et origines externes bloquées. Voir [la procédure de reproduction](../design/52-heros-en-sprites.md#épreuve-de-repos-et-de-sort-à-trois-vues). Le repos et le sort attendent la revue avant extension aux huit directions.
+L’épreuve ajoute une respiration d’un pixel avec ourlet stable et un lancer de sort en sept poses. La sonde a rendu les 33 poses et vérifié la prise du bâton lors du geste aux trois angles, la marge du cadre et le raccord de silhouette avec le repos. Les six captures portrait de l’Équipement ont été prises sous Chromium dans l’export d’essai local avec profils vierges et origines externes bloquées.
 
 Après le retour d’Adam, la pointe tronquée aux poses 3 à 5 de trois-quarts et de profil a été retrouvée dans le rendu voxel du calque, avant son épinglage. Le calque est rendu avec une marge et la prise a été rapprochée du corps sur ces poses pour que la pièce entière tienne dans le cadre final. La sonde vérifie désormais le cadrage aux deux étapes. Les six poses signalées ont chacune été recapturées dans l’Équipement sous Chromium.
 

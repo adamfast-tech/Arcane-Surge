@@ -229,12 +229,13 @@ La sonde charge la planche en mémoire aux huit angles correspondants du prototy
 seul puis l’équipement composé. Le carquois est testé isolément, car la cape peut le masquer. Les rendus et le
 manifeste sont écrits dans le dossier d’essai. Le décalage des miroirs s’applique aux planches qui le déclarent.
 
-## Épreuve de repos et de sort à trois vues
+## Épreuve de repos et de sort à huit vues
 
-La face, le trois-quarts et le profil réutilisent les mêmes pixels de référence. Au repos, le haut du corps
-monte d’un pixel et l’ourlet et les pieds gardent leur position. Pour le sort, le bras droit arme le geste, se
-tend, tient la pose un instant puis revient au repos. Les sept images suivent le rythme de `HeroModel.ANIMS`.
-Le bâton est rendu sur son calque et suit la main droite avec la rotation du poignet existante.
+Les huit angles réutilisent les pixels de référence. Au repos, le haut du corps monte d’un pixel et l’ourlet
+et les pieds gardent leur position. La planche de repos a cinq rangées dessinées et trois miroirs. Le sort a
+huit rangées dessinées pour conserver la main qui lance le sort à droite du personnage. Le bras droit arme
+le geste, se tend, tient la pose un instant puis revient au repos. Les sept images suivent le rythme de
+`HeroModel.ANIMS`. Le bâton est rendu sur son calque et suit la main droite.
 
 Après l’import Godot, lancer depuis la racine du dépôt.
 
@@ -245,12 +246,13 @@ XDG_DATA_HOME="$trial_dir/data" XDG_CONFIG_HOME="$trial_dir/config" XDG_CACHE_HO
   godot --headless --path . --script res://tools/hero_anim/pose_trial.gd -- "$trial_dir"
 ```
 
-La sonde rend les 33 poses avec et sans bâton. Lors de l’épinglage, le calque voxel est rendu avec une marge
+La sonde rend les 88 poses avec et sans bâton. Lors de l’épinglage, le calque voxel est rendu avec une marge
 avant d’être recadré et placé dans la main. La sonde compare son emprise à celle d’un rendu de référence élargi,
 puis vérifie qu’il tient dans le cadre final. Ce contrôle couvre la pointe coupée sur les poses 3 à 5 de
 trois-quarts et de profil. La sonde vérifie aussi le raccord de silhouette avec le repos et la présence du calque
 près de l’ancre pendant le geste. Les planches servent à la revue du prototype.
 
-Sur la pose 3, le champ facultatif `right_wrist_pitch_offset` redresse le bâton de six degrés en trois-quarts et
-de profil. La prise garde sa position. La sonde contrôle la visibilité de la gemme du bâton d’essai et une marge
-gauche d’au moins six pixels sur ces deux vues.
+Le champ facultatif `right_wrist_pitch_offset` règle la rotation par vue et par pose. Sur la pose 3, il redresse
+le bâton de six degrés en trois-quarts gauche et de profil gauche. La sonde vérifie la gemme à la pose 3 aux
+huit angles et sur les poses 3 à 5 des cinq nouvelles vues. La marge gauche minimale de six pixels est vérifiée
+sur les deux vues latérales validées.

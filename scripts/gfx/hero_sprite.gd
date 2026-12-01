@@ -526,7 +526,7 @@ static func _map(d: Dictionary, p: Vector2, vh: int) -> Vector2:
 ## Image de la vue k pour l'image f d'une animation : sa planche si le manifeste en donne une, sinon la vue de base.
 static func _frame(m: HeroModel, k: int, anim: String, f: int) -> Dictionary:
 	var a: Dictionary = (_man.get("anims", {}) as Dictionary).get(anim, {})
-	if a.has("sheet") and _has_view(a, src_of(k)):
+	if a.has("sheet") and (_has_view(a, k) or _has_view(a, src_of(k))):
 		var key := "%s|%d|%d" % [anim, k, f]
 		var cache: Dictionary = m.sprite.get("sheet_frames", {})
 		if not cache.has(key):
@@ -549,10 +549,10 @@ static func _has_view(a: Dictionary, k: int) -> bool:
 	return false
 
 
-## Une image d'une planche d'animation : rangées = vues dessinées 0 à N/2 (les autres en miroir), colonnes = images.
+## Une image d'une planche d'animation : rangées = vues dessinées, colonnes = images. À défaut, prend le miroir.
 ## Manifeste : {"sheet": fichier, "cell": [l, h], "hands": [vue][image] = [[x, y], [x, y]], "neck": [vue][image]}.
 static func _sheet_frame(a: Dictionary, k: int, f: int) -> Dictionary:
-	var src_k := src_of(k)
+	var src_k := k if _has_view(a, k) else src_of(k)
 	# Une marche à appuis alternés décale ses miroirs d'un demi-cycle pour garder le même pied à chaque angle.
 	if k != src_k and a.has("mirror_phase"):
 		f = posmod(f + int(a["mirror_phase"]), int(HeroModel.ANIMS["walk"]["frames"]))
@@ -575,7 +575,7 @@ static func _sheet_frame(a: Dictionary, k: int, f: int) -> Dictionary:
 			v["right_wrist_pitch_offset"] = a["right_wrist_pitch_offset"][src_k][f]
 		_sheet_cache[key] = v
 	var base: Dictionary = _sheet_cache[key]
-	var out := base if k <= count() / 2 else _mirror(base)
+	var out := base if k == src_k else _mirror(base)
 	out["drawn"] = true
 	return out
 

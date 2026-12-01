@@ -1,5 +1,5 @@
 extends SceneTree
-## Rend les poses de repos et de sort aux trois angles de l'épreuve.
+## Rend les poses de repos et de sort aux huit angles de l'épreuve.
 
 const Trial := preload("res://tools/hero_anim/walk_trial.gd")
 
@@ -16,14 +16,15 @@ func _initialize() -> void:
 		var trial: Variant = JSON.parse_string(FileAccess.get_file_as_string("%s/%s-trial.json" % [dir, animation]))
 		var sheet := Image.load_from_file("%s/%s-trial.png" % [dir, animation])
 		var count := int(HeroModel.ANIMS[animation]["frames"])
-		if not trial is Dictionary or sheet == null or sheet.get_size() != Vector2i(64 * count, 216):
+		var rows := 5 if animation == "idle" else 8
+		if not trial is Dictionary or sheet == null or sheet.get_size() != Vector2i(64 * count, 72 * rows):
 			errors.append("Planche invalide : " + animation)
 			continue
 		Trial.install(sheet, trial, animation)
 	if errors.is_empty():
 		errors = _render_poses(dir)
 	if errors.is_empty():
-		print("OK poses : 12 rendus de repos et 21 de sort, prise du bâton vérifiée aux trois angles")
+		print("OK poses : 32 rendus de repos et 56 de sort, prise du bâton vérifiée aux huit angles")
 	else:
 		push_error("\n".join(errors))
 	quit(int(not errors.is_empty()))
@@ -39,7 +40,7 @@ func _render_poses(dir: String) -> Array[String]:
 	var staff: HeroModel = layers["wpnR"]
 	var source_margin := HeroSprite.LAYER_MARGIN
 	var staff_margin := Vector2i.ONE * source_margin * 2
-	for row in range(3):
+	for row in range(8):
 		var yaw := PI + float(row) * TAU / 8.0
 		var view := HeroSprite.view_of(yaw)
 		var idle := HeroSprite._sheet_frame(HeroSprite._man["anims"]["idle"], view, 0)
@@ -85,9 +86,8 @@ func _render_poses(dir: String) -> Array[String]:
 				if not staff_rect.has_area() or not frame_rect.encloses(staff_rect):
 					errors.append("Bâton coupé : %s, vue %d, pose %d, emprise %s" %
 						[animation, row, f + 1, staff_rect.position - staff_margin])
-				if animation == "cast" and f == 2 and row > 0:
-					if staff_rect.position.x - staff_margin.x < 6 or not _staff_gem_visible(equipped, grip.y):
-						errors.append("Pointe peu lisible à la pose 3, vue %d" % row)
+				if animation == "cast" and f == 2 and row in [1, 2] and staff_rect.position.x - staff_margin.x < 6:
+					errors.append("Marge gauche insuffisante à la pose 3, vue %d" % row)
 				var used := equipped.get_used_rect()
 				if not Rect2i(Vector2i.ONE, equipped.get_size() - 2 * Vector2i.ONE).encloses(used):
 					errors.append("Rendu au bord du cadre : %s %d %d" % [animation, row, f])
@@ -95,6 +95,12 @@ func _render_poses(dir: String) -> Array[String]:
 				var bare := model.render(yaw, pose)
 				model.sprite["layers"] = layers
 				if animation == "cast" and f in [2, 3, 4]:
+					if (f == 2 or row >= 3) and not _staff_gem_visible(equipped, bare, grip.y):
+						errors.append("Gemme masquée : vue %d, pose %d" % [row, f + 1])
+					if (frame["hands"][0] as Vector2).y >= (idle["hands"][0] as Vector2).y - 10:
+						errors.append("La main droite ne porte pas le geste : vue %d, pose %d" % [row, f + 1])
+					if absf((frame["hands"][1] as Vector2).y - (idle["hands"][1] as Vector2).y) > 1:
+						errors.append("La main gauche quitte la pose de repos : vue %d, pose %d" % [row, f + 1])
 					var contact := Rect2i(grip - Vector2i(4, 4), Vector2i(9, 9))
 					if equipped.get_region(contact).get_data() == bare.get_region(contact).get_data():
 						errors.append("Bâton hors de la prise : vue %d, pose %d" % [row, f])
@@ -107,11 +113,11 @@ func _render_poses(dir: String) -> Array[String]:
 	return errors
 
 
-func _staff_gem_visible(image: Image, grip_y: int) -> bool:
+func _staff_gem_visible(image: Image, bare: Image, grip_y: int) -> bool:
 	# Gemme turquoise du bâton d'essai, au-dessus de la main.
 	for y in range(grip_y - 8):
 		for x in range(image.get_width()):
 			var c := image.get_pixel(x, y)
-			if c.a > 0.5 and c.g > 0.6 and c.g > c.r and c.b > c.r:
+			if c.a > 0.5 and c.g > 0.6 and c.g > c.r and c.b > c.r and c != bare.get_pixel(x, y):
 				return true
 	return false
