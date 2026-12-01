@@ -5,7 +5,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageOps
 
-from walk_trial import CELL, SOURCE, TOP, VIEWS, cut, decompose, face_pixels
+from walk_trial import CELL, SOURCE, TOP, VIEWS, cut, decompose, face_pixels, reference_view
 
 IDLE_FRAMES = 4
 CAST_LIFT = (0, 1, -1, -1, 0, 0, 0)
@@ -92,7 +92,7 @@ def view_source(reference, view):
     mirrored = view > 4
     source_view = 8 - view if mirrored else view
     anchors = reference["views"][source_view * 2]
-    source = Image.open(SOURCE / anchors["file"]).convert("RGBA")
+    source = reference_view(source_view, anchors["file"])
     anchors = {**anchors, "skin_pixels": face_pixels(source, source_view)}
     arm_free = source.copy()
     clean, _, _ = decompose(source, VIEWS[source_view])

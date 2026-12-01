@@ -231,6 +231,16 @@ def face_pixels(source, view):
     return points
 
 
+def reference_view(view, filename):
+    """Centre la silhouette de dos validée sur son axe."""
+    source = Image.open(SOURCE / filename).convert("RGBA")
+    if view == 4:
+        for y in range(source.height):
+            for x in range(source.width // 2, source.width):
+                source.putpixel((x, y), source.getpixel((source.width - 1 - x, y)))
+    return source
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
@@ -251,7 +261,7 @@ def main():
     for row, view_id in enumerate(manifest["views"]):
         # Le manifeste du prototype existant intercale les angles à 22,5°.
         anchors = reference["views"][view_id * 2]
-        source = Image.open(SOURCE / anchors["file"]).convert("RGBA")
+        source = reference_view(row, anchors["file"])
         parts = decompose(source, VIEWS[row])
         face = face_pixels(source, row)
         ox = (CELL[0] - source.width) // 2

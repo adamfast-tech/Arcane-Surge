@@ -1,5 +1,13 @@
 # État vérifié — 1er décembre 2026
 
+## Vue de dos validée
+
+Adam a validé la silhouette de dos symétrique. Les générateurs d’épreuve de repos, marche et sort utilisent
+cette vue centrée. Le générateur `tools/hero_anim/hit_trial.py` produit le coup reçu à partir du repos généré
+dans le même dossier. Le coup reçu garde le dos centré pendant le recul. Les 40 poses ont été vérifiées dans
+Godot avec leur raccord au repos. Les planches générées restent des épreuves locales à intégrer après revue
+de l’ensemble des animations du prototype.
+
 ## Visage du héros en sprites
 
 Retouche ciblée validée par la sonde après le retour d’Adam : deux pixels sous l’œil de face, dont le vert et le bleu étaient identiques sur la planche, reprennent la palette de peau. Les sept autres angles sont identiques au pixel près.
