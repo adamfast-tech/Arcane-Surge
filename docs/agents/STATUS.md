@@ -1,5 +1,13 @@
 # État vérifié — 1er décembre 2026
 
+## Visage de référence de face
+
+Adam a choisi le visage de la pose 2 de la défaite archivée, puis demandé la symétrie du menton et
+l’assombrissement de deux pixels. Les générateurs d’épreuve de repos, marche, sort, coup reçu et victoire
+reprennent ce visage de face. Les 304 rendus du repos, de la marche et du sort correspondent à l’essai
+corrigé au pixel près. Les sondes du coup reçu et de la victoire passent. La défaite archivée reste à adapter,
+ainsi que l’intégration des épreuves dans le prototype. HeroCloak reste le personnage en jeu.
+
 ## Vue de dos validée
 
 Adam a validé la silhouette de dos symétrique. Les générateurs d’épreuve de repos, marche et sort utilisent

@@ -241,6 +241,28 @@ def reference_view(view, filename):
     return source
 
 
+def apply_front_face(cell, sockets):
+    """Applique le visage de référence choisi, dans le repère du cou de la pose."""
+    sheet = Image.open(SOURCE / "anim_defeat.png").convert("RGBA")
+    neck_x, neck_y = sockets["neck"]
+    skin = {tuple(point) for point in sockets["skin_pixels"]}
+    for y in range(20, 28):
+        for x in range(27, 36):
+            source_x = x if x <= 31 else 62 - x
+            color = sheet.getpixel((64 + source_x, y))
+            point = (neck_x + x - 30, neck_y + y - 30)
+            cell.putpixel(point, color)
+            skin.discard(point)
+            r, g, b, alpha = color
+            if alpha >= 128 and r > g and g >= b and r > 85:
+                skin.add(point)
+    for dx in (-2, -1):
+        point = (neck_x + dx, neck_y - 2)
+        cell.putpixel(point, (9, 3, 9, 255))
+        skin.discard(point)
+    sockets["skin_pixels"] = [list(point) for point in sorted(skin)]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
@@ -268,6 +290,8 @@ def main():
         for frame in range(len(BOB)):
             cell, sockets = walk_frame(source, parts, anchors, row, frame)
             sockets["skin_pixels"] = [[x + ox, y + TOP + BOB[frame]] for x, y in face]
+            if row == 0:
+                apply_front_face(cell, sockets)
             sheet.alpha_composite(cell, (frame * CELL[0], row * CELL[1]))
             for key, values in sockets.items():
                 manifest[key][view_id].append(values)

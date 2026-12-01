@@ -5,7 +5,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageOps
 
-from walk_trial import CELL, SOURCE, TOP, VIEWS, cut, decompose, face_pixels, reference_view
+from walk_trial import CELL, SOURCE, TOP, VIEWS, apply_front_face, cut, decompose, face_pixels, reference_view
 
 IDLE_FRAMES = 4
 CAST_LIFT = (0, 1, -1, -1, 0, 0, 0)
@@ -130,6 +130,8 @@ def main():
             source, arm_free, anchors = view_source(reference, view)
             for frame in range(count):
                 cell, sockets = render_pose(source, arm_free, anchors, view, anim, frame)
+                if view == 0:
+                    apply_front_face(cell, sockets)
                 sheet.alpha_composite(cell, (frame * CELL[0], view * CELL[1]))
                 for key, point in sockets.items():
                     manifest[key][view].append(point)
