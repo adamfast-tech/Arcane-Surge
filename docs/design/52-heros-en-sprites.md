@@ -209,10 +209,11 @@ coûte 10 à 25 générations.
 
 La planche d’essai utilise les trois premières vues du cycle à huit directions (face, trois-quarts gauche, profil
 gauche). Elle reprend les pixels de la référence et articule les avant-bras et les bottes sur huit poses communes.
-De face, l’appui alterne d’un côté à l’autre, la botte levée monte jusqu’à cinq pixels et les avant-bras accentuent
-le contre-mouvement. Sous la ceinture, les pans de l’ourlet et le tabard suivent le pas avec des décalages de phase
-distincts. Les rangées sont les vues, les colonnes les poses, sur des cellules de 64 × 72. Le manifeste d’épreuve
-liste les ancres des deux mains, du cou et du dos pour chaque pose.
+De face, les bottes suivent chacune un axe fixe. L’appui alterne et la botte levée monte jusqu’à quatre pixels.
+Le buste reste centré et les avant-bras jouent en opposition aux jambes. Sous la ceinture, les pans de l’ourlet
+et le tabard suivent le pas avec un décalage entre eux et la moitié de l’amplitude de l’essai précédent.
+Les rangées sont les vues, les colonnes les poses, sur des cellules de 64 × 72. Le manifeste d’épreuve liste
+les ancres des deux mains, du cou et du dos pour chaque pose.
 
 Après l’import Godot, lancer depuis la racine du dépôt avec un dossier de données de test isolé.
 

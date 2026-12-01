@@ -18,10 +18,10 @@ TOP = 8
 BOB = (0, 1, 0, -1, 0, 1, 0, -1)
 STRIDE = (1, 0.75, 0, -0.75, -1, -0.75, 0, 0.75)
 LIFT = (0, 0, 0, 0, 0, 1, 3, 2)
-FRONT_LIFT = (0, 0, 0, 1, 2, 4, 5, 3)
-FRONT_LEAN = (-1, -1, 0, 1, 1, 1, 0, -1)
+FRONT_LIFT = (0, 0, 0, 0, 1, 3, 4, 2)
 CAPE_SWING = (0, 2, 3, 2, 0, -2, -3, -2)
 TABARD_SWING = (-1, 0, 1, 2, 1, 0, -1, -2)
+CLOTH_AMPLITUDE = 0.5
 
 # Les polygones suivent les pixels des avant-bras et des bottes de la planche.
 # Une pièce cachée de profil garde son ancre même sans pixels visibles.
@@ -35,8 +35,8 @@ VIEWS = (
             ((11, 54), (15, 54), (16, 61), (15, 63), (8, 63), (8, 60), (10, 57)),
             ((21, 54), (25, 54), (25, 58), (28, 60), (28, 63), (21, 63), (20, 61)),
         ),
-        "arm_step": 2,
-        "foot_step": 3,
+        "arm_step": 0,
+        "foot_step": 0,
         "tabard": (16, 8),
     },
     {
@@ -127,12 +127,13 @@ def draw_boot(cell, layer, origin, dx, lift):
         ))
 
 
-def draw_cloth(cell, body, origin, bob, lean, tabard, frame):
+def draw_cloth(cell, body, origin, bob, tabard, frame):
     """Fait suivre l'ourlet et le tabard avec des décalages de phase distincts."""
     ox, oy = origin
     center, radius = tabard
     half_width = body.width * 0.5
-    cape = CAPE_SWING[frame]
+    cape = CAPE_SWING[frame] * CLOTH_AMPLITUDE
+    panel = TABARD_SWING[frame] * CLOTH_AMPLITUDE
     cloth = Image.new("RGBA", CELL)
     for y in range(bob, CELL[1] - oy):
         source_y = y
@@ -141,14 +142,14 @@ def draw_cloth(cell, body, origin, bob, lean, tabard, frame):
         elif y < 56:
             source_y = 42 + round((y - 42 - bob) * 14 / (14 - bob))
         flex = min(1.0, max(0.0, (y - 38) / 20))
-        for x in range(-4, body.width + 4):
+        for x in range(-2, body.width + 2):
             # La rune reste solidaire du tabard. La cape tourne autour de la
             # ceinture et ses deux pans se soulèvent à tour de rôle.
             band = max(0.0, min(1.0, (radius + 2 - abs(x - center)) / 3))
             side = (x - half_width) / half_width
-            sway = cape * (1.0 - band) + TABARD_SWING[frame] * band
-            lift = (1.0 + side * cape) * (1.0 - band) + abs(TABARD_SWING[frame]) * band * 0.5
-            sx = x - round(lean * (1.0 - flex) + sway * flex)
+            sway = cape * (1.0 - band) + panel * band
+            lift = (1.0 + side * cape) * (1.0 - band) + abs(panel) * band * 0.5
+            sx = x - round(sway * flex)
             sy = source_y + round(lift * flex)
             if 0 <= sx < body.width and 0 <= sy < body.height:
                 cloth.putpixel((ox + x, oy + y), body.getpixel((sx, sy)))
@@ -162,7 +163,6 @@ def walk_frame(source, parts, anchors, view_index, frame):
     bob = BOB[frame]
     step = STRIDE[frame]
     front = view_index == 0
-    lean = FRONT_LEAN[frame] if front else 0
     boot_lift = FRONT_LIFT if front else LIFT
     cell = Image.new("RGBA", CELL)
     # Les bottes passent derrière le tabard et l'ourlet. Entre deux contacts,
@@ -170,22 +170,21 @@ def walk_frame(source, parts, anchors, view_index, frame):
     for i, layer in enumerate(boots):
         phase = (frame + i * 4) % 8
         travel = STRIDE[phase] * view["foot_step"]
-        direction = 1 if front and i == 0 else -1
-        draw_boot(cell, layer, (ox, TOP), round(travel * direction), boot_lift[phase])
-    draw_cloth(cell, body, (ox, TOP), bob, lean, view["tabard"], frame)
+        draw_boot(cell, layer, (ox, TOP), -round(travel), boot_lift[phase])
+    draw_cloth(cell, body, (ox, TOP), bob, view["tabard"], frame)
     hands = []
     for i, layer in enumerate(arms):
         x, y = anchors["hands"][i]
         direction = 1 if i == 0 else -1
         dx = round(direction * step * view["arm_step"])
-        lift = -round(max(0.0, direction * step) * 3) if front else -int(abs(step) >= 0.75)
+        lift = -round(max(0.0, -direction * step) * 3) if front else -int(abs(step) >= 0.75)
         moved = move_rows(layer, 33, y, dx, lift)
-        cell.alpha_composite(moved, (ox + lean, TOP + bob))
-        hands.append([ox + x + lean + dx, TOP + y + bob + lift])
+        cell.alpha_composite(moved, (ox, TOP + bob))
+        hands.append([ox + x + dx, TOP + y + bob + lift])
     sockets = {"hands": hands}
     for key in ("neck", "back"):
         x, y = anchors[key]
-        sockets[key] = [ox + x + lean, TOP + y + bob]
+        sockets[key] = [ox + x, TOP + y + bob]
     return cell, sockets
 
 
