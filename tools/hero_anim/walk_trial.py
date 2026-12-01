@@ -243,7 +243,8 @@ def reference_view(view, filename):
 
 def apply_front_face(cell, sockets):
     """Applique le visage de référence choisi, dans le repère du cou de la pose."""
-    sheet = Image.open(SOURCE / "anim_defeat.png").convert("RGBA")
+    # La planche affichée par le Studio évolue ; la référence reste l'archive d'origine.
+    sheet = Image.open(SOURCE / "archives_avant_visage" / "anim_defeat.png").convert("RGBA")
     neck_x, neck_y = sockets["neck"]
     skin = {tuple(point) for point in sockets["skin_pixels"]}
     for y in range(20, 28):

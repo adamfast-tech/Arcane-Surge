@@ -80,7 +80,7 @@
 	],
 	"anims": {
 		"idle": {
-			"sheet": "anim_idle.png",
+			"sheet": "archives_avant_visage/anim_idle.png",
 			"cell": [64, 72],
 			"views": [
 				0,
@@ -208,7 +208,7 @@
 			"source": "pixellab"
 		},
 		"walk": {
-			"sheet": "anim_walk.png",
+			"sheet": "archives_avant_visage/anim_walk.png",
 			"cell": [64, 72],
 			"views": [
 				0,
@@ -408,7 +408,7 @@
 			"source": "pixellab"
 		},
 		"cast": {
-			"sheet": "anim_cast.png",
+			"sheet": "archives_avant_visage/anim_cast.png",
 			"cell": [64, 72],
 			"views": [
 				0,
@@ -590,7 +590,7 @@
 			"source": "pixellab"
 		},
 		"hit": {
-			"sheet": "anim_hit.png",
+			"sheet": "archives_avant_visage/anim_hit.png",
 			"cell": [64, 72],
 			"views": [
 				0,
@@ -736,7 +736,7 @@
 			"source": "pixellab"
 		},
 		"victory": {
-			"sheet": "anim_victory.png",
+			"sheet": "archives_avant_visage/anim_victory.png",
 			"cell": [64, 72],
 			"views": [
 				0,
@@ -918,7 +918,7 @@
 			"source": "pixellab"
 		},
 		"defeat": {
-			"sheet": "anim_defeat.png",
+			"sheet": "archives_avant_visage/anim_defeat.png",
 			"cell": [64, 72],
 			"views": [
 				0,

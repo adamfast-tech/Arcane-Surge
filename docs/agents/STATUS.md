@@ -1,5 +1,24 @@
 # État vérifié — 1er décembre 2026
 
+## Planches lues par l'Atelier de production
+
+Le Studio est un site distinct : son lecteur sélectionne le dernier commit de `codex/bootstrap` et lit
+`assets/hero/encapuchonne/anim_<animation>.png` via son API GitHub (ou son instantané local si GitHub
+est indisponible). Il affiche les cinq rangées 0, 2, 4, 6, 8 et leurs miroirs. Les six planches du dépôt
+contiennent désormais les débuts de face au visage validé ; le repos, la marche, le sort, le coup reçu et
+la victoire reprennent les épreuves correspondantes. Le repos est immobile. Les vues de face et de dos
+de la galerie ont aussi été mises à jour. La défaite conserve les poses archivées après son départ ; seules
+les deux poses frontales suivantes ont reçu le visage corrigé. Les dernières poses inclinées et leur
+continuité restent à revoir, notamment les variations de silhouette et les points d'attache du bâton.
+Cette planche de défaite ne constitue donc pas une validation finale de l'animation.
+
+Les six planches originales sont conservées dans `archives_avant_visage/` et `hero.json` continue à les
+utiliser dans le prototype Godot : l'intégration des épreuves au prototype et au personnage en jeu reste à
+faire. La référence du visage est extraite de la défaite archivée, afin de ne pas dépendre du fichier modifié.
+`check_studio_sheets.py` contrôle les dimensions, le visage initial, le repos fixe et les rangées impaires
+inchangées. Import Godot et sondes des épreuves OK. Pour la défaite, les 42 rendus antérieurs HeroCloak et
+HeroSprite restent identiques après redirection vers les archives (trois angles, sept poses, deux modèles).
+
 ## Visage de référence de face
 
 Adam a choisi le visage de la pose 2 de la défaite archivée, puis demandé la symétrie du menton et
