@@ -1,5 +1,15 @@
 # État vérifié — 1er décembre 2026
 
+## Essai de détails de tenue
+
+Adam souhaite voir le même niveau de détail sur la tenue. Un essai fixe décline les
+deux images de l’elfe encapuchonné avec reflets aux yeux, plis sur la robe, filigrane
+sur le liseré et détail de boucle. Les comparatifs sont dans
+`docs/art/equipement/tenue-v1/`. La silhouette et la transparence sont identiques.
+L’essai est une retouche de deux rendus Godot, à revoir artistiquement. Il ne couvre
+pas encore les autres tenues, angles, animations et équipements et n’est pas intégré.
+
+
 ## Essai de visage classique, deuxième version
 
 Adam souhaite conserver des yeux lumineux et comparer une version plus détaillée sur la
