@@ -1,5 +1,14 @@
 # État vérifié — 1er décembre 2026
 
+## Publication des détails de l’Équipement
+
+À la demande d’Adam, les détails des yeux et de la robe ainsi que la taille agrandie
+du mannequin ont été portés sur la branche de production au commit `481d3c9`.
+Le workflow GitHub Pages a réussi et `version.json` sur `gh-pages` indique `481d3c9`.
+Cette publication ciblée ne comprend pas les autres essais de `codex/bootstrap`.
+L’environnement Cloud courant ne fournit pas de portail HTTP pour un lien d’essai.
+
+
 ## Détails du mannequin validés
 
 Adam a validé l’essai des yeux et de la robe dans l’Équipement. Le mannequin classique
