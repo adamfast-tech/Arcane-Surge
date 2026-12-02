@@ -13,7 +13,7 @@ const FOOT_W := 28 ## encombrement du héros au repos (mise en page)
 const FOOT_H := 33
 const STEPS := 48 ## angles mis en cache (7,5° chacun)
 const OUTLINE := Color("0e0a1c")
-static var fine_hero := true ## le héros du joueur en cubes fins (docs/design/50-heros-en-finesse.md)
+static var fine_hero := false ## apparence classique par défaut, comme au commit 4f21ffe
 static var cloak_hero := true ## à capuche : le héros encapuchonné (docs/design/51-heros-encapuchonne.md)
 const IVORY := Color("e8dcc0")
 
@@ -32,6 +32,7 @@ var _pal_col := PackedColorArray()
 var _pal_flag := PackedInt32Array()
 ## 1 : cubes habituels ; 2 : héros en cubes fins (HeroFine), même taille, image deux fois plus fine (iw() × ih()).
 var res := 1
+var classic_player := false
 var want_fine := true ## faux : ce héros garde les cubes habituels (vignettes, héros des autres joueurs)
 var outline_px := 0 ## épaisseur du contour extérieur (pixels de l'image) ; 0 : un cube habituel (res)
 var rim_px := 0 ## épaisseur du reflet de lune (pixels) ; 0 : la moitié d'un cube habituel
@@ -88,6 +89,7 @@ static func of(look: Dictionary, race: String, cls: String, cos: Dictionary = {}
 			_models.clear()
 		var m := HeroModel.new()
 		m.want_fine = fine
+		m.classic_player = true
 		m.build(look, race, cls, cos, gear)
 		_models[key] = m
 	return _models[key]
@@ -2288,6 +2290,8 @@ static func _shade(base: Color, fl: int, cls: int, rimb: int, wpn: int, ctx: Arr
 func render(yaw: float, pose_d: Dictionary = {}, light_id: String = "jour", margin: int = 0) -> Image:
 	if not sprite.is_empty():
 		return HeroSprite.render(self, yaw, pose_d, light_id)
+	if classic_player and res == 1 and margin == 0:
+		return _render_classic(yaw, pose_d, light_id)
 	var w := iw() + 2 * margin
 	var h := ih() + 2 * margin
 	var base_row := h - margin - res - 1 ## rangée des pieds
@@ -2514,3 +2518,134 @@ func render(yaw: float, pose_d: Dictionary = {}, light_id: String = "jour", marg
 	var img := Image.create_from_data(w, h, false, Image.FORMAT_RGBAF, lined.to_byte_array())
 	img.convert(Image.FORMAT_RGBA8)
 	return img
+
+
+## Rendu du héros classique conservé depuis 4f21ffe.
+func _render_classic(yaw: float, pose_d: Dictionary = {}, light_id: String = "jour") -> Image:
+	var img := Image.create_empty(W, H, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var depth := PackedFloat32Array()
+	depth.resize(W * H)
+	depth.fill(1e9)
+	var fwd := Vector3(-sin(yaw), 0.0, -cos(yaw)) ## de la caméra vers la scène
+	var right := Vector3(cos(yaw), 0.0, -sin(yaw))
+	var lt: Dictionary = LIGHTS.get(light_id, LIGHTS["jour"])
+	var ld: Vector3 = (lt["dir"] as Vector3).normalized()
+	if str(lt.get("space", "view")) == "world":
+		ld = Vector3(ld.dot(right), ld.y, -ld.dot(fwd)) ## lumière du monde, ramenée dans le repère de la vue
+	var light := ld ## repère de la vue : x droite, y haut, z vers le spectateur
+	var key: Color = lt["key"]
+	var lit_k := float(lt["lit"])
+	var shade: Color = lt["shade"]
+	var s1 := float(lt["s1"])
+	var s2 := float(lt["s2"])
+	var tint: Color = lt.get("tint", Color.WHITE)
+	var tint_k := float(lt.get("tint_k", 0.0))
+	var rim_k := 0.0
+	var rim_dir := Vector3.ZERO
+	var rim: Color = lt.get("rim", Color.WHITE)
+	if lt.has("rim"):
+		rim_k = 0.45
+		rim_dir = (lt["rim_dir"] as Vector3).normalized()
+	var flash := float(pose_d.get("_flash", 0.0))
+	var glow_k := float(pose_d.get("_glow", 0.0))
+	var skel := _skeleton(pose_d) if not pose_d.is_empty() else {}
+	var cx := float(W) * 0.5
+	var subs := [-0.34, 0.0, 0.34]
+	var subs3 := [Vector3(-0.3, -0.3, -0.3), Vector3(0.3, -0.3, -0.3), Vector3(-0.3, 0.3, -0.3), Vector3(0.3, 0.3, -0.3),
+		Vector3(-0.3, -0.3, 0.3), Vector3(0.3, -0.3, 0.3), Vector3(-0.3, 0.3, 0.3), Vector3(0.3, 0.3, 0.3)]
+	for s in _surface:
+		var q: Vector3i = s[0]
+		var n: Vector3 = s[1]
+		var part := str(s[4])
+		var xf: Transform3D = skel.get(part, Transform3D.IDENTITY)
+		var turned := not xf.basis.is_equal_approx(Basis.IDENTITY)
+		if turned:
+			n = xf.basis * n
+		var nv := Vector3(n.dot(right), n.y, -n.dot(fwd))
+		if nv.z < -0.75:
+			continue ## face tournée vers l'arrière : cachée
+		var c: Color = s[2]
+		var glow := bool(s[3])
+		if not glow and n != Vector3.ZERO:
+			var lum := nv.dot(light)
+			if tint_k > 0.0:
+				c = c.lerp(c * tint, tint_k)
+			if lum > 0.5:
+				c = c.lerp(key, lit_k)
+			elif lum < -0.35:
+				c = c.lerp(shade, s2)
+			elif lum < 0.05:
+				c = c.lerp(shade, s1)
+			if rim_k > 0.0 and nv.dot(rim_dir) > 0.62:
+				c = c.lerp(rim, rim_k)
+		elif glow and glow_k > 0.0:
+			c = c.lerp(Color.WHITE, 0.45 * glow_k)
+		if glow_k > 0.0 and part.begins_with("wpn"):
+			c = c.lerp(Color(1.0, 0.96, 0.8), 0.25 * glow_k)
+		if flash > 0.0:
+			c = c.lerp(Color.WHITE, flash)
+		if not turned:
+			var o3 := xf.origin
+			var row := H - 2 - (q.y + int(round(o3.y)))
+			if row < 0 or row >= H:
+				continue
+			for ox in subs:
+				for oz in subs:
+					var p := Vector3(float(q.x) + float(ox) + o3.x, 0.0, float(q.z) + float(oz) + o3.z)
+					var col := int(floor(p.dot(right) + cx))
+					if col < 0 or col >= W:
+						continue
+					var dep := p.dot(fwd)
+					var i := row * W + col
+					if dep < depth[i]:
+						depth[i] = dep
+						img.set_pixel(col, row, c)
+		else:
+			var qv := Vector3(q)
+			for o in subs3:
+				var p := xf * (qv + (o as Vector3))
+				var row := H - 2 - int(floor(p.y + 0.5))
+				if row < 0 or row >= H:
+					continue
+				var col := int(floor(p.dot(right) + cx))
+				if col < 0 or col >= W:
+					continue
+				var dep := Vector3(p.x, 0.0, p.z).dot(fwd)
+				var i := row * W + col
+				if dep < depth[i]:
+					depth[i] = dep
+					img.set_pixel(col, row, c)
+	# Contours intérieurs : là où une partie passe devant une autre (bâton devant la robe, bras devant le
+	# corps, capuche autour du visage), le pixel de derrière s'assombrit, comme un trait de pixel art.
+	var lined := img.duplicate() as Image
+	for y in range(H):
+		for x in range(W):
+			var i := y * W + x
+			if depth[i] > 1e8:
+				continue
+			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var dd: Vector2i = d
+				var xx := x + dd.x
+				var yy := y + dd.y
+				if xx < 0 or yy < 0 or xx >= W or yy >= H:
+					continue
+				var j := yy * W + xx
+				if depth[j] < 1e8 and depth[j] < depth[i] - 1.6:
+					lined.set_pixel(x, y, img.get_pixel(x, y).darkened(0.55))
+					break
+	img = lined
+	# Contour sombre autour de la silhouette, comme les sprites du jeu.
+	var out := img.duplicate() as Image
+	for y in range(H):
+		for x in range(W):
+			if img.get_pixel(x, y).a > 0.0:
+				continue
+			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var dd: Vector2i = d
+				var xx := x + dd.x
+				var yy := y + dd.y
+				if xx >= 0 and yy >= 0 and xx < W and yy < H and img.get_pixel(xx, yy).a > 0.0:
+					out.set_pixel(x, y, OUTLINE)
+					break
+	return out

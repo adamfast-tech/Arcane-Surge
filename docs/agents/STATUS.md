@@ -1,5 +1,13 @@
 # État vérifié — 1er décembre 2026
 
+## Retour au héros classique
+
+À la demande d’Adam, le héros utilise par défaut les cubes et le rendu du commit
+`4f21ffec1307a6da82755622dc7f95346bf1fce0`. Les versions fines et le modèle voxel
+du nécromancien restent disponibles. La comparaison Godot sur huit angles, sans
+cosmétique et avec la tenue corsaire, donne 16 images identiques au pixel près.
+
+
 ## 2 décembre 2026 — Visage voxel adouci et validé
 
 Adam a validé le visage de droite et la direction artistique. Le choix de l'apparence voxel
