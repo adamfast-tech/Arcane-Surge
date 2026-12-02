@@ -1,5 +1,14 @@
 # État vérifié — 1er décembre 2026
 
+## Équipement — taille validée et essai de halo
+
+Adam a validé la taille agrandie du mannequin et demandé plus de détails, sans toucher
+aux dialogues ni aux modèles 3D. La taille est appliquée. Un halo radial d’équipement
+est préparé comme essai distinct, visible dans `docs/art/equipement/essai-halo-*.png`.
+Ce halo détache la silhouette mais n’ajoute pas de détail au personnage. La retouche
+des détails du visage et des équipements reste ouverte. La rotation et la sélection
+de la tête ont été essayées avec l’export Web en profil synthétique ; pas de test Safari.
+
 ## Comparatif de l’Équipement
 
 Adam souhaite conserver les dialogues et modèles 3D et comparer une meilleure présentation
@@ -7,8 +16,8 @@ du héros classique dans l’Équipement. Une épreuve agrandit le mannequin de 
 par unité et augmente son espace vertical de 300 à 340. Les captures Chrome 420 × 900
 sont dans `docs/art/equipement/` avec le patch de l’épreuve, en tenue de base et corsaire.
 La rotation horizontale et l’accès à l’emplacement de tête ont été essayés dans l’export
-Web isolé avec profils synthétiques. La proposition attend la validation d’Adam et n’a pas
-été appliquée à l’écran. Safari sur iPhone reste à tester sur appareil.
+Web isolé avec profils synthétiques. Adam a validé cette taille, qui est appliquée.
+Safari sur iPhone reste à tester sur appareil.
 
 
 ## Portrait du héros encapuchonné

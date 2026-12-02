@@ -145,7 +145,7 @@ func _doll(eqd: Dictionary) -> PanelContainer:
 	var el := Profile.weapon_element_of(who)
 	var ecol := Color(str(SpriteAtlas.ELEM[el][2])) if SpriteAtlas.ELEM.has(el) else UiTheme.TEAL
 	var stage := Control.new()
-	stage.custom_minimum_size = Vector2(0, 300)
+	stage.custom_minimum_size = Vector2(0, 340)
 	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mid.add_child(stage)
 	var ped := GearUi.pedestal(ecol, 230, 70)
@@ -160,6 +160,7 @@ func _doll(eqd: Dictionary) -> PanelContainer:
 	if who == "player" or HeroModel.has_companion(who):
 		# Le personnage en volume : on le fait tourner en le glissant vers la gauche ou la droite.
 		var tt := HeroTurntable.new()
+		tt.set_px_scale(8)
 		tt.light = scene_light()
 		if who == "player" and HeroSprite.preview and HeroSprite.available():
 			# Prototype : le héros en sprites d'après la planche du joueur (docs/design/52-heros-en-sprites.md).
@@ -170,10 +171,10 @@ func _doll(eqd: Dictionary) -> PanelContainer:
 			tt.setup_model(HeroModel.of_companion(who, Profile.companion_class(who)))
 		_tt = tt
 		tt.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-		var hw := float(HeroModel.FOOT_W * HeroTurntable.SCALE) * 0.5
+		var hw := float(HeroModel.FOOT_W * tt.px_scale) * 0.5
 		tt.offset_left = -hw
 		tt.offset_right = hw
-		tt.offset_top = -40.0 - float(HeroModel.FOOT_H * HeroTurntable.SCALE)
+		tt.offset_top = -40.0 - float(HeroModel.FOOT_H * tt.px_scale)
 		tt.offset_bottom = -40.0
 		stage.add_child(tt)
 		var hint := HBoxContainer.new()
