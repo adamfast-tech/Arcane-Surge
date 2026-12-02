@@ -212,9 +212,9 @@ func _doll(eqd: Dictionary) -> PanelContainer:
 		stage.add_child(fig)
 	if who == "player" and Profile.player_class() == "necromancien":
 		var trial := CheckButton.new()
-		trial.text = "Modèle voxel en combat"
-		trial.button_pressed = NecromancerActor.enabled
-		trial.toggled.connect(func(active: bool) -> void: NecromancerActor.enabled = active)
+		trial.text = "Apparence voxel en combat"
+		trial.button_pressed = Profile.necromancer_voxel_on()
+		trial.toggled.connect(func(active: bool) -> void: Profile.set_necromancer_voxel(active))
 		v.add_child(trial)
 	var pw := UiTheme.label("PUISSANCE %d" % (Profile.power() if who == "player" else Profile.companion_power(who)), 26, UiTheme.GOLD)
 	pw.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

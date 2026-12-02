@@ -2412,7 +2412,7 @@ func _build_casters() -> void:
 		s.modulate = Color(1.1, 1.1, 1.15)
 		# Le héros et les compagnons en volume : leur modèle remplace le sprite.
 		var cv: CasterVox
-		if NecromancerActor.enabled and c.id == "player" and c.class_id == "necromancien":
+		if (NecromancerActor.enabled or Profile.necromancer_voxel_on()) and c.id == "player" and c.class_id == "necromancien":
 			cv = NecromancerActor.create(self, SpriteAtlas.height_m(c.sprite))
 		if cv is NecromancerActor:
 			s.visible = false

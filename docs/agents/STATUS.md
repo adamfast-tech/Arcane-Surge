@@ -1,6 +1,9 @@
 # État vérifié — 1er décembre 2026
 
-## 2 décembre 2026 — Visage voxel adouci, à valider
+## 2 décembre 2026 — Visage voxel adouci et validé
+
+Adam a validé le visage de droite et la direction artistique. Le choix de l'apparence voxel
+en combat est proposé dans l'Équipement aux nécromanciens et conservé dans la sauvegarde locale.
 
 À la demande d’Adam, les deux yeux violets passent de 3 × 3 à 2 × 2 voxels. Leur reflet
 affleure la joue. Le menton remonte de deux rangées et le cou recule sous la mâchoire.
@@ -12,7 +15,7 @@ face et de trois-quarts est dans [la revue du visage](../art/necromancien/visage
 Le modèle suit la référence trois-quarts transmise par Adam. Les volumes du dos et
 l’intérieur de la cape sont interprétés. La validation artistique reste ouverte.
 Dans Équipement, un joueur nécromancien peut activer **Modèle voxel en combat** pour
-la session. En arène, les événements du lanceur animent le GLB avec les six poses
+les sessions suivantes. En arène, les événements du lanceur animent le GLB avec les six poses
 de la classe. Le repos est fixe. Les mains, la tête et le dos ont des attaches
 indépendantes. Le raccord des objets d’inventaire à ces attaches reste à réaliser.
 

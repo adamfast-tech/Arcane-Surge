@@ -1208,6 +1208,15 @@ static func _options() -> Dictionary:
 	return data["options"]
 
 
+static func necromancer_voxel_on() -> bool:
+	return bool(_options().get("necromancer_voxel", false))
+
+
+static func set_necromancer_voxel(enabled: bool) -> void:
+	_options()["necromancer_voxel"] = enabled
+	save_local()
+
+
 ## Vrai : les écoles élémentaires (grimoire du Mage) servent à toutes les voies. Faux : chaque voie
 ## n'emporte que son grimoire de classe (et les sorts sans école, comme Purifier).
 static func elem_for_all() -> bool:
