@@ -443,7 +443,7 @@ static func _porteur(img: Image, mood: String) -> void:
 	var frx := 8.5 if hooded else (9.5 if face == 1 else 10.5)
 	var fry := 10.5 if hooded else 12.5
 	if hooded:
-		_ellipse(img, 32.0, fy, frx, fry, _ramp([sk[0].darkened(0.5).to_html(false), sk[0].darkened(0.3).to_html(false), sk[0].to_html(false)]))
+		_ellipse(img, 32.0, fy, frx, fry, _ramp([sk[0].darkened(0.1).to_html(false), sk[0].to_html(false), sk[1].to_html(false)]))
 	else:
 		_ellipse(img, 32.0, fy, frx, fry, skin)
 		if face == 1:

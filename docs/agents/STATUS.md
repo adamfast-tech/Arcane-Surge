@@ -1,5 +1,15 @@
 # État vérifié — 1er décembre 2026
 
+## Portrait du héros encapuchonné
+
+Proposition pour améliorer la lisibilité des personnages : le portrait existant du héros
+en dialogue utilise une palette de peau plus lisible sous la capuche. Les traits et les
+couleurs choisies par le joueur restent pilotés par PlayerLook. Les portraits sans capuche
+contrôlés sont identiques. La proposition attend la revue artistique d’Adam. Le portrait
+ne reproduit pas encore les cosmétiques ni les couvre-chefs d’équipement ; il faut résoudre
+ce raccord avant de le généraliser comme représentation fidèle de l’équipement.
+
+
 ## Retour au héros classique
 
 À la demande d’Adam, le héros utilise par défaut les cubes et le rendu du commit
