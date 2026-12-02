@@ -1,5 +1,22 @@
 # État vérifié — 1er décembre 2026
 
+## 2 décembre 2026 — Nécromancien voxel jouable, première sculpture
+
+Le modèle suit la référence trois-quarts transmise par Adam. Les volumes du dos et
+l’intérieur de la cape sont interprétés. La validation artistique reste ouverte.
+Dans Équipement, un joueur nécromancien peut activer **Modèle voxel en combat** pour
+la session. En arène, les événements du lanceur animent le GLB avec les six poses
+de la classe. Le repos est fixe. Les mains, la tête et le dos ont des attaches
+indépendantes. Le raccord des objets d’inventaire à ces attaches reste à réaliser.
+
+La source Blender est `tools/hero_vox/necromancien.py`. Depuis la racine du dépôt,
+`blender -b -P tools/hero_vox/necromancien.py` produit le GLB. Les rendus des huit
+orientations et la capture du niveau 1-8 se trouvent dans `docs/art/necromancien/`.
+Vérification en combat synthétique avec Godot 4.7.2 et sur export Web local dans
+Chromium. Pour retrouver la capture, utiliser `?level=z01_l08&class=necromancien&voxel=1`.
+Le test sur Safari iPhone reste ouvert.
+
+
 ## Planches lues par l'Atelier de production
 
 Le Studio est un site distinct : son lecteur sélectionne le dernier commit de `codex/bootstrap` et lit

@@ -106,6 +106,7 @@ func _ready() -> void:
 		return
 	var direct := _level_from_url()
 	if direct != "":
+		NecromancerActor.enabled = _url_flag("voxel")
 		var extra := {"healed": true} if _url_flag("healed") else {}
 		if _url_flag("nm"):
 			# Aperçu : le Cauchemar du boss (« &nm=1 »).

@@ -210,6 +210,12 @@ func _doll(eqd: Dictionary) -> PanelContainer:
 		fig.offset_top = -270
 		fig.offset_bottom = -52
 		stage.add_child(fig)
+	if who == "player" and Profile.player_class() == "necromancien":
+		var trial := CheckButton.new()
+		trial.text = "Modèle voxel en combat"
+		trial.button_pressed = NecromancerActor.enabled
+		trial.toggled.connect(func(active: bool) -> void: NecromancerActor.enabled = active)
+		v.add_child(trial)
 	var pw := UiTheme.label("PUISSANCE %d" % (Profile.power() if who == "player" else Profile.companion_power(who)), 26, UiTheme.GOLD)
 	pw.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	mid.add_child(pw)

@@ -2411,8 +2411,14 @@ func _build_casters() -> void:
 		s.shaded = false
 		s.modulate = Color(1.1, 1.1, 1.15)
 		# Le héros et les compagnons en volume : leur modèle remplace le sprite.
-		var cv := CasterVox.for_caster(c.id, c.class_id)
-		if cv != null:
+		var cv: CasterVox
+		if NecromancerActor.enabled and c.id == "player" and c.class_id == "necromancien":
+			cv = NecromancerActor.create(self, SpriteAtlas.height_m(c.sprite))
+		if cv is NecromancerActor:
+			s.visible = false
+		else:
+			cv = CasterVox.for_caster(c.id, c.class_id)
+		if cv != null and not cv is NecromancerActor:
 			s.texture = cv.tex
 			s.region_enabled = false
 		_vox.append(cv)
@@ -2925,14 +2931,19 @@ func _update_casters() -> void:
 			if over:
 				cv.finish(sim.state == "victory")
 			cv.step(_dt, c.x - c.prev_x, c.firing and not over)
-			s.pixel_size = cv.pixel_size(SpriteAtlas.height_m(c.sprite))
-			s.offset = cv.offset()
+			if not cv is NecromancerActor:
+				s.pixel_size = cv.pixel_size(SpriteAtlas.height_m(c.sprite))
+				s.offset = cv.offset()
 			s.position = w3(Vector2(x, BattleSim.CASTER_Y), 0.0)
 			if i < _kick.size() and _kick[i] > 0.0:
 				s.position.z += _kick[i] * 0.06
 				_kick[i] = maxf(0.0, _kick[i] - _dt * 7.0)
+			if cv is NecromancerActor:
+				(cv as NecromancerActor).actor.position = s.position
 			if i == 0:
 				var tip := s.position + cam_right * (cv.tip.x * s.pixel_size) + cam_up * (cv.tip.y * s.pixel_size)
+				if cv is NecromancerActor:
+					tip = (cv as NecromancerActor).spell_origin()
 				_staff_fx.position = tip
 				_staff_fx.emitting = c.firing
 				_staff_light.position = tip
