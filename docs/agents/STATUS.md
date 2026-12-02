@@ -1,5 +1,15 @@
 # État vérifié — 1er décembre 2026
 
+## Essai de visage classique, deuxième version
+
+Adam souhaite conserver des yeux lumineux et comparer une version plus détaillée sur la
+même silhouette. `docs/art/equipement/visage-v2/` contient deux vues du héros classique
+elfe, comparées au même angle et à la même taille. L’essai redessine les yeux et ajoute
+des transitions d’ombre limitées à la peau. Ce sont des images d’épreuve, sans intégration
+ni adaptation aux autres couleurs, races, équipements, vues ou animations. Le rendu à
+taille écran montre une différence limitée. La revue artistique reste ouverte.
+
+
 ## Épreuve ciblée du visage dans l’Équipement
 
 Adam souhaite des détails sur le visage, sans halo ni changement des dialogues ou
