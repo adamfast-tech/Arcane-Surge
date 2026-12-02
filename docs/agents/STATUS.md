@@ -1,10 +1,21 @@
 # État vérifié — 1er décembre 2026
 
+## Épreuve ciblée du visage dans l’Équipement
+
+Adam souhaite des détails sur le visage, sans halo ni changement des dialogues ou
+des modèles 3D. Une épreuve à deux fois la résolution retouche seulement les pixels
+des yeux de l’elfe classique encapuchonné. Le comparatif rapproché dans
+`docs/art/equipement/visage/comparatif.png` utilise des yeux violets. Les captures
+`ecran.png` proviennent de l’export Web local à 420 × 900 et montrent la taille
+d’origine à gauche et l’essai sur la taille validée à droite. C’est une épreuve pour
+deux angles, pas une solution pour toutes les races, tenues, poses ou couleurs.
+Le rendu reste à revoir artistiquement avant toute intégration.
+
+
 ## Équipement — taille validée et essai de halo
 
 Adam a validé la taille agrandie du mannequin et demandé plus de détails, sans toucher
-aux dialogues ni aux modèles 3D. La taille est appliquée. Un halo radial d’équipement
-est préparé comme essai distinct, visible dans `docs/art/equipement/essai-halo-*.png`.
+aux dialogues ni aux modèles 3D. La taille est appliquée. Adam a écarté le halo radial d’équipement, conservé dans les captures historiques.
 Ce halo détache la silhouette mais n’ajoute pas de détail au personnage. La retouche
 des détails du visage et des équipements reste ouverte. La rotation et la sélection
 de la tête ont été essayées avec l’export Web en profil synthétique ; pas de test Safari.
