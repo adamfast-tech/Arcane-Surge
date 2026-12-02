@@ -2,13 +2,12 @@
 
 ## Portrait du héros encapuchonné
 
-Proposition pour améliorer la lisibilité des personnages : le portrait existant du héros
-en dialogue utilise une palette de peau plus lisible sous la capuche. Les traits et les
-couleurs choisies par le joueur restent pilotés par PlayerLook. Les portraits sans capuche
-contrôlés sont identiques. La proposition attend la revue artistique d’Adam. Le portrait
-ne reproduit pas encore les cosmétiques ni les couvre-chefs d’équipement ; il faut résoudre
-ce raccord avant de le généraliser comme représentation fidèle de l’équipement.
-
+Adam a rappelé que le visage sous la capuche doit être masqué. Le portrait dessine
+l'ouverture sombre et les yeux, sans bouche ni visage visible pour cette option.
+La vérification couvre cinq expressions et les images de parole. Deux portraits sans
+capuche sont identiques à leur version antérieure. La création propose « Capuche » ;
+des masques existent aussi comme objets d'équipement. Le portrait ne reproduit pas
+encore les couvre-chefs d'équipement ni les cosmétiques ; ce raccord reste à réaliser.
 
 ## Retour au héros classique
 
