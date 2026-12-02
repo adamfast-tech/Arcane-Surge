@@ -1,5 +1,16 @@
 # État vérifié — 1er décembre 2026
 
+## Comparatif de l’Équipement
+
+Adam souhaite conserver les dialogues et modèles 3D et comparer une meilleure présentation
+du héros classique dans l’Équipement. Une épreuve agrandit le mannequin de 7 à 8 pixels
+par unité et augmente son espace vertical de 300 à 340. Les captures Chrome 420 × 900
+sont dans `docs/art/equipement/` avec le patch de l’épreuve, en tenue de base et corsaire.
+La rotation horizontale et l’accès à l’emplacement de tête ont été essayés dans l’export
+Web isolé avec profils synthétiques. La proposition attend la validation d’Adam et n’a pas
+été appliquée à l’écran. Safari sur iPhone reste à tester sur appareil.
+
+
 ## Portrait du héros encapuchonné
 
 Adam a rejeté les deux essais de portrait et demandé de conserver le portrait antérieur
