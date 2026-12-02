@@ -2,12 +2,9 @@
 
 ## Portrait du héros encapuchonné
 
-Adam a rappelé que le visage sous la capuche doit être masqué. Le portrait dessine
-l'ouverture sombre et les yeux, sans bouche ni visage visible pour cette option.
-La vérification couvre cinq expressions et les images de parole. Deux portraits sans
-capuche sont identiques à leur version antérieure. La création propose « Capuche » ;
-des masques existent aussi comme objets d'équipement. Le portrait ne reproduit pas
-encore les couvre-chefs d'équipement ni les cosmétiques ; ce raccord reste à réaliser.
+Adam a rejeté les deux essais de portrait et demandé de conserver le portrait antérieur
+au commit 08e4601. Le fichier `portrait_art.gd` a été restauré à cet état. La question
+du masque et le raccord aux cosmétiques restent à étudier avant toute nouvelle proposition.
 
 ## Retour au héros classique
 

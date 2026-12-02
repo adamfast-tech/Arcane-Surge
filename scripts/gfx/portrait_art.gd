@@ -442,7 +442,9 @@ static func _porteur(img: Image, mood: String) -> void:
 	var fy := 37.0 if hooded else 33.0
 	var frx := 8.5 if hooded else (9.5 if face == 1 else 10.5)
 	var fry := 10.5 if hooded else 12.5
-	if not hooded:
+	if hooded:
+		_ellipse(img, 32.0, fy, frx, fry, _ramp([sk[0].darkened(0.5).to_html(false), sk[0].darkened(0.3).to_html(false), sk[0].to_html(false)]))
+	else:
 		_ellipse(img, 32.0, fy, frx, fry, skin)
 		if face == 1:
 			_poly(img, PackedVector2Array([Vector2(24, 38), Vector2(32, 47), Vector2(40, 38)]), skin)
@@ -472,11 +474,10 @@ static func _porteur(img: Image, mood: String) -> void:
 		_brow(img, 37, int(fy) - 5, 1, mood, hr[0], 2 if face == 1 else 1)
 		_eye(img, 25, int(fy) - 3, -1, mood, eyes, Color("2a2030"))
 		_eye(img, 36, int(fy) - 3, 1, mood, eyes, Color("2a2030"))
-	if face == 2 and not hooded:
+	if face == 2:
 		_line(img, Vector2(37, fy - 7.0), Vector2(41, fy + 3.0), sk[0].darkened(0.25))
-	if not hooded:
-		_mouth(img, 32, int(fy) + 5, mood, sk[0].darkened(0.4), Color("1a1428"))
-	if trait_ == "tusks" and not hooded:
+	_mouth(img, 32, int(fy) + 5, mood, sk[0].darkened(0.4), Color("1a1428"))
+	if trait_ == "tusks":
 		for side in [-1, 1]:
 			var x: int = 32 + side * 4
 			for k in range(3):
