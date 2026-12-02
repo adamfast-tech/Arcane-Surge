@@ -2521,12 +2521,14 @@ func render(yaw: float, pose_d: Dictionary = {}, light_id: String = "jour", marg
 
 
 ## Rendu du héros classique conservé depuis 4f21ffe.
-func _render_classic(yaw: float, pose_d: Dictionary = {}, light_id: String = "jour") -> Image:
+func _render_classic(yaw: float, pose_d: Dictionary = {}, light_id: String = "jour", detail: bool = false) -> Image:
 	var img := Image.create_empty(W, H, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
 	var depth := PackedFloat32Array()
 	depth.resize(W * H)
 	depth.fill(1e9)
+	var detail_kind := PackedByteArray()
+	detail_kind.resize(W * H)
 	var fwd := Vector3(-sin(yaw), 0.0, -cos(yaw)) ## de la caméra vers la scène
 	var right := Vector3(cos(yaw), 0.0, -sin(yaw))
 	var lt: Dictionary = LIGHTS.get(light_id, LIGHTS["jour"])
@@ -2601,6 +2603,8 @@ func _render_classic(yaw: float, pose_d: Dictionary = {}, light_id: String = "jo
 					if dep < depth[i]:
 						depth[i] = dep
 						img.set_pixel(col, row, c)
+						if detail:
+							detail_kind[i] = _classic_detail_kind(part, q, glow)
 		else:
 			var qv := Vector3(q)
 			for o in subs3:
@@ -2616,6 +2620,8 @@ func _render_classic(yaw: float, pose_d: Dictionary = {}, light_id: String = "jo
 				if dep < depth[i]:
 					depth[i] = dep
 					img.set_pixel(col, row, c)
+					if detail:
+						detail_kind[i] = _classic_detail_kind(part, q, glow)
 	# Contours intérieurs : là où une partie passe devant une autre (bâton devant la robe, bras devant le
 	# corps, capuche autour du visage), le pixel de derrière s'assombrit, comme un trait de pixel art.
 	var lined := img.duplicate() as Image
@@ -2648,4 +2654,37 @@ func _render_classic(yaw: float, pose_d: Dictionary = {}, light_id: String = "jo
 				if xx >= 0 and yy >= 0 and xx < W and yy < H and img.get_pixel(xx, yy).a > 0.0:
 					out.set_pixel(x, y, OUTLINE)
 					break
+	if detail:
+		return _classic_detail(out, detail_kind)
 	return out
+
+
+## Détails 2D réservés à l'aperçu ; la profondeur choisit la surface visible.
+static func _classic_detail_kind(part: String, point: Vector3i, glow: bool) -> int:
+	if part == "head" and point.y == 19 and glow:
+		return 1
+	if part == "body" and point.x == 0 and point.z < 0 and point.y >= 2 and point.y <= 9 and point.y % 3 == 1:
+		return 3
+	if part == "body" and point.y >= 2 and point.y <= 9:
+		return 2
+	return 0
+
+
+static func _classic_detail(source: Image, kinds: PackedByteArray) -> Image:
+	var result := source.duplicate() as Image
+	result.resize(W * 4, H * 4, Image.INTERPOLATE_NEAREST)
+	for y in range(H):
+		for x in range(W):
+			var kind := int(kinds[y * W + x])
+			var color := source.get_pixel(x, y)
+			if kind == 1:
+				for dx in range(4):
+					result.set_pixel(4*x+dx, 4*y, color.lerp(Color.WHITE, 0.26))
+					result.set_pixel(4*x+dx, 4*y+3, color.darkened(0.10))
+			elif kind == 2 and x % 5 == 0 and y % 3 != 0:
+				for dy in range(4):
+					result.set_pixel(4*x+1, 4*y+dy, color.darkened(0.14))
+			elif kind == 3:
+				result.set_pixel(4*x+1, 4*y+1, color.lerp(Color.WHITE, 0.35))
+				result.set_pixel(4*x+2, 4*y+2, color.lerp(Color.WHITE, 0.35))
+	return result

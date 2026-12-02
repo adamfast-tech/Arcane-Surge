@@ -161,6 +161,7 @@ func _doll(eqd: Dictionary) -> PanelContainer:
 		# Le personnage en volume : on le fait tourner en le glissant vers la gauche ou la droite.
 		var tt := HeroTurntable.new()
 		tt.set_px_scale(8)
+		tt.classic_details = who == "player" and not HeroSprite.preview
 		tt.light = scene_light()
 		if who == "player" and HeroSprite.preview and HeroSprite.available():
 			# Prototype : le héros en sprites d'après la planche du joueur (docs/design/52-heros-en-sprites.md).

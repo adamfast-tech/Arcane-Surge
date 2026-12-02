@@ -19,9 +19,11 @@ var idle := "idle" ## animation de repos ("" : immobile)
 var react := true ## le toucher fait faire un geste
 var interactive := true ## false : simple figure animée (les clics passent au parent)
 var px_scale := SCALE ## taille d'un pixel du héros à l'écran
+var classic_details := false ## détails fins uniquement sur le mannequin de l'Équipement
 var _model: HeroModel
 var _tex: ImageTexture
 var _shown := ""
+var _detail_cache: Dictionary = {}
 var _vel := 0.0 ## vitesse de rotation (radians/s) après un lâcher
 var _press := false
 var _axis := 0 ## 0 : indécis, 1 : horizontal (rotation), 2 : vertical (défilement de la page)
@@ -43,6 +45,7 @@ func setup(look: Dictionary, race: String, cls: String, cos: Dictionary = {}, ge
 ## Un modèle déjà construit (compagnon).
 func setup_model(m: HeroModel) -> void:
 	_model = m
+	_detail_cache.clear()
 	_anim = idle
 	_frame = 0
 	custom_minimum_size = Vector2(HeroModel.FOOT_W * px_scale, HeroModel.FOOT_H * px_scale)
@@ -149,6 +152,13 @@ func _refresh() -> void:
 	var img := _model.frame_at(yaw, _anim, _frame, light) if _tex == null else _model.frame_budgeted(yaw, _anim, _frame, light)
 	if img == null:
 		return
+	if classic_details and _model.classic_player and _model.res == 1:
+		if not _detail_cache.has(key):
+			if _detail_cache.size() >= 128:
+				_detail_cache.clear()
+			var pose := HeroModel.pose(_anim, _frame) if HeroModel.ANIMS.has(_anim) else {}
+			_detail_cache[key] = _model._render_classic(float(step) / float(HeroModel.STEPS) * TAU, pose, light, true)
+		img = _detail_cache[key]
 	_shown = key
 	if _tex == null or _tex.get_size() != Vector2(img.get_size()):
 		_tex = ImageTexture.create_from_image(img)

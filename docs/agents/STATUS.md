@@ -1,5 +1,16 @@
 # État vérifié — 1er décembre 2026
 
+## Détails du mannequin validés
+
+Adam a validé l’essai des yeux et de la robe dans l’Équipement. Le mannequin classique
+utilise des reflets fins sur les yeux lumineux et de petites marques sur la robe, avec
+une résolution de dessin quatre fois plus fine. La surface visible et sa profondeur
+contrôlent les retouches. La version animée est une adaptation procédurale de l’essai
+dessiné, pas une reproduction pixel par pixel. Les détails sont limités au mannequin
+du joueur. La capture Chromium est dans `docs/art/equipement/details-appliques/`.
+Godot vérifie la transparence sur 48 combinaisons d’angles, de couleurs et de tenues.
+
+
 ## Essai de détails de tenue
 
 Adam souhaite voir le même niveau de détail sur la tenue. Un essai fixe décline les
