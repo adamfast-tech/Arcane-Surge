@@ -1,5 +1,12 @@
 # État vérifié — 1er décembre 2026
 
+## 2 décembre 2026 — Visage voxel adouci, à valider
+
+À la demande d’Adam, les deux yeux violets passent de 3 × 3 à 2 × 2 voxels. Leur reflet
+affleure la joue. Le menton remonte de deux rangées et le cou recule sous la mâchoire.
+Les 13 nœuds du GLB conservent leurs transformations et leurs liens. Le comparatif de
+face et de trois-quarts est dans [la revue du visage](../art/necromancien/visage-avant-apres.png).
+
 ## 2 décembre 2026 — Nécromancien voxel jouable, première sculpture
 
 Le modèle suit la référence trois-quarts transmise par Adam. Les volumes du dos et

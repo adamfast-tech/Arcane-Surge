@@ -12,8 +12,8 @@ parents = {}
 colors = {
     "hood": "282036", "fold": "362b47", "rim": "773aab", "lit": "a053d2",
     "lining": "311740", "dark": "161120", "hair": "1a141c", "skin": "9b7061",
-    "shade": "805748", "ear": "cb9e82", "inner": "a77762", "eye": "bc58ff",
-    "light": "ffe2ff", "cloth": "302938", "hem": "635374", "leather": "49382f",
+    "shade": "805748", "ear": "cb9e82", "inner": "a77762", "eye": "a650df",
+    "light": "e4b7ff", "cloth": "302938", "hem": "635374", "leather": "49382f",
     "sole": "251f22", "strap": "342b2c", "gold": "cc913d", "shine": "ffd477",
     "glove": "29262b", "panel": "442654", "rune": "9e46ce",
 }
@@ -118,16 +118,29 @@ head=part("Head",(0,0,71),"Torso")
 for z in range(71,92):
     r=curve(z,[(71,3),(74,5.3),(78,6.7),(86,7),(91,4)])
     ellipse(head,z,0,-1,r,6,"hair")
-    if 73<=z<=87:
-        width=int(curve(z,[(73,2),(75,4),(80,5.8),(85,5.5),(87,3.5)]))
-        for x in range(-width,width+1):
-            y=-7+int(abs(x)>width-1)
-            box(head,x,x,y,-4,z,z,"shade" if z==73 or abs(x)==width else "skin")
-for sign in (-1,1):
-    cx=3*sign
-    box(head,cx-1,cx+1,-8,-8,80,82,"eye")
-    box(head,cx,cx,-9,-9,81,82,"light")
-box(head,0,0,-8,-8,78,79,"shade")
+    if z <= 76:
+        # Le cou rentre sous la mâchoire, les mèches latérales encadrent la joue.
+        for x in range(-4, 5):
+            for y in range(-7, -3):
+                head.pop((x, y, z), None)
+        box(head, -2, 2, -4, -2, z, z, "shade")
+    if 75 <= z <= 87:
+        # Deux gradins courts dessinent le menton au-dessus du col.
+        width = int(curve(z, [(75, 2), (76, 3), (78, 5), (84, 5.8), (87, 3.5)]))
+        for x in range(-width, width + 1):
+            cheek = abs(x) == width
+            front = -7 + int(cheek or z == 75)
+            color = "shade" if z == 75 or z >= 86 else "skin"
+            box(head, x, x, front, -4, z, z, color)
+
+# L'iris affleure la joue. Son reflet tient dans la même surface de 2 × 2.
+for sign in (-1, 1):
+    for distance in (2, 3):
+        x = sign * distance
+        for z in (81, 82):
+            color = "light" if distance == 2 and z == 82 else "eye"
+            box(head, x, x, -7, -7, z, z, color)
+box(head, 0, 0, -8, -8, 79, 79, "skin")
 for z in range(70,101):
     rx=curve(z,[(70,3),(73,10),(76,13),(85,12),(90,11),(94,8),(98,4),(100,1)])
     ry=curve(z,[(70,5),(73,9),(79,10),(90,9),(96,6),(100,1.8)])
@@ -163,7 +176,7 @@ for key,code in colors.items():
     shader.inputs["Roughness"].default_value=.94
     if key in ("eye","light"):
         shader.inputs["Emission Color"].default_value=(*linear,1)
-        shader.inputs["Emission Strength"].default_value=2
+        shader.inputs["Emission Strength"].default_value=0.85
     materials[key]=mat
 
 objects={}
