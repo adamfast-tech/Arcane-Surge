@@ -3,6 +3,10 @@
 Ce dossier permet de reprendre le travail avec n'importe quel assistant de code, Claude ou un autre, sans
 réexpliquer le projet. Donne-lui ce dossier, puis le message ci-dessous.
 
+> **Mise à jour du 4 décembre 2026.** Codex travaille aussi sur le projet. Lire en plus `AGENTS.md`, `CLAUDE.md`
+> et `docs/agents/` (STATUS, TASKS, DECISIONS, WORKFLOW, RETOUR-CLASSIQUE), sur la branche `codex/bootstrap` quand
+> ils ne sont pas encore en production. En cas d'écart avec ce dossier, `docs/agents/STATUS.md` fait foi.
+
 ## Contenu
 
 | Fichier | Rôle |
@@ -26,6 +30,7 @@ Claude Code les chargera tout seul. Les autres assistants les liront comme de si
 > adamfast-tech/arcane-surge, branche claude/trusting-carson-4r7v7e. C'est la branche par défaut : chaque push y
 > est mis en ligne. Lis d'abord docs/handoff/ en entier : README, 01 à 04, puis les fiches skills/. Respecte
 > 04-regles-de-travail.md : réponses en français, courtes, sans remplissage, et jamais de push sans mon « go ».
+> Lis aussi docs/agents/STATUS.md (branche codex/bootstrap) : il fait foi sur l'état actuel.
 > Ensuite, dis-moi en 5 lignes où on en est et ce que tu proposes en premier.
 
 ## Économiser les jetons (abonnement limité)

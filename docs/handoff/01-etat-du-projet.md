@@ -35,21 +35,30 @@ runiques pour détruire le Nexus ennemi, avec deux compagnons bots.
    un **héros en volume** sculpté d'après la planche (`docs/design/54-heros-en-volume.md`). Le prototype est
    branché dans le bouton **Planche**. Ton avis : « pas beau du tout ». Il n'est donc **pas validé**.
 
-## État exact du code (fin de conversation)
+## État exact du code (mis à jour le 4 décembre 2026)
 
-- **Branche :** `claude/trusting-carson-4r7v7e`. C'est la branche par défaut du dépôt : chaque push déploie le
-  site.
-- **Commits locaux pas encore poussés** à la fin de cette conversation (ils seront poussés avec ce dossier si tu dis
-  « go ») :
-  - b30de29 : yeux réappliqués sur les vues 16 directions ;
-  - 03b146e : outil de sculpture `tools/hero_vox/carve.py` ;
-  - cc545c5 : héros en volume branché dans le prototype (`HeroVolume`, `use_volume = true`).
-- **Ce que le joueur voit en jeu** (hors bouton Planche) : le héros encapuchonné **HeroCloak**, en cubes fins.
-  C'est le rendu par défaut partout, validé à l'époque. Le bouton **Planche** de l'Équipement montre le prototype :
-  - `HeroSprite.use_volume = true` : le volume sculpté ;
-  - `HeroSprite.use_volume = false` : les sprites PixelLab en 16 directions ;
-  - `HeroSprite.show_gear = false` : les armes et les teintes d'équipement sont masquées pendant le travail sur la
-    rotation.
+> **Source de vérité.** Depuis le 1er décembre, Codex travaille aussi sur le projet. Son état vérifié le plus récent
+> est dans `docs/agents/STATUS.md` (branche `codex/bootstrap`), et il **prime** sur ce paragraphe. Les règles
+> communes aux deux agents sont dans `AGENTS.md`, `CLAUDE.md` et `docs/agents/WORKFLOW.md` (sur
+> `codex/bootstrap`).
+
+- **Branche de production :** `claude/trusting-carson-4r7v7e`. C'est la branche par défaut du dépôt : chaque push
+  déploie le site. Tête au 4 décembre : `481d3c9`, en ligne, CI verte.
+- **Ce que le joueur voit en jeu : le héros classique.** Au commit 8bc8931, Codex a fait revenir l'apparence des
+  héros et des cosmétiques à celle du commit `4f21ffe`, c'est-à-dire d'avant HeroFine et HeroCloak. Cause et
+  décision : `docs/agents/RETOUR-CLASSIQUE.md`. Les essais du « pixel art 3D » se préparent désormais sur une
+  branche secondaire et ne sont publiés qu'après validation.
+- **Équipement (481d3c9, validé par le joueur) :**
+  - mannequin agrandi (`px_scale` 8, scène de 340 px) ;
+  - reflets fins sur les yeux lumineux et petites marques sur la robe, dessinés en 4 fois plus fin
+    (`HeroTurntable.classic_details`, `HeroModel._render_classic`) ;
+  - seulement sur le mannequin du joueur.
+- **Branche d'essai `codex/bootstrap`** (séparée, ni fusionnée ni publiée sans l'accord du joueur) :
+  - sprites 8 directions consolidés (marche, repos, sort, calques d'équipement) ;
+  - nécromancien en volume jouable en arène ;
+  - épreuves de détails du visage et de la tenue (`docs/art/equipement/`).
+- **Encore dans le code mais plus affichés par défaut :** HeroCloak, HeroFine, le prototype **Planche**
+  (`HeroSprite`, `HeroVolume`, `use_volume`, `show_gear`). Voir `03-heros-historique-et-pistes.md`.
 - **Test complet** (`tools/ui_smoke.gd`) : il passe (« OK smoke »).
 - **PixelLab :** la clé est dans la variable `PIXELLAB_API_KEY` de l'environnement cloud « Arcane-Surge ». Il reste
   environ 1 946 générations. La session PixelLab est arrêtée. Les images brutes sont archivées dans
@@ -64,9 +73,9 @@ runiques pour détruire le Nexus ennemi, avec deux compagnons bots.
 
 ## À décider ou à faire ensuite
 
-1. **Le héros.** Choisir la voie, voir `03-heros-historique-et-pistes.md`. Recommandation : garder HeroCloak en
-   jeu, et soit améliorer le volume (le sculpter à la main plutôt qu'automatiquement), soit revenir aux sprites
-   16 directions avec un vrai artiste.
+1. **Le héros.** Production : le héros classique, détaillé dans l'Équipement. La direction artistique du
+   « pixel art 3D » reste ouverte. Les essais sont sur `codex/bootstrap`, voir `docs/agents/TASKS.md` et
+   `03-heros-historique-et-pistes.md`. Rien ne passe en production sans validation sur captures.
 2. **Animations par classe**, en commençant par le nécromancien, avec ses armes (bâton, baguette, sceptre, faux,
    dague).
 3. **Armes en pixel art** cohérentes avec le corps, en second temps.
