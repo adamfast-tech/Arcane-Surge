@@ -295,6 +295,51 @@
           "req": 30,
           "nodes": [
             {
+              "id": "rempart_maitrise1",
+              "name": "Muraille",
+              "max": 10,
+              "desc": "Barrière : −0,8 % de dégâts subis par rang.",
+              "mods": {
+                "barrier_dr": 0.008
+              },
+              "x": 0.0,
+              "parents": [
+                "gardien_royaume"
+              ]
+            },
+            {
+              "id": "rempart_maitrise2",
+              "name": "Bastion",
+              "max": 10,
+              "desc": "Barrière : +1,5 % de PV max par rang.",
+              "mods": {
+                "barrier_max": 0.015
+              },
+              "x": 1.5,
+              "parents": [
+                "gardien_royaume",
+                "bouclier_vivant"
+              ]
+            },
+            {
+              "id": "rempart_maitrise3",
+              "name": "Armure lourde",
+              "max": 10,
+              "desc": "Défense des invocations +0,3 par rang.",
+              "mods": {
+                "unit_def": 0.015
+              },
+              "x": 3.0,
+              "parents": [
+                "bouclier_vivant"
+              ]
+            }
+          ]
+        },
+        {
+          "req": 35,
+          "nodes": [
+            {
               "id": "inebranlable",
               "name": "Inébranlable",
               "max": 1,
@@ -305,7 +350,8 @@
               },
               "x": 0.5,
               "parents": [
-                "gardien_royaume"
+                "rempart_maitrise1",
+                "rempart_maitrise2"
               ]
             },
             {
@@ -320,7 +366,8 @@
               "kind": "keystone",
               "x": 2.5,
               "parents": [
-                "bouclier_vivant"
+                "rempart_maitrise2",
+                "rempart_maitrise3"
               ]
             }
           ]
@@ -621,6 +668,51 @@
           "req": 30,
           "nodes": [
             {
+              "id": "croise_maitrise1",
+              "name": "Ferveur",
+              "max": 10,
+              "desc": "Invocations : +2 % d'attaque par rang.",
+              "mods": {
+                "unit_atk": 0.02
+              },
+              "x": 0.0,
+              "parents": [
+                "grand_maitre"
+              ]
+            },
+            {
+              "id": "croise_maitrise2",
+              "name": "Lame bénie",
+              "max": 10,
+              "desc": "Sorts de Lumière : +2,5 % de dégâts par rang.",
+              "mods": {
+                "elem_dmg.lumiere": 0.025
+              },
+              "x": 1.5,
+              "parents": [
+                "grand_maitre",
+                "aube_triomphante"
+              ]
+            },
+            {
+              "id": "croise_maitrise3",
+              "name": "Bannière",
+              "max": 10,
+              "desc": "Champion : +2,5 % d'attaque par rang.",
+              "mods": {
+                "champ_atk": 0.025
+              },
+              "x": 3.0,
+              "parents": [
+                "aube_triomphante"
+              ]
+            }
+          ]
+        },
+        {
+          "req": 35,
+          "nodes": [
+            {
               "id": "avant_garde",
               "name": "Avant-garde",
               "max": 1,
@@ -631,7 +723,8 @@
               },
               "x": 0.5,
               "parents": [
-                "grand_maitre"
+                "croise_maitrise1",
+                "croise_maitrise2"
               ]
             },
             {
@@ -646,7 +739,8 @@
               "kind": "keystone",
               "x": 2.5,
               "parents": [
-                "aube_triomphante"
+                "croise_maitrise2",
+                "croise_maitrise3"
               ]
             }
           ]
@@ -950,6 +1044,51 @@
           "req": 30,
           "nodes": [
             {
+              "id": "garde_runique_maitrise1",
+              "name": "Runes de vie",
+              "max": 10,
+              "desc": "Invocations : +1,5 % de PV par rang.",
+              "mods": {
+                "unit_hp": 0.015
+              },
+              "x": 0.0,
+              "parents": [
+                "mot_runique"
+              ]
+            },
+            {
+              "id": "garde_runique_maitrise2",
+              "name": "Égide runique",
+              "max": 10,
+              "desc": "Bouclier des invocations (part des PV) +1,5 % par rang.",
+              "mods": {
+                "spawn_shield": 0.015
+              },
+              "x": 1.5,
+              "parents": [
+                "mot_runique",
+                "rune_ancestrale"
+              ]
+            },
+            {
+              "id": "garde_runique_maitrise3",
+              "name": "Contre-rune",
+              "max": 10,
+              "desc": "Invocations : renvoient 2 % des coups reçus par rang.",
+              "mods": {
+                "riposte": 0.02
+              },
+              "x": 3.0,
+              "parents": [
+                "rune_ancestrale"
+              ]
+            }
+          ]
+        },
+        {
+          "req": 35,
+          "nodes": [
+            {
               "id": "runes_aube",
               "name": "Runes miroirs",
               "max": 1,
@@ -962,7 +1101,7 @@
               "flag_text": "Voie de l'Aube (choix de 3-10)",
               "x": 0.0,
               "parents": [
-                "mot_runique"
+                "garde_runique_maitrise1"
               ]
             },
             {
@@ -978,8 +1117,7 @@
               "flag_text": "Voie des Cendres (choix de 3-10)",
               "x": 1.5,
               "parents": [
-                "mot_runique",
-                "rune_ancestrale"
+                "garde_runique_maitrise2"
               ]
             },
             {
@@ -994,7 +1132,7 @@
               "kind": "keystone",
               "x": 3.0,
               "parents": [
-                "rune_ancestrale"
+                "garde_runique_maitrise3"
               ]
             }
           ]

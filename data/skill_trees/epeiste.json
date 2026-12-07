@@ -297,6 +297,51 @@
           "req": 30,
           "nodes": [
             {
+              "id": "duelliste_maitrise1",
+              "name": "Botte secrète",
+              "max": 10,
+              "desc": "+0,4 % de chances de critique par rang.",
+              "mods": {
+                "crit": 0.004
+              },
+              "x": 0.0,
+              "parents": [
+                "maitre_armes"
+              ]
+            },
+            {
+              "id": "duelliste_maitrise2",
+              "name": "Pas de côté",
+              "max": 10,
+              "desc": "Esquive des invocations +0,8 % par rang.",
+              "mods": {
+                "dodge": 0.008
+              },
+              "x": 1.5,
+              "parents": [
+                "maitre_armes",
+                "elegance"
+              ]
+            },
+            {
+              "id": "duelliste_maitrise3",
+              "name": "Enchaînement",
+              "max": 10,
+              "desc": "Invocations : +1,5 % de cadence par rang.",
+              "mods": {
+                "cadence": 0.015
+              },
+              "x": 3.0,
+              "parents": [
+                "elegance"
+              ]
+            }
+          ]
+        },
+        {
+          "req": 35,
+          "nodes": [
+            {
               "id": "danse_parfaite",
               "name": "Danse parfaite",
               "max": 1,
@@ -307,7 +352,8 @@
               },
               "x": 0.5,
               "parents": [
-                "maitre_armes"
+                "duelliste_maitrise1",
+                "duelliste_maitrise2"
               ]
             },
             {
@@ -322,7 +368,8 @@
               "kind": "keystone",
               "x": 2.5,
               "parents": [
-                "elegance"
+                "duelliste_maitrise2",
+                "duelliste_maitrise3"
               ]
             }
           ]
@@ -623,6 +670,51 @@
           "req": 30,
           "nodes": [
             {
+              "id": "lame_tempete_maitrise1",
+              "name": "Orage",
+              "max": 10,
+              "desc": "Sorts de Foudre : +2,5 % de dégâts par rang.",
+              "mods": {
+                "elem_dmg.foudre": 0.025
+              },
+              "x": 0.0,
+              "parents": [
+                "foudre_vivante"
+              ]
+            },
+            {
+              "id": "lame_tempete_maitrise2",
+              "name": "Lame chargée",
+              "max": 10,
+              "desc": "Invocations de Foudre : dégâts +1,5 % par rang.",
+              "mods": {
+                "unit_elem.foudre": 0.015
+              },
+              "x": 1.5,
+              "parents": [
+                "foudre_vivante",
+                "oeil_cyclone"
+              ]
+            },
+            {
+              "id": "lame_tempete_maitrise3",
+              "name": "Œil du cyclone",
+              "max": 10,
+              "desc": "Jauge Surge : +1,5 % de gain par rang.",
+              "mods": {
+                "surge_gain": 0.015
+              },
+              "x": 3.0,
+              "parents": [
+                "oeil_cyclone"
+              ]
+            }
+          ]
+        },
+        {
+          "req": 35,
+          "nodes": [
+            {
               "id": "orage_acier",
               "name": "Orage d'acier",
               "max": 1,
@@ -633,7 +725,8 @@
               },
               "x": 0.5,
               "parents": [
-                "foudre_vivante"
+                "lame_tempete_maitrise1",
+                "lame_tempete_maitrise2"
               ]
             },
             {
@@ -648,7 +741,8 @@
               "kind": "keystone",
               "x": 2.5,
               "parents": [
-                "oeil_cyclone"
+                "lame_tempete_maitrise2",
+                "lame_tempete_maitrise3"
               ]
             }
           ]
@@ -952,6 +1046,51 @@
           "req": 30,
           "nodes": [
             {
+              "id": "spectrale_maitrise1",
+              "name": "Reflet",
+              "max": 10,
+              "desc": "0,5 % de chances par rang qu'une invocation surgisse avec son double.",
+              "mods": {
+                "ghost_double": 0.005
+              },
+              "x": 0.0,
+              "parents": [
+                "au_dela"
+              ]
+            },
+            {
+              "id": "spectrale_maitrise2",
+              "name": "Lame fantôme",
+              "max": 10,
+              "desc": "Invocations : +2 % d'attaque par rang.",
+              "mods": {
+                "unit_atk": 0.02
+              },
+              "x": 1.5,
+              "parents": [
+                "au_dela",
+                "spectre_majeur"
+              ]
+            },
+            {
+              "id": "spectrale_maitrise3",
+              "name": "Chair spectrale",
+              "max": 10,
+              "desc": "Invocations : +1,5 % de PV par rang.",
+              "mods": {
+                "unit_hp": 0.015
+              },
+              "x": 3.0,
+              "parents": [
+                "spectre_majeur"
+              ]
+            }
+          ]
+        },
+        {
+          "req": 35,
+          "nodes": [
+            {
               "id": "double_aube",
               "name": "Double protecteur",
               "max": 1,
@@ -964,7 +1103,7 @@
               "flag_text": "Voie de l'Aube (choix de 3-10)",
               "x": 0.0,
               "parents": [
-                "au_dela"
+                "spectrale_maitrise1"
               ]
             },
             {
@@ -980,8 +1119,7 @@
               "flag_text": "Voie des Cendres (choix de 3-10)",
               "x": 1.5,
               "parents": [
-                "au_dela",
-                "spectre_majeur"
+                "spectrale_maitrise2"
               ]
             },
             {
@@ -996,7 +1134,7 @@
               "kind": "keystone",
               "x": 3.0,
               "parents": [
-                "spectre_majeur"
+                "spectrale_maitrise3"
               ]
             }
           ]

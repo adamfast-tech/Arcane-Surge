@@ -51,8 +51,8 @@ Toutes les combinaisons classe × race sont autorisées. Celles qui collent au l
 
 ### 3.1 Règles
 - **Points** :
-  - 1 point de compétence par niveau à partir du niveau 2, plus 1 bonus tous les 10 niveaux : 109 au niveau 100.
-  - Les 3 branches demandent **123 rangs** au total, donc on ne peut pas tout prendre.
+  - 3 points de compétence par niveau à partir du niveau 2, plus 1 bonus tous les 10 niveaux : 307 au niveau 100.
+  - Les 3 branches demandent environ **325 rangs** au total (palier Maîtrise, voir [`36-arbres-competences.md`](36-arbres-competences.md)), donc on ne peut pas tout prendre.
 - **Structure d'une branche** (41 rangs) :
 
 | Palier | Seuil (points investis dans la branche) | Contenu |

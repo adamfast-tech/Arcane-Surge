@@ -296,6 +296,51 @@
           "req": 30,
           "nodes": [
             {
+              "id": "ossuaire_maitrise1",
+              "name": "Grand charnier",
+              "max": 10,
+              "desc": "Squelettes : +1,5 % d'attaque et de PV par rang.",
+              "mods": {
+                "skeleton_bonus": 0.015
+              },
+              "x": 0.0,
+              "parents": [
+                "roi_ossements"
+              ]
+            },
+            {
+              "id": "ossuaire_maitrise2",
+              "name": "Résurgence",
+              "max": 10,
+              "desc": "Ennemis tués par l'Ombre : +0,4 % de chances par rang de se relever en squelette.",
+              "mods": {
+                "skeleton_chance": 0.004
+              },
+              "x": 1.5,
+              "parents": [
+                "roi_ossements",
+                "marche_morts"
+              ]
+            },
+            {
+              "id": "ossuaire_maitrise3",
+              "name": "Carapace d'os",
+              "max": 10,
+              "desc": "Défense des invocations +0,3 par rang.",
+              "mods": {
+                "unit_def": 0.015
+              },
+              "x": 3.0,
+              "parents": [
+                "marche_morts"
+              ]
+            }
+          ]
+        },
+        {
+          "req": 35,
+          "nodes": [
+            {
               "id": "legion",
               "name": "Légion",
               "max": 1,
@@ -306,7 +351,8 @@
               },
               "x": 0.5,
               "parents": [
-                "roi_ossements"
+                "ossuaire_maitrise1",
+                "ossuaire_maitrise2"
               ]
             },
             {
@@ -321,7 +367,8 @@
               "kind": "keystone",
               "x": 2.5,
               "parents": [
-                "marche_morts"
+                "ossuaire_maitrise2",
+                "ossuaire_maitrise3"
               ]
             }
           ]
@@ -622,6 +669,51 @@
           "req": 30,
           "nodes": [
             {
+              "id": "maledictions_maitrise1",
+              "name": "Ténèbres",
+              "max": 10,
+              "desc": "Sorts d'Ombre : +2,5 % de dégâts par rang.",
+              "mods": {
+                "elem_dmg.ombre": 0.025
+              },
+              "x": 0.0,
+              "parents": [
+                "grand_maudit"
+              ]
+            },
+            {
+              "id": "maledictions_maitrise2",
+              "name": "Pestilence",
+              "max": 10,
+              "desc": "Poison : +3 % de dégâts par rang.",
+              "mods": {
+                "poison_dmg": 0.03
+              },
+              "x": 1.5,
+              "parents": [
+                "grand_maudit",
+                "epidemie"
+              ]
+            },
+            {
+              "id": "maledictions_maitrise3",
+              "name": "Venin noir",
+              "max": 10,
+              "desc": "1 % de chances par rang d'empoisonner.",
+              "mods": {
+                "venom": 0.01
+              },
+              "x": 3.0,
+              "parents": [
+                "epidemie"
+              ]
+            }
+          ]
+        },
+        {
+          "req": 35,
+          "nodes": [
+            {
               "id": "pandemie",
               "name": "Pandémie",
               "max": 1,
@@ -632,7 +724,8 @@
               },
               "x": 0.5,
               "parents": [
-                "grand_maudit"
+                "maledictions_maitrise1",
+                "maledictions_maitrise2"
               ]
             },
             {
@@ -647,7 +740,8 @@
               "kind": "keystone",
               "x": 2.5,
               "parents": [
-                "epidemie"
+                "maledictions_maitrise2",
+                "maledictions_maitrise3"
               ]
             }
           ]
@@ -951,6 +1045,51 @@
           "req": 30,
           "nodes": [
             {
+              "id": "liche_maitrise1",
+              "name": "Soif d'âmes",
+              "max": 10,
+              "desc": "Invocations : +0,5 % de vol de vie par rang.",
+              "mods": {
+                "lifesteal": 0.005
+              },
+              "x": 0.0,
+              "parents": [
+                "immortel"
+              ]
+            },
+            {
+              "id": "liche_maitrise2",
+              "name": "Moisson",
+              "max": 10,
+              "desc": "Mana par ennemi abattu +0,05 par rang.",
+              "mods": {
+                "kill_mana": 0.05
+              },
+              "x": 1.5,
+              "parents": [
+                "immortel",
+                "seigneur_morts"
+              ]
+            },
+            {
+              "id": "liche_maitrise3",
+              "name": "Puits de mana",
+              "max": 10,
+              "desc": "+1,5 % de régénération de mana par rang.",
+              "mods": {
+                "mana_regen": 0.015
+              },
+              "x": 3.0,
+              "parents": [
+                "seigneur_morts"
+              ]
+            }
+          ]
+        },
+        {
+          "req": 35,
+          "nodes": [
+            {
               "id": "liche_aube",
               "name": "Offrande",
               "max": 1,
@@ -963,7 +1102,7 @@
               "flag_text": "Voie de l'Aube (choix de 3-10)",
               "x": 0.0,
               "parents": [
-                "immortel"
+                "liche_maitrise1"
               ]
             },
             {
@@ -979,8 +1118,7 @@
               "flag_text": "Voie des Cendres (choix de 3-10)",
               "x": 1.5,
               "parents": [
-                "immortel",
-                "seigneur_morts"
+                "liche_maitrise2"
               ]
             },
             {
@@ -995,7 +1133,7 @@
               "kind": "keystone",
               "x": 3.0,
               "parents": [
-                "seigneur_morts"
+                "liche_maitrise3"
               ]
             }
           ]

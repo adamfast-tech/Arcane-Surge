@@ -297,6 +297,51 @@
           "req": 30,
           "nodes": [
             {
+              "id": "tireur_maitrise1",
+              "name": "Œil de faucon",
+              "max": 10,
+              "desc": "+0,4 % de chances de critique par rang.",
+              "mods": {
+                "crit": 0.004
+              },
+              "x": 0.0,
+              "parents": [
+                "legende_arc"
+              ]
+            },
+            {
+              "id": "tireur_maitrise2",
+              "name": "Flèches lestées",
+              "max": 10,
+              "desc": "Invocations : +2 % d'attaque par rang.",
+              "mods": {
+                "unit_atk": 0.02
+              },
+              "x": 1.5,
+              "parents": [
+                "legende_arc",
+                "tir_parfait"
+              ]
+            },
+            {
+              "id": "tireur_maitrise3",
+              "name": "Horizon",
+              "max": 10,
+              "desc": "Archers : +2 % de portée par rang.",
+              "mods": {
+                "unit_range": 0.02
+              },
+              "x": 3.0,
+              "parents": [
+                "tir_parfait"
+              ]
+            }
+          ]
+        },
+        {
+          "req": 35,
+          "nodes": [
+            {
               "id": "oeil_faucon",
               "name": "Œil du faucon",
               "max": 1,
@@ -307,7 +352,8 @@
               },
               "x": 0.5,
               "parents": [
-                "legende_arc"
+                "tireur_maitrise1",
+                "tireur_maitrise2"
               ]
             },
             {
@@ -322,7 +368,8 @@
               "kind": "keystone",
               "x": 2.5,
               "parents": [
-                "tir_parfait"
+                "tireur_maitrise2",
+                "tireur_maitrise3"
               ]
             }
           ]
@@ -625,6 +672,51 @@
           "req": 30,
           "nodes": [
             {
+              "id": "pisteur_maitrise1",
+              "name": "Proie désignée",
+              "max": 10,
+              "desc": "Dégâts contre les cibles marquées +1,5 % par rang.",
+              "mods": {
+                "mark_vuln": 0.015
+              },
+              "x": 0.0,
+              "parents": [
+                "roi_foret"
+              ]
+            },
+            {
+              "id": "pisteur_maitrise2",
+              "name": "Terrain piégé",
+              "max": 10,
+              "desc": "Zones de sorts : +1,5 % de ralentissement par rang.",
+              "mods": {
+                "zone_slow": 0.015
+              },
+              "x": 1.5,
+              "parents": [
+                "roi_foret",
+                "meute_fidele"
+              ]
+            },
+            {
+              "id": "pisteur_maitrise3",
+              "name": "Souffle du traqueur",
+              "max": 10,
+              "desc": "+1,5 % de régénération de mana par rang.",
+              "mods": {
+                "mana_regen": 0.015
+              },
+              "x": 3.0,
+              "parents": [
+                "meute_fidele"
+              ]
+            }
+          ]
+        },
+        {
+          "req": 35,
+          "nodes": [
+            {
               "id": "maitre_traque",
               "name": "Maître de la traque",
               "max": 1,
@@ -635,7 +727,8 @@
               },
               "x": 0.5,
               "parents": [
-                "roi_foret"
+                "pisteur_maitrise1",
+                "pisteur_maitrise2"
               ]
             },
             {
@@ -650,7 +743,8 @@
               "kind": "keystone",
               "x": 2.5,
               "parents": [
-                "meute_fidele"
+                "pisteur_maitrise2",
+                "pisteur_maitrise3"
               ]
             }
           ]
@@ -953,6 +1047,51 @@
           "req": 30,
           "nodes": [
             {
+              "id": "astrales_maitrise1",
+              "name": "Lumière stellaire",
+              "max": 10,
+              "desc": "Sorts de Lumière : +2,5 % de dégâts par rang.",
+              "mods": {
+                "elem_dmg.lumiere": 0.025
+              },
+              "x": 0.0,
+              "parents": [
+                "supernova"
+              ]
+            },
+            {
+              "id": "astrales_maitrise2",
+              "name": "Étoile du berger",
+              "max": 10,
+              "desc": "+0,4 % de chances de critique par rang.",
+              "mods": {
+                "crit": 0.004
+              },
+              "x": 1.5,
+              "parents": [
+                "supernova",
+                "etoile_polaire"
+              ]
+            },
+            {
+              "id": "astrales_maitrise3",
+              "name": "Marée astrale",
+              "max": 10,
+              "desc": "Jauge Surge : +1,5 % de gain par rang.",
+              "mods": {
+                "surge_gain": 0.015
+              },
+              "x": 3.0,
+              "parents": [
+                "etoile_polaire"
+              ]
+            }
+          ]
+        },
+        {
+          "req": 35,
+          "nodes": [
+            {
               "id": "etoiles_aube",
               "name": "Étoiles de l'Aube",
               "max": 1,
@@ -965,7 +1104,7 @@
               "flag_text": "Voie de l'Aube (choix de 3-10)",
               "x": 0.0,
               "parents": [
-                "supernova"
+                "astrales_maitrise1"
               ]
             },
             {
@@ -981,8 +1120,7 @@
               "flag_text": "Voie des Cendres (choix de 3-10)",
               "x": 1.5,
               "parents": [
-                "supernova",
-                "etoile_polaire"
+                "astrales_maitrise2"
               ]
             },
             {
@@ -997,7 +1135,7 @@
               "kind": "keystone",
               "x": 3.0,
               "parents": [
-                "etoile_polaire"
+                "astrales_maitrise3"
               ]
             }
           ]

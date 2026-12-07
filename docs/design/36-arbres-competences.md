@@ -18,13 +18,13 @@ Chaque branche s'affiche comme un arbre de RPG.
   - gris tant que rien n'est investi ;
   - colorés quand la compétence du dessus a un rang ;
   - lumineux, parcourus d'une étincelle, quand les deux bouts sont investis.
-- **Paliers** : le seuil en points s'affiche à gauche (0, 5, 10, 15, 20, 25, 30) ; il passe en or quand la branche l'a atteint.
+- **Paliers** : le seuil en points s'affiche à gauche (0, 5, 10, 15, 20, 25, 30, 35) ; il passe en or quand la branche l'a atteint.
 - **Sélection** : toucher un médaillon ouvre le panneau du bas, fixé à l'écran. On y voit le nom, le type, le rang, le palier, l'effet et ce qui bloque (palier, prérequis, Clé de voûte), avec le bouton +1. Investir met à jour l'arbre et les compteurs sans recharger l'écran.
 - L'onglet Héritage (arbre racial) garde sa présentation en liste.
 
 ## 2. Règles
 
-- **Points** : 1 par niveau à partir du niveau 2, plus 1 tous les 10 niveaux (109 au niveau 100). Une branche complète coûte environ 80 points : il faut choisir.
+- **Points** : 3 par niveau à partir du niveau 2, plus 1 tous les 10 niveaux (307 au niveau 100). Une branche complète coûte environ 110 points, l'arbre entier environ 325 : même au niveau 100, il faut choisir.
 - Une compétence s'ouvre quand :
   - la branche a assez de points pour son palier (`req`) ;
   - au moins une des compétences reliées au palier précédent (`parents`) a un rang ;
@@ -43,7 +43,7 @@ Chaque branche s'affiche comme un arbre de RPG.
 | **15** (nouveau) | 3 passifs : dégâts des sorts, invocation en double, recharge des sorts, critique… |
 | 20 | 1 passif double (ex. Âme du phénix : PV + dégâts de Feu des invocations) |
 | **25** (nouveau) | 2 maîtrises (ex. Nova : Sorts de Feu +6 % par rang ; Roi des ossements ; Main divine) |
-| 30 | 1 **Clé de voûte à double tranchant** |
+| 35 | 1 **Clé de voûte à double tranchant** |
 
 Les descriptions des nouvelles compétences sont générées à partir de leurs effets (« Attaque des invocations +3 % par rang »).
 
@@ -61,10 +61,19 @@ Les descriptions des nouvelles compétences sont générées à partir de leurs 
 
 Les effets utilisent uniquement les modificateurs existants de la simulation.
 
+
+## 3 bis. Palier Maîtrise (3 points par niveau)
+
+Avec 3 points par niveau, un nouveau palier s'insère entre les maîtrises (25) et les Clés de voûte, qui passent de 30 à **35**.
+- **Palier 30 « Maîtrise »** : 3 passifs de **10 rangs** par branche (colonnes 0, 1,5 et 3), reliés aux nœuds du palier 25 ; les Clés de voûte sont reliées à ces passifs.
+- Effets : les modificateurs déjà présents dans la branche, à petite dose par rang (ex. Œil de faucon : critique +0,4 % ; Flèches lestées : attaque +2 % ; Pestilence : poison +3 %).
+- +9 compétences et +90 rangs par classe : 73 compétences, environ 325 rangs, 511 compétences au total.
+- Identifiants : `<branche>_maitrise1..3`. Les sauvegardes existantes restent valides.
+
 ## 4. Vérifications
 
 `tools/ui_smoke.gd` contrôle :
-- 7 paliers par branche et 64 compétences par classe ;
+- 8 paliers par branche et 73 compétences par classe ;
 - une position et une description pour chaque compétence ;
 - un parent pour chaque nœud hors du palier 1, et des parents qui existent ;
 - les effets des passifs, qui doivent exister dans `sim.gd` ;

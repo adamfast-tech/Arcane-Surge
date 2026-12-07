@@ -296,6 +296,51 @@
           "req": 30,
           "nodes": [
             {
+              "id": "carnage_maitrise1",
+              "name": "Boucherie",
+              "max": 10,
+              "desc": "Invocations : +2 % d'attaque par rang.",
+              "mods": {
+                "unit_atk": 0.02
+              },
+              "x": 0.0,
+              "parents": [
+                "faucheur"
+              ]
+            },
+            {
+              "id": "carnage_maitrise2",
+              "name": "Coup fatal",
+              "max": 10,
+              "desc": "+0,4 % de chances de critique par rang.",
+              "mods": {
+                "crit": 0.004
+              },
+              "x": 1.5,
+              "parents": [
+                "faucheur",
+                "berserk"
+              ]
+            },
+            {
+              "id": "carnage_maitrise3",
+              "name": "Soif de sang",
+              "max": 10,
+              "desc": "Invocations : +0,5 % de vol de vie par rang.",
+              "mods": {
+                "lifesteal": 0.005
+              },
+              "x": 3.0,
+              "parents": [
+                "berserk"
+              ]
+            }
+          ]
+        },
+        {
+          "req": 35,
+          "nodes": [
+            {
               "id": "soif",
               "name": "Soif",
               "max": 1,
@@ -306,7 +351,8 @@
               },
               "x": 0.5,
               "parents": [
-                "faucheur"
+                "carnage_maitrise1",
+                "carnage_maitrise2"
               ]
             },
             {
@@ -321,7 +367,8 @@
               "kind": "keystone",
               "x": 2.5,
               "parents": [
-                "berserk"
+                "carnage_maitrise2",
+                "carnage_maitrise3"
               ]
             }
           ]
@@ -623,6 +670,51 @@
           "req": 30,
           "nodes": [
             {
+              "id": "totem_maitrise1",
+              "name": "Totem ancestral",
+              "max": 10,
+              "desc": "Compagnons : +2 % d'attaque par rang.",
+              "mods": {
+                "bot_atk": 0.02
+              },
+              "x": 0.0,
+              "parents": [
+                "voix_ancetres"
+              ]
+            },
+            {
+              "id": "totem_maitrise2",
+              "name": "Peau d'écorce",
+              "max": 10,
+              "desc": "Invocations : +1,5 % de PV par rang.",
+              "mods": {
+                "unit_hp": 0.015
+              },
+              "x": 1.5,
+              "parents": [
+                "voix_ancetres",
+                "clan_uni"
+              ]
+            },
+            {
+              "id": "totem_maitrise3",
+              "name": "Tambours de guerre",
+              "max": 10,
+              "desc": "Jauge Surge : +1,5 % de gain par rang.",
+              "mods": {
+                "surge_gain": 0.015
+              },
+              "x": 3.0,
+              "parents": [
+                "clan_uni"
+              ]
+            }
+          ]
+        },
+        {
+          "req": 35,
+          "nodes": [
+            {
               "id": "chef_clan",
               "name": "Chef de clan",
               "max": 1,
@@ -633,7 +725,8 @@
               },
               "x": 0.5,
               "parents": [
-                "voix_ancetres"
+                "totem_maitrise1",
+                "totem_maitrise2"
               ]
             },
             {
@@ -648,7 +741,8 @@
               "kind": "keystone",
               "x": 2.5,
               "parents": [
-                "clan_uni"
+                "totem_maitrise2",
+                "totem_maitrise3"
               ]
             }
           ]
@@ -951,6 +1045,51 @@
           "req": 30,
           "nodes": [
             {
+              "id": "fureur_maitrise1",
+              "name": "Rage du désespoir",
+              "max": 10,
+              "desc": "Dégâts quand la Barrière vacille +1,5 % par rang.",
+              "mods": {
+                "low_barrier_atk": 0.015
+              },
+              "x": 0.0,
+              "parents": [
+                "avatar_fureur"
+              ]
+            },
+            {
+              "id": "fureur_maitrise2",
+              "name": "Cuir épais",
+              "max": 10,
+              "desc": "Invocations : +1,5 % de PV par rang.",
+              "mods": {
+                "unit_hp": 0.015
+              },
+              "x": 1.5,
+              "parents": [
+                "avatar_fureur",
+                "indomptable"
+              ]
+            },
+            {
+              "id": "fureur_maitrise3",
+              "name": "Furie aveugle",
+              "max": 10,
+              "desc": "Invocations : +2 % d'attaque par rang.",
+              "mods": {
+                "unit_atk": 0.02
+              },
+              "x": 3.0,
+              "parents": [
+                "indomptable"
+              ]
+            }
+          ]
+        },
+        {
+          "req": 35,
+          "nodes": [
+            {
               "id": "rage_aube",
               "name": "Dernier rempart",
               "max": 1,
@@ -963,7 +1102,7 @@
               "flag_text": "Voie de l'Aube (choix de 3-10)",
               "x": 0.0,
               "parents": [
-                "avatar_fureur"
+                "fureur_maitrise1"
               ]
             },
             {
@@ -979,8 +1118,7 @@
               "flag_text": "Voie des Cendres (choix de 3-10)",
               "x": 1.5,
               "parents": [
-                "avatar_fureur",
-                "indomptable"
+                "fureur_maitrise2"
               ]
             },
             {
@@ -995,7 +1133,7 @@
               "kind": "keystone",
               "x": 3.0,
               "parents": [
-                "indomptable"
+                "fureur_maitrise3"
               ]
             }
           ]

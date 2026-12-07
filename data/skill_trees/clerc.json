@@ -295,6 +295,51 @@
           "req": 30,
           "nodes": [
             {
+              "id": "sanctification_maitrise1",
+              "name": "Grâce",
+              "max": 10,
+              "desc": "Soins +2 % par rang.",
+              "mods": {
+                "heal_bonus": 0.02
+              },
+              "x": 0.0,
+              "parents": [
+                "main_divine"
+              ]
+            },
+            {
+              "id": "sanctification_maitrise2",
+              "name": "Halo",
+              "max": 10,
+              "desc": "Auras de soin : +2,5 % par rang.",
+              "mods": {
+                "aura_heal": 0.025
+              },
+              "x": 1.5,
+              "parents": [
+                "main_divine",
+                "grand_pretre"
+              ]
+            },
+            {
+              "id": "sanctification_maitrise3",
+              "name": "Sanctuaire",
+              "max": 10,
+              "desc": "Barrière +0,05 PV/s par rang.",
+              "mods": {
+                "barrier_regen": 0.03
+              },
+              "x": 3.0,
+              "parents": [
+                "grand_pretre"
+              ]
+            }
+          ]
+        },
+        {
+          "req": 35,
+          "nodes": [
+            {
               "id": "miracle",
               "name": "Miracle",
               "max": 1,
@@ -305,7 +350,8 @@
               },
               "x": 0.5,
               "parents": [
-                "main_divine"
+                "sanctification_maitrise1",
+                "sanctification_maitrise2"
               ]
             },
             {
@@ -320,7 +366,8 @@
               "kind": "keystone",
               "x": 2.5,
               "parents": [
-                "grand_pretre"
+                "sanctification_maitrise2",
+                "sanctification_maitrise3"
               ]
             }
           ]
@@ -621,6 +668,51 @@
           "req": 30,
           "nodes": [
             {
+              "id": "jugement_maitrise1",
+              "name": "Verdict",
+              "max": 10,
+              "desc": "Sorts de Lumière : +2,5 % de dégâts par rang.",
+              "mods": {
+                "elem_dmg.lumiere": 0.025
+              },
+              "x": 0.0,
+              "parents": [
+                "jour_colere"
+              ]
+            },
+            {
+              "id": "jugement_maitrise2",
+              "name": "Glaive sacré",
+              "max": 10,
+              "desc": "Invocations de Lumière : dégâts +1,5 % par rang.",
+              "mods": {
+                "unit_elem.lumiere": 0.015
+              },
+              "x": 1.5,
+              "parents": [
+                "jour_colere",
+                "arche_lumiere"
+              ]
+            },
+            {
+              "id": "jugement_maitrise3",
+              "name": "Châtiment",
+              "max": 10,
+              "desc": "+0,4 % de chances de critique par rang.",
+              "mods": {
+                "crit": 0.004
+              },
+              "x": 3.0,
+              "parents": [
+                "arche_lumiere"
+              ]
+            }
+          ]
+        },
+        {
+          "req": 35,
+          "nodes": [
+            {
               "id": "courroux",
               "name": "Courroux céleste",
               "max": 1,
@@ -631,7 +723,8 @@
               },
               "x": 0.5,
               "parents": [
-                "jour_colere"
+                "jugement_maitrise1",
+                "jugement_maitrise2"
               ]
             },
             {
@@ -646,7 +739,8 @@
               "kind": "keystone",
               "x": 2.5,
               "parents": [
-                "arche_lumiere"
+                "jugement_maitrise2",
+                "jugement_maitrise3"
               ]
             }
           ]
@@ -950,6 +1044,51 @@
           "req": 30,
           "nodes": [
             {
+              "id": "purification_maitrise1",
+              "name": "Interdit",
+              "max": 10,
+              "desc": "Soins ennemis : −2 % par rang.",
+              "mods": {
+                "anti_heal": 0.02
+              },
+              "x": 0.0,
+              "parents": [
+                "saint_des_saints"
+              ]
+            },
+            {
+              "id": "purification_maitrise2",
+              "name": "Flamme pure",
+              "max": 10,
+              "desc": "Sorts de Lumière : +2,5 % de dégâts par rang.",
+              "mods": {
+                "elem_dmg.lumiere": 0.025
+              },
+              "x": 1.5,
+              "parents": [
+                "saint_des_saints",
+                "sceau_eternel"
+              ]
+            },
+            {
+              "id": "purification_maitrise3",
+              "name": "Voile de clarté",
+              "max": 10,
+              "desc": "Résistance des invocations à l'Ombre +2,5 % par rang.",
+              "mods": {
+                "resist.ombre": 0.025
+              },
+              "x": 3.0,
+              "parents": [
+                "sceau_eternel"
+              ]
+            }
+          ]
+        },
+        {
+          "req": 35,
+          "nodes": [
+            {
               "id": "purif_aube",
               "name": "Portail béni",
               "max": 1,
@@ -962,7 +1101,7 @@
               "flag_text": "Voie de l'Aube (choix de 3-10)",
               "x": 0.0,
               "parents": [
-                "saint_des_saints"
+                "purification_maitrise1"
               ]
             },
             {
@@ -978,8 +1117,7 @@
               "flag_text": "Voie des Cendres (choix de 3-10)",
               "x": 1.5,
               "parents": [
-                "saint_des_saints",
-                "sceau_eternel"
+                "purification_maitrise2"
               ]
             },
             {
@@ -994,7 +1132,7 @@
               "kind": "keystone",
               "x": 3.0,
               "parents": [
-                "sceau_eternel"
+                "purification_maitrise3"
               ]
             }
           ]

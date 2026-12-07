@@ -304,7 +304,7 @@ func _classes_ok() -> bool:
 	if capped > 5.01 or not miracle or not colossus or not charged:
 		push_error("Clés de voûte de classe incorrectes")
 		return false
-	# Arbres (étape 13.10) : 64 compétences par classe, 7 paliers, liens valides, effets connus, prérequis.
+	# Arbres (étape 13.10) : 73 compétences par classe, 8 paliers (Maîtrise), liens valides, effets connus, prérequis.
 	var tree_errs: Array[String] = []
 	var known_mods := ["unit_atk", "unit_hp", "unit_def", "unit_range", "unit_speed", "unit_regen", "lifesteal", "crit", "cadence", "spell_cost", "cd_red",
 		"mana_regen", "barrier_max", "barrier_dr", "barrier_regen", "start_shield", "surge_gain", "kill_mana", "champ_atk", "champ_hp", "ult_dmg", "ult_radius",
@@ -318,7 +318,7 @@ func _classes_ok() -> bool:
 		var ids := {}
 		var n_cls := 0
 		for br in td["branches"]:
-			if (br["tiers"] as Array).size() != 7:
+			if (br["tiers"] as Array).size() != 8:
 				tree_errs.append("%s/%s : %d paliers" % [cls, br["id"], (br["tiers"] as Array).size()])
 			for t in br["tiers"]:
 				for nd in t["nodes"]:
@@ -342,7 +342,7 @@ func _classes_ok() -> bool:
 								tree_errs.append("%s/%s : effet inconnu %s" % [cls, nd["id"], mks])
 				first = false
 		n_total += n_cls
-		if n_cls < 64:
+		if n_cls < 73:
 			tree_errs.append("%s : %d compétences" % [cls, n_cls])
 	print("  arbres : %d compétences au total" % n_total)
 	if not tree_errs.is_empty():

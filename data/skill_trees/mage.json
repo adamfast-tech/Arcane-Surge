@@ -297,6 +297,51 @@
           "req": 30,
           "nodes": [
             {
+              "id": "pyro_maitrise1",
+              "name": "Brasier ardent",
+              "max": 10,
+              "desc": "Sorts de Feu : +2,5 % de dégâts par rang.",
+              "mods": {
+                "elem_dmg.feu": 0.025
+              },
+              "x": 0.0,
+              "parents": [
+                "nova"
+              ]
+            },
+            {
+              "id": "pyro_maitrise2",
+              "name": "Cendres vives",
+              "max": 10,
+              "desc": "Brûlure : +4 % de dégâts par rang.",
+              "mods": {
+                "burn_dmg": 0.04
+              },
+              "x": 1.5,
+              "parents": [
+                "nova",
+                "brulure_eternelle"
+              ]
+            },
+            {
+              "id": "pyro_maitrise3",
+              "name": "Feu lent",
+              "max": 10,
+              "desc": "Brûlure : +0,15 s par rang.",
+              "mods": {
+                "burn_dur": 0.15
+              },
+              "x": 3.0,
+              "parents": [
+                "brulure_eternelle"
+              ]
+            }
+          ]
+        },
+        {
+          "req": 35,
+          "nodes": [
+            {
               "id": "embrasement",
               "name": "Embrasement",
               "max": 1,
@@ -307,7 +352,8 @@
               },
               "x": 0.5,
               "parents": [
-                "nova"
+                "pyro_maitrise1",
+                "pyro_maitrise2"
               ]
             },
             {
@@ -322,7 +368,8 @@
               "kind": "keystone",
               "x": 2.5,
               "parents": [
-                "brulure_eternelle"
+                "pyro_maitrise2",
+                "pyro_maitrise3"
               ]
             }
           ]
@@ -624,6 +671,51 @@
           "req": 30,
           "nodes": [
             {
+              "id": "cryo_maitrise1",
+              "name": "Hiver",
+              "max": 10,
+              "desc": "Sorts de Givre : +2,5 % de dégâts par rang.",
+              "mods": {
+                "elem_dmg.givre": 0.025
+              },
+              "x": 0.0,
+              "parents": [
+                "hiver_eternel"
+              ]
+            },
+            {
+              "id": "cryo_maitrise2",
+              "name": "Gel profond",
+              "max": 10,
+              "desc": "Gel : +0,05 s par rang.",
+              "mods": {
+                "frozen_dur": 0.05
+              },
+              "x": 1.5,
+              "parents": [
+                "hiver_eternel",
+                "esprit_glacier"
+              ]
+            },
+            {
+              "id": "cryo_maitrise3",
+              "name": "Fragilité",
+              "max": 10,
+              "desc": "Les ennemis gelés subissent +2,5 % de dégâts par rang.",
+              "mods": {
+                "frozen_vuln": 0.025
+              },
+              "x": 3.0,
+              "parents": [
+                "esprit_glacier"
+              ]
+            }
+          ]
+        },
+        {
+          "req": 35,
+          "nodes": [
+            {
               "id": "zero_absolu",
               "name": "Zéro absolu",
               "max": 1,
@@ -634,7 +726,8 @@
               },
               "x": 0.5,
               "parents": [
-                "hiver_eternel"
+                "cryo_maitrise1",
+                "cryo_maitrise2"
               ]
             },
             {
@@ -649,7 +742,8 @@
               "kind": "keystone",
               "x": 2.5,
               "parents": [
-                "esprit_glacier"
+                "cryo_maitrise2",
+                "cryo_maitrise3"
               ]
             }
           ]
@@ -954,6 +1048,51 @@
           "req": 30,
           "nodes": [
             {
+              "id": "arcano_maitrise1",
+              "name": "Arcane pur",
+              "max": 10,
+              "desc": "Sorts d'Arcane : +2,5 % de dégâts par rang.",
+              "mods": {
+                "elem_dmg.arcane": 0.025
+              },
+              "x": 0.0,
+              "parents": [
+                "archimage"
+              ]
+            },
+            {
+              "id": "arcano_maitrise2",
+              "name": "Érudition",
+              "max": 10,
+              "desc": "Dégâts des sorts +1,5 % par rang.",
+              "mods": {
+                "spell_dmg": 0.015
+              },
+              "x": 1.5,
+              "parents": [
+                "archimage",
+                "singularite"
+              ]
+            },
+            {
+              "id": "arcano_maitrise3",
+              "name": "Flux",
+              "max": 10,
+              "desc": "Jauge Surge : +1,5 % de gain par rang.",
+              "mods": {
+                "surge_gain": 0.015
+              },
+              "x": 3.0,
+              "parents": [
+                "singularite"
+              ]
+            }
+          ]
+        },
+        {
+          "req": 35,
+          "nodes": [
+            {
               "id": "aube_eternelle",
               "name": "Aube éternelle",
               "max": 1,
@@ -966,7 +1105,7 @@
               },
               "x": 0.0,
               "parents": [
-                "archimage"
+                "arcano_maitrise1"
               ]
             },
             {
@@ -982,8 +1121,7 @@
               },
               "x": 1.5,
               "parents": [
-                "archimage",
-                "singularite"
+                "arcano_maitrise2"
               ]
             },
             {
@@ -998,7 +1136,7 @@
               "kind": "keystone",
               "x": 3.0,
               "parents": [
-                "singularite"
+                "arcano_maitrise3"
               ]
             }
           ]

@@ -1638,7 +1638,9 @@ func _open_end() -> void:
 		line += " · 1re victoire ×2"
 	rv.add_child(UiTheme.label(line, 22, UiTheme.GOLD))
 	if int(_rewards.get("levels", 0)) > 0:
-		rv.add_child(UiTheme.label("NIVEAU %d ATTEINT ! (+%d point de compétence)" % [int(_rewards["level_after"]), int(_rewards["levels"])], 22, UiTheme.CYAN))
+		var lv_after := int(_rewards["level_after"])
+		var pts := Profile.skill_points_at(lv_after) - Profile.skill_points_at(lv_after - int(_rewards["levels"]))
+		rv.add_child(UiTheme.label("NIVEAU %d ATTEINT ! (+%d points de compétence)" % [lv_after, pts], 22, UiTheme.CYAN))
 	# Compagnons : XP gagnée (80 % en combat, 30 % à Havre-Aube) et montées de niveau.
 	var comp: Dictionary = _rewards.get("companions", {})
 	if not comp.is_empty():

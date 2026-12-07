@@ -1052,11 +1052,14 @@ static func tree_db() -> Dictionary:
 	return GameData.load_json("res://data/skill_trees/%s.json" % str(data["player"]["class"]))
 
 
-## 1 point par niveau à partir du niveau 2, plus 1 tous les 10 niveaux (04-classes-races §3.1).
+## 3 points par niveau à partir du niveau 2, plus 1 tous les 10 niveaux (04-classes-races §3.1).
 static func skill_points_total() -> int:
-	var l := level()
+	return skill_points_at(level())
+
+
+static func skill_points_at(l: int) -> int:
 	var extra := int(l / 20.0) if float(race_mods().get("extra_points", 0.0)) > 0.0 else 0
-	return maxi(0, l - 1) + int(l / 10.0) + extra
+	return 3 * maxi(0, l - 1) + int(l / 10.0) + extra
 
 
 static func skill_ranks() -> Dictionary:
