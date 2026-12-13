@@ -218,7 +218,25 @@ func _offer_card(i: int, o: Dictionary, big: bool) -> PanelContainer:
 	info.add_child(UiTheme.label("%s · %s · iLvl %d" % [str(Profile.rarity_of(it).get("name", "")), slot_name, int(it.get("ilvl", 1))], 14 if big else 13, UiTheme.MUTED))
 	info.add_child(GearUi.stat_chips(Profile.item_stats(it), 15 if big else 13))
 	var cmp := Profile.compare_to_equipped("player", it)
-	if str(cmp.get("vs", "")) == "":
+	if not Profile.can_equip("player", it):
+		# Objet d'une autre classe : jamais « mieux » pour le héros ; on dit pour quel compagnon il l'est.
+		info.add_child(UiTheme.label("Pas pour toi · %s" % Profile.gear_classes_label(it), 14, UiTheme.DANGER))
+		var best := ""
+		var best_pw := 0
+		for mate in Profile.companions_available():
+			if Profile.can_equip(mate, it):
+				var cc := Profile.compare_to_equipped(mate, it)
+				var cpw := 9999 if str(cc.get("vs", "")) == "" else int(cc.get("power", 0))
+				if cpw > best_pw:
+					best = mate
+					best_pw = cpw
+		if best != "":
+			var nm_c := best.capitalize()
+			for bd in GameData.party()["bots"]:
+				if str(bd["id"]) == best:
+					nm_c = str(bd.get("name", nm_c))
+			info.add_child(UiTheme.label(("Emplacement libre chez %s" % nm_c) if best_pw == 9999 else ("Mieux pour %s · Puissance +%d" % [nm_c, best_pw]), 13, UiTheme.MUTED))
+	elif str(cmp.get("vs", "")) == "":
 		info.add_child(UiTheme.label("Emplacement libre chez toi", 14, UiTheme.GOOD))
 	else:
 		var pw := int(cmp.get("power", 0))
