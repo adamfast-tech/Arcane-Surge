@@ -1,0 +1,111 @@
+{
+  "id": "z06_s01",
+  "name": "La Forge Écarlate",
+  "zone": 6,
+  "number": "6-S",
+  "global_level": 63,
+  "type": "Secret",
+  "secret": "difficile",
+  "party": [
+    "brann",
+    "sylwen",
+    "krag",
+    "nyx",
+    "ignara"
+  ],
+  "desc": "Niveau secret : toutes les créatures de la zone, plus nombreuses et plus fortes. Ouvert en battant le Wyrm de cendre en Difficile (difficulté de zone).",
+  "par_time": 200,
+  "nexus": {
+    "hp": 15000
+  },
+  "nexi": [
+    {
+      "x": 2.4,
+      "y": 14.9
+    },
+    {
+      "x": 6.6,
+      "y": 14.9
+    }
+  ],
+  "towers": [
+    {
+      "x": 4.5,
+      "y": 14.0,
+      "hp": 600
+    }
+  ],
+  "portals": [
+    {
+      "kind": "elem",
+      "x": 2.0,
+      "y": 5.0,
+      "width": 2.0,
+      "element": "givre"
+    },
+    {
+      "kind": "mult",
+      "x": 4.5,
+      "y": 5.0,
+      "width": 2.0,
+      "value": 2,
+      "motion": "slide",
+      "range": 1.6,
+      "speed": 0.5
+    },
+    {
+      "kind": "add",
+      "x": 7.0,
+      "y": 5.0,
+      "width": 2.0,
+      "value": 5
+    },
+    {
+      "kind": "mult",
+      "x": 2.4,
+      "y": 10.4,
+      "width": 2.0,
+      "value": 2
+    },
+    {
+      "kind": "elem",
+      "x": 6.6,
+      "y": 10.4,
+      "width": 2.0,
+      "element": "givre"
+    }
+  ],
+  "waves": {
+    "first": 3,
+    "interval": [
+      7,
+      10
+    ],
+    "budget_base": 16,
+    "budget_per_level": 3,
+    "local_level": 10,
+    "growth": 0.035,
+    "spawn_y": 14.6,
+    "pool": {
+      "ember_imp": 5.33,
+      "salamander": 2.5,
+      "wyvernling": 0.59,
+      "wyrm_cultist": 0.1,
+      "drakonid": 0.43,
+      "magma_golem": 0.2,
+      "ash_demon": 0.02
+    }
+  },
+  "dragons": {
+    "first": 14,
+    "every": [
+      20,
+      26
+    ],
+    "warn": 1.7,
+    "dmg": 46,
+    "band": 1.4,
+    "patches": 2
+  },
+  "initial_enemies": []
+}

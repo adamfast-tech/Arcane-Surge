@@ -1641,6 +1641,12 @@ func _open_end() -> void:
 		var lv_after := int(_rewards["level_after"])
 		var pts := Profile.skill_points_at(lv_after) - Profile.skill_points_at(lv_after - int(_rewards["levels"]))
 		rv.add_child(UiTheme.label("NIVEAU %d ATTEINT ! (+%d points de compétence)" % [lv_after, pts], 22, UiTheme.CYAN))
+	# Difficulté de zone (docs/design/50) : cran suivant ou niveau secret ouverts par ce boss.
+	var unl: Dictionary = _rewards.get("unlocks", {})
+	if unl.has("diff"):
+		rv.add_child(UiTheme.label("Difficulté de zone débloquée : %s" % str(unl["diff"]), 20, UiTheme.MAGENTA))
+	if unl.has("secret"):
+		rv.add_child(UiTheme.label("Niveau secret découvert : %s" % str(unl["secret"]), 20, UiTheme.GOLD))
 	# Compagnons : XP gagnée (80 % en combat, 30 % à Havre-Aube) et montées de niveau.
 	var comp: Dictionary = _rewards.get("companions", {})
 	if not comp.is_empty():

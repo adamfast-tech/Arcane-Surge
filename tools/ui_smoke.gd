@@ -1659,6 +1659,67 @@ func _rooms_art_ok() -> bool:
 		return false
 	map.queue_free()
 	print("salles : %d fonds générés" % RoomArt.KINDS.size())
+	return await _zone_difficulty_ok()
+
+
+## Difficulté de zone (docs/design/50) : choix propre à chaque zone, étoiles par difficulté, crans débloqués
+## par le boss, Cauchemars (PV et attaque des ennemis), niveaux secrets.
+func _zone_difficulty_ok() -> bool:
+	var keep_z: Variant = Profile.data.get("zone_diff", null)
+	var keep_d: Variant = Profile.data.get("diff_levels", null)
+	var keep_l: Dictionary = (Profile.data["levels"] as Dictionary).duplicate(true)
+	Profile.data["zone_diff"] = {}
+	Profile.data["diff_levels"] = {}
+	var errs: Array[String] = []
+	var gm := Profile.difficulty_mult()
+	if Profile.zone_diff_manual(1) or Profile.set_zone_difficulty(1, "serieux"):
+		errs.append("cran fermé accepté")
+	Profile.set_zone_difficulty(1, "facile")
+	if Profile.zone_diff_id(2) != Profile.difficulty() or not is_equal_approx(float(Profile.battle_opts("z02_l01")["difficulty"]), gm):
+		errs.append("la zone 2 suit la zone 1")
+	if not is_equal_approx(float(Profile.battle_opts("z01_l01")["difficulty"]), 0.75):
+		errs.append("zone 1 : difficulté non appliquée")
+	Profile.zone_state(1)["best"] = 1
+	Profile.set_zone_difficulty(1, "serieux")
+	var u1: Dictionary = Profile._record_diff_win("z01_l10", 3, 120.0)
+	Profile.set_zone_difficulty(1, "difficile")
+	var u2: Dictionary = Profile._record_diff_win("z01_l10", 2, 130.0)
+	if str(u1.get("diff", "")) != "Difficile" or not u2.has("secret") or not Profile.is_unlocked("z01_s01"):
+		errs.append("crans ou secret : %s %s" % [u1, u2])
+	if int(Profile.diff_record("z01_l10", "serieux")["stars"]) != 3 or int(Profile.level_record("z01_l10")["stars"]) != int((keep_l.get("z01_l10", {"stars": 0}) as Dictionary)["stars"]):
+		errs.append("étoiles par difficulté mélangées")
+	Profile.data["levels"]["z01_l01"] = {"stars": 1, "best": 90.0, "clears": 1}
+	if Profile.is_unlocked("z01_l02") and Profile.map_open("z01_l02"):
+		errs.append("zone entière : 1-2 ouvert sans 1-1 en Difficile")
+	Profile.zone_state(1)["best"] = 5
+	Profile.set_zone_difficulty(1, "cauchemar1")
+	var o := Profile.battle_opts("z01_l03")
+	if not is_equal_approx(float(o["power"]), 1.35) or not is_equal_approx(float(o["difficulty"]), 3.0):
+		errs.append("Cauchemar I : %s" % o)
+	var sim := BattleSim.new()
+	sim.setup(GameData.level("z01_s01"), GameData.party(), 5, o)
+	for k in range(600):
+		sim.step()
+	var map := MapScreen.new()
+	map.zone = 1
+	root.add_child(map)
+	await _frames(3)
+	var badge := map.find_child("ZoneDiff", true, false) as Button
+	var shown := badge != null and badge.text.contains("Cauchemar I")
+	if badge != null:
+		badge.pressed.emit()
+		await _frames(2)
+	var picker := map.find_child("DiffPicker", true, false)
+	print("  difficulté de zone : badge « %s » · menu %s · secret %s" % [badge.text.replace("\n", " ") if badge != null else "?", picker != null, Profile.is_unlocked("z01_s01")])
+	if not shown or picker == null:
+		errs.append("badge ou menu de difficulté absents")
+	map.queue_free()
+	Profile.data["zone_diff"] = keep_z if keep_z != null else {}
+	Profile.data["diff_levels"] = keep_d if keep_d != null else {}
+	Profile.data["levels"] = keep_l
+	if not errs.is_empty():
+		push_error("difficulté de zone : %s" % [errs])
+		return false
 	return true
 
 

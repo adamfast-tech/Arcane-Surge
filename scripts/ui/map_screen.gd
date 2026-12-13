@@ -57,8 +57,8 @@ func _build() -> void:
 			zd = z
 	_ids = []
 	for lid in zd.get("levels", []):
-		# Niveau bonus (6-R) : visible seulement quand l'histoire l'ouvre.
-		if str(GameData.level(str(lid)).get("requires", "")) == "" or Profile.is_unlocked(str(lid)):
+		# Niveau bonus (6-R) ou secret : visible seulement une fois ouvert.
+		if not _hidden(str(lid)):
 			_ids.append(lid)
 	if selected == "" or not _ids.has(selected):
 		selected = _default_pick()
@@ -99,13 +99,19 @@ func _build() -> void:
 	_center_on.call_deferred(selected)
 
 
+## Niveau bonus ou secret encore fermé : absent de la carte.
+func _hidden(lid: String) -> bool:
+	var lv := GameData.level(lid)
+	return (lv.has("requires") or lv.has("secret")) and not Profile.is_unlocked(lid)
+
+
 ## Le prochain niveau de la zone, sinon le dernier ouvert.
 func _default_pick() -> String:
 	var last := ""
 	for id in _ids:
-		if Profile.is_unlocked(str(id)):
+		if Profile.map_open(str(id)):
 			last = str(id)
-			if int(Profile.level_record(last)["clears"]) == 0:
+			if int(Profile.map_record(last)["clears"]) == 0:
 				return last
 	return last if last != "" else (str(_ids[0]) if not _ids.is_empty() else "")
 
@@ -129,9 +135,131 @@ func _header() -> HBoxContainer:
 	head.add_child(_chip("champion", "%d" % Profile.power(), UiTheme.TEAL, "Puissance"))
 	var stars := 0
 	for id in _ids:
-		stars += int(Profile.level_record(str(id))["stars"])
+		stars += int(Profile.map_record(str(id))["stars"])
 	head.add_child(_chip("star_fill", "%d / %d" % [stars, _ids.size() * 3], UiTheme.GOLD, ""))
+	head.add_child(_diff_button())
 	return head
+
+
+# ---------------------------------------------------------------- difficulté de la zone (docs/design/50)
+
+## En haut à droite : la difficulté de la zone affichée (« Globale » tant que le joueur ne l'a pas choisie).
+func _diff_button() -> Button:
+	var info := Profile.zone_diff_info(zone)
+	var c := Color(str(info["color"]))
+	var b := Button.new()
+	b.name = "ZoneDiff"
+	b.focus_mode = Control.FOCUS_NONE
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.custom_minimum_size = Vector2(0, 52)
+	b.text = "%s\n%s" % ["ZONE" if Profile.zone_diff_manual(zone) else "GLOBALE", str(info["name"])]
+	b.add_theme_font_size_override("font_size", 14)
+	b.add_theme_color_override("font_color", c)
+	b.add_theme_color_override("font_hover_color", c.lightened(0.2))
+	b.add_theme_stylebox_override("normal", UiTheme.box(Color(UiTheme.WARM, 0.9), Color(c, 0.7), 10, 2, 8))
+	b.add_theme_stylebox_override("hover", UiTheme.box(Color(UiTheme.WARM, 0.95), c, 10, 2, 8, c))
+	b.tooltip_text = "Difficulté de cette zone"
+	b.pressed.connect(func() -> void:
+		Snd.click()
+		_open_diff_picker())
+	return b
+
+
+## Choix de la difficulté de la zone : la globale, ou un cran de l'échelle (ouvert en battant le boss au cran d'avant).
+func _open_diff_picker() -> void:
+	var dim := ColorRect.new()
+	dim.name = "DiffPicker"
+	dim.color = Color(0, 0, 0, 0.6)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(dim)
+	var close := func() -> void: dim.queue_free()
+	dim.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed:
+			close.call())
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dim.add_child(center)
+	var c: Array = UiTheme.card(Color(UiTheme.GOLD, 0.6), 16)
+	(c[0] as Control).custom_minimum_size = Vector2(minf(460.0, get_viewport_rect().size.x - 32.0), 0)
+	center.add_child(c[0])
+	var v: VBoxContainer = c[1]
+	v.add_theme_constant_override("separation", 6)
+	v.add_child(UiTheme.label("DIFFICULTÉ DE LA ZONE", 20, UiTheme.GOLD))
+	var tip := UiTheme.wrap("Elle ne s'applique qu'à cette zone ; les autres gardent la leur. Chaque difficulté a ses propres étoiles. Bats le boss pour ouvrir la suivante.", 14, UiTheme.MUTED)
+	v.add_child(tip)
+	var sc := ScrollContainer.new()
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.custom_minimum_size = Vector2(0, minf(520.0, get_viewport_rect().size.y - 260.0))
+	v.add_child(sc)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 6)
+	sc.add_child(list)
+	var pick := func(id: String) -> void:
+		if Profile.set_zone_difficulty(zone, id):
+			Profile.save_local()
+			dim.queue_free()
+			selected = ""
+			_build.call_deferred()
+	var gl := Profile.difficulty_info()
+	list.add_child(_diff_row("Globale · %s" % str(gl["name"]), "Suit le réglage des Options.", Color(str(gl["color"])), true, not Profile.zone_diff_manual(zone), pick.bind("")))
+	var ladder := Profile.zone_ladder()
+	var secrets := _secret_hints()
+	for i in range(ladder.size()):
+		var d: Dictionary = ladder[i]
+		var did := str(d["id"])
+		var open := Profile.zone_diff_open(zone, did)
+		var stars := 0
+		for id in Profile.zone_story_levels(zone):
+			stars += int(Profile.diff_record(str(id), did)["stars"])
+		var sub := ""
+		if not open:
+			sub = "Bats le boss en %s." % str(ladder[i - 1]["name"])
+		else:
+			sub = "%d / %d étoiles" % [stars, Profile.zone_story_levels(zone).size() * 3]
+			if i >= 6:
+				sub += " · ennemis ×%s" % String.num(float(d.get("power", 1.0)), 2).replace(".", ",")
+		if secrets.has(i):
+			sub += " · ouvre un niveau secret" if not secrets[i] else " · niveau secret ouvert"
+		list.add_child(_diff_row(str(d["name"]), sub, Color(str(d["color"])), open, Profile.zone_diff_manual(zone) and Profile.zone_diff_id(zone) == did, pick.bind(did)))
+	var cancel := UiTheme.button("FERMER", 18)
+	cancel.pressed.connect(close)
+	v.add_child(cancel)
+
+
+## Crans de l'échelle qui ouvrent un niveau secret de la zone : {indice: déjà ouvert}.
+func _secret_hints() -> Dictionary:
+	var out := {}
+	for zd in GameData.level_index().get("zones", []):
+		if int(zd["id"]) == zone:
+			for lid in zd["levels"]:
+				var sec := str(GameData.level(str(lid)).get("secret", ""))
+				if sec != "":
+					out[Profile.ladder_index(sec)] = Profile.is_unlocked(str(lid))
+	return out
+
+
+func _diff_row(title: String, sub: String, c: Color, open: bool, current: bool, on_pick: Callable) -> Button:
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(0, 58)
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.disabled = not open
+	b.icon = Icons.tex("star_fill" if current else ("play" if open else "lock"), 40)
+	b.add_theme_constant_override("icon_max_width", 20)
+	b.text = "%s\n%s" % [title, sub]
+	b.add_theme_font_size_override("font_size", 15)
+	var col := c if open else Color(UiTheme.MUTED, 0.6)
+	for k in ["font_color", "font_hover_color", "font_disabled_color", "icon_normal_color", "icon_disabled_color"]:
+		b.add_theme_color_override(k, col)
+	b.add_theme_stylebox_override("normal", UiTheme.box(Color(UiTheme.BG, 0.92), Color(col, 0.9 if current else 0.35), 10, 2 if current else 1, 8))
+	b.add_theme_stylebox_override("hover", UiTheme.box(Color(UiTheme.BG, 0.95), col, 10, 2, 8))
+	b.add_theme_stylebox_override("disabled", UiTheme.box(Color(UiTheme.BG, 0.7), Color(col, 0.25), 10, 1, 8))
+	b.pressed.connect(func() -> void:
+		Snd.click()
+		on_pick.call())
+	return b
 
 
 func _chip(icon: String, text: String, c: Color, caption: String) -> PanelContainer:
@@ -160,11 +288,11 @@ func _zone_strip(index: Dictionary) -> HBoxContainer:
 		var n := 0
 		var done := true
 		for lid in lv:
-			if str(GameData.level(str(lid)).get("requires", "")) != "" and not Profile.is_unlocked(str(lid)):
+			if _hidden(str(lid)):
 				continue
 			n += 1
-			got += int(Profile.level_record(str(lid))["stars"])
-			done = done and int(Profile.level_record(str(lid))["clears"]) > 0
+			got += int(Profile.map_record(str(lid))["stars"])
+			done = done and int(Profile.map_record(str(lid))["clears"]) > 0
 		var m := ZoneMedal.new()
 		m.zid = zid
 		m.open = Profile.is_unlocked(str(lv[0]))
@@ -204,7 +332,7 @@ func _zone_title(zd: Dictionary) -> VBoxContainer:
 	var lo := int(first.get("global_level", 1))
 	var cleared := 0
 	for id in _ids:
-		if int(Profile.level_record(str(id))["clears"]) > 0:
+		if int(Profile.map_record(str(id))["clears"]) > 0:
 			cleared += 1
 	var blurb := UiTheme.wrap("Niveaux %d à %d · %d / %d terminés · %s" % [lo, lo + 9, cleared, _ids.size(), str(ZONE_BLURB.get(zone, ""))], 16, UiTheme.MUTED)
 	blurb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -228,8 +356,8 @@ func _fill_sheet(solo_on: bool) -> void:
 	if selected == "":
 		return
 	var lv := GameData.level(selected)
-	var rec := Profile.level_record(selected)
-	var open := Profile.is_unlocked(selected)
+	var rec := Profile.map_record(selected)
+	var open := Profile.map_open(selected)
 	var kind := str(lv.get("type", "Assaut"))
 	var k: Array = MapBoard.KIND.get(kind, MapBoard.KIND["Assaut"])
 	var kc := Color(str(k[1]))
@@ -249,7 +377,7 @@ func _fill_sheet(solo_on: bool) -> void:
 	var nm := UiTheme.label("%s · %s" % [str(lv.get("number", "")), str(lv.get("name", ""))], 24, UiTheme.GOLD if open else UiTheme.MUTED)
 	nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.add_child(nm)
-	var meta := "%s · niveau %d" % [kind, int(lv.get("global_level", 1))]
+	var meta := "%s · niveau %d · %s" % [kind, int(lv.get("global_level", 1)), str(Profile.zone_diff_info(zone)["name"])]
 	if int(rec["clears"]) > 0 and float(rec["best"]) > 0.0:
 		meta += " · record %d:%02d" % [int(float(rec["best"]) / 60.0), int(float(rec["best"])) % 60]
 	info.add_child(UiTheme.label(meta, 16, kc if open else UiTheme.MUTED))
@@ -303,7 +431,10 @@ func _fill_sheet(solo_on: bool) -> void:
 	if not open:
 		var i := _ids.find(selected)
 		var prev := str(GameData.level(str(_ids[i - 1])).get("number", "")) if i > 0 else ""
-		var hint := UiTheme.label("Termine d'abord le niveau %s." % prev if prev != "" else "Termine la zone précédente.", 15, UiTheme.MUTED)
+		var txt := "Termine d'abord le niveau %s." % prev if prev != "" else "Termine la zone précédente."
+		if Profile.is_unlocked(selected) and prev != "":
+			txt = "Termine d'abord le niveau %s en %s." % [prev, str(Profile.zone_diff_info(zone)["name"])]
+		var hint := UiTheme.label(txt, 15, UiTheme.MUTED)
 		hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_sheet.add_child(hint)
 

@@ -218,7 +218,7 @@ func _refresh_counts() -> void:
 	if _pts_label != null and is_instance_valid(_pts_label):
 		_pts_label.text = "%d point%s" % [Profile.skill_points_free(), "s" if Profile.skill_points_free() > 1 else ""]
 	if _info_label != null and is_instance_valid(_info_label):
-		_info_label.text = "Points : %d disponibles sur %d · Clés de voûte : %d / %d · 3 points par niveau à partir du niveau 2." % [
+		_info_label.text = "Points : %d disponibles sur %d · Clés de voûte : %d / %d · 2 points par niveau à partir du niveau 2." % [
 			Profile.skill_points_free(), Profile.skill_points_total(), Profile.keystones_taken(), int(Profile.tree_db().get("keystone_limit", 2))]
 	for br in Profile.tree_db().get("branches", []):
 		var t: Button = _tab_buttons.get(str(br["id"]))

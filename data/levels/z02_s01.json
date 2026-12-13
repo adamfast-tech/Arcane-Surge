@@ -1,0 +1,119 @@
+{
+  "id": "z02_s01",
+  "name": "La Fosse aux Ambres",
+  "zone": 2,
+  "number": "2-S",
+  "global_level": 23,
+  "type": "Secret",
+  "secret": "difficile",
+  "party": [
+    "brann",
+    "sylwen",
+    "krag",
+    "nyx"
+  ],
+  "desc": "Niveau secret : toutes les créatures de la zone, plus nombreuses et plus fortes. Ouvert en battant le chef du Fort en Difficile (difficulté de zone).",
+  "par_time": 184,
+  "nexus": {
+    "hp": 20000
+  },
+  "towers": [
+    {
+      "x": 4.5,
+      "y": 14.0,
+      "hp": 520
+    }
+  ],
+  "portals": [
+    {
+      "kind": "elem",
+      "element": "foudre",
+      "x": 2.0,
+      "y": 5.0,
+      "width": 2.0
+    },
+    {
+      "kind": "mult",
+      "value": 2,
+      "x": 4.5,
+      "y": 5.0,
+      "width": 2.0,
+      "motion": "slide",
+      "range": 1.6,
+      "speed": 0.5
+    },
+    {
+      "kind": "add",
+      "value": 5,
+      "x": 7.0,
+      "y": 5.0,
+      "width": 2.0
+    },
+    {
+      "kind": "mult",
+      "value": 2,
+      "x": 2.4,
+      "y": 10.4,
+      "width": 2.0
+    },
+    {
+      "kind": "elem",
+      "element": "nature",
+      "x": 6.6,
+      "y": 10.4,
+      "width": 2.0
+    }
+  ],
+  "waves": {
+    "first": 3,
+    "interval": [
+      7,
+      10
+    ],
+    "budget_base": 53,
+    "budget_per_level": 13,
+    "local_level": 10,
+    "growth": 0.035,
+    "spawn_y": 14.6,
+    "pool": {
+      "pillard": 5.67,
+      "wolf_rider": 2.67,
+      "slinger": 0.73,
+      "ogre": 0.31,
+      "clan_guard": 0.49,
+      "storm_shaman": 0.17,
+      "bonesetter": 0.03
+    }
+  },
+  "initial_enemies": [],
+  "nexi": [
+    {
+      "x": 2.4,
+      "y": 14.9
+    },
+    {
+      "x": 6.6,
+      "y": 14.9
+    }
+  ],
+  "pylons": [
+    {
+      "x": 8.4,
+      "y": 6.4,
+      "portal": 2,
+      "every": 13,
+      "dur": 5,
+      "first": 7
+    }
+  ],
+  "wind": {
+    "first": 10,
+    "every": [
+      12,
+      16
+    ],
+    "warn": 1.6,
+    "dur": 2.4,
+    "force": 1.0
+  }
+}

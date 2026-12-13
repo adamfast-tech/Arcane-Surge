@@ -39,6 +39,16 @@ const DIFFICULTIES := [
 	{"id": "fou", "name": "Ça va pas non !?", "mult": 2.0, "color": "FF5A5A"},
 	{"id": "impossible", "name": "Impossible", "mult": 3.0, "color": "D93CF2"},
 ]
+## Difficulté de zone (docs/design/50) : après Impossible, les Cauchemars I à V, réservés aux zones.
+## Les ennemis gardent la vitesse d'Impossible (mult 3) ; « power » multiplie leurs PV et leur attaque
+## (boss et Nexus compris). « loot » : rareté du butin ; « floor » : rareté minimale ; « legend » : chance de légendaire.
+const ZONE_PERILS := [
+	{"id": "cauchemar1", "name": "Cauchemar I", "mult": 3.0, "power": 1.35, "loot": 3.5, "floor": "rare", "legend": 0.0, "color": "E0507A"},
+	{"id": "cauchemar2", "name": "Cauchemar II", "mult": 3.0, "power": 1.8, "loot": 4.0, "floor": "rare", "legend": 0.03, "color": "E0507A"},
+	{"id": "cauchemar3", "name": "Cauchemar III", "mult": 3.0, "power": 2.4, "loot": 4.5, "floor": "epique", "legend": 0.06, "color": "FF3D6E"},
+	{"id": "cauchemar4", "name": "Cauchemar IV", "mult": 3.0, "power": 3.2, "loot": 5.0, "floor": "epique", "legend": 0.1, "color": "FF3D6E"},
+	{"id": "cauchemar5", "name": "Cauchemar V", "mult": 3.0, "power": 4.3, "loot": 6.0, "floor": "epique", "legend": 0.15, "color": "FF1F4B"},
+]
 ## Sorts que chaque compagnon peut emporter (Cercle).
 ## Sorts qu'un compagnon peut emporter selon sa classe (le Cercle en choisit un).
 const CLASS_SPELLS := {"chevalier": ["bouclier_leve", "charge_bastion"], "archer": ["tir_precision", "volee_fleches"],
@@ -595,6 +605,10 @@ static func level_record(level_id: String) -> Dictionary:
 
 
 static func is_unlocked(level_id: String) -> bool:
+	# Niveau secret : ouvert quand le boss de la zone est tombé à la difficulté de zone demandée (ou plus).
+	var sec := str(GameData.level(level_id).get("secret", ""))
+	if sec != "":
+		return zone_best(level_zone(level_id)) >= ladder_index(sec) or int(level_record(level_id)["clears"]) > 0
 	# Niveau bonus (6-R) : ouvert par un fil de l'histoire.
 	var req := str(GameData.level(level_id).get("requires", ""))
 	if req != "":
@@ -640,14 +654,17 @@ static func apply_battle(level_id: String, victory: bool, stars: int, time: floa
 	var items: Array = []
 	var runes_won: Array = []
 	var mats := {}
+	var unlocks := {}
 	if victory:
 		var mult := (1.0 + float(p["star_bonus"]) * stars) * (float(p["first_clear_mult"]) if first else 1.0)
 		xp_gain *= mult
 		gold_gain *= mult * (1.0 + float(cosmetic_mods().get("gold_bonus", 0.0)))
 		var is_boss := str(lv.get("objective", "")) == "boss"
-		# Difficulté : plus (ou moins) de coffres, et des objets plus rares au-delà de Normal.
-		var loot := difficulty_mult()
-		var exp_chests := float(maxi(1, stars)) * loot
+		# Difficulté de la zone : plus (ou moins) de coffres, et des objets plus rares au-delà de Normal ;
+		# les Cauchemars ajoutent une rareté minimale et une chance de légendaire.
+		var dinfo := level_diff_info(level_id)
+		var loot := float(dinfo.get("loot", dinfo["mult"]))
+		var exp_chests := float(maxi(1, stars)) * minf(loot, 3.0)
 		var chests := maxi(1, int(floor(exp_chests)) + (1 if rng.randf() < exp_chests - floor(exp_chests) else 0))
 		var better := clampf((loot - 1.0) * 0.25 + float(rune_mods_of("player").get("luck", 0.0)), 0.0, 0.75)
 		for c in range(chests):
@@ -656,6 +673,10 @@ static func apply_battle(level_id: String, victory: bool, stars: int, time: floa
 			var rar := _roll(table, rng)
 			if rng.randf() < better:
 				rar = _better_rarity(rar, _roll(table, rng))
+			if dinfo.has("floor"):
+				rar = _better_rarity(rar, str(dinfo["floor"]))
+			if rng.randf() < float(dinfo.get("legend", 0.0)):
+				rar = _better_rarity(rar, "legendaire")
 			var it := make_item(loot_base(pool, rng), rar, gl, rng)
 			items.append(it)
 		for m in (p["materials"][zone] as Dictionary).keys():
@@ -697,6 +718,7 @@ static func apply_battle(level_id: String, victory: bool, stars: int, time: floa
 		rec["stars"] = maxi(int(rec["stars"]), stars)
 		rec["best"] = time if float(rec["best"]) <= 0.0 else minf(float(rec["best"]), time)
 		rec["clears"] = int(rec["clears"]) + 1
+		unlocks = _record_diff_win(level_id, stars, time)
 	else:
 		xp_gain *= float(p["defeat_xp"])
 		gold_gain = 0.0
@@ -709,8 +731,8 @@ static func apply_battle(level_id: String, victory: bool, stars: int, time: floa
 			story_lines = Story.apply(lv["on_win"], gl)
 	data["levels"][level_id] = rec
 	var before := level()
-	# Difficulté : de -25 % (Facile) à +200 % (Impossible) d'XP, compagnons compris.
-	xp_gain *= difficulty_mult()
+	# Difficulté de la zone : de -25 % (Facile) à +200 % (Impossible et Cauchemars) d'XP, compagnons compris.
+	xp_gain *= float(level_diff_info(level_id)["mult"])
 	# Compagnons : 80 % de l'XP du héros s'ils ont combattu, 30 % s'ils sont restés à Havre-Aube.
 	var comps := {}
 	for who in companions_available():
@@ -724,7 +746,7 @@ static func apply_battle(level_id: String, victory: bool, stars: int, time: floa
 	save_local()
 	return {"victory": victory, "first": first, "xp": int(round(xp_gain)), "gold": int(round(gold_gain)),
 		"level_before": before, "level_after": level(), "levels": gained, "items": items, "runes": runes_won, "materials": mats, "companions": comps,
-		"story": story_lines}
+		"story": story_lines, "unlocks": unlocks, "difficulty": str(level_diff_info(level_id)["name"])}
 
 
 ## Plus rare des deux raretés (ordre de items.json).
@@ -1029,13 +1051,15 @@ static func fuse_items(uids: Array) -> Dictionary:
 	return out
 
 
-static func battle_opts() -> Dictionary:
+## Options de combat ; avec un niveau, la difficulté est celle de sa zone (sinon la globale).
+static func battle_opts(level_id: String = "") -> Dictionary:
+	var dinfo := level_diff_info(level_id) if level_id != "" else difficulty_info()
 	return {"player_level": level(), "gear": gear_stats(), "weapon_element": weapon_element(), "bot_level": maxi(1, level() - 1),
 		"flags": Story.active_flags(), "healed": Story.has_flag("s1.sylvarche_purifiee"),
 		"mods": all_mods(), "don": don_info(), "deck": deck() if spell_mode() == "deck" else drawer_spells(), "spell_mode": spell_mode(), "circle": circle(),
 		"player_race": race(), "look": look(), "player_class": player_class(),
 		"loyalty": {"brann": Story.loyalty("brann"), "sylwen": Story.loyalty("sylwen"), "krag": Story.loyalty("krag"), "nyx": Story.loyalty("nyx"), "ignara": Story.loyalty("ignara"), "ssareth": Story.loyalty("ssareth")},
-		"active": active_companions(), "bots": bots_opts(), "difficulty": difficulty_mult()}
+		"active": active_companions(), "bots": bots_opts(), "difficulty": float(dinfo["mult"]), "power": float(dinfo.get("power", 1.0))}
 
 
 ## Niveau, classe et équipement de chaque compagnon recruté, pour la simulation.
@@ -1052,14 +1076,14 @@ static func tree_db() -> Dictionary:
 	return GameData.load_json("res://data/skill_trees/%s.json" % str(data["player"]["class"]))
 
 
-## 3 points par niveau à partir du niveau 2, plus 1 tous les 10 niveaux (04-classes-races §3.1).
+## 2 points par niveau à partir du niveau 2, plus 1 tous les 10 niveaux (04-classes-races §3.1).
 static func skill_points_total() -> int:
 	return skill_points_at(level())
 
 
 static func skill_points_at(l: int) -> int:
 	var extra := int(l / 20.0) if float(race_mods().get("extra_points", 0.0)) > 0.0 else 0
-	return 3 * maxi(0, l - 1) + int(l / 10.0) + extra
+	return 2 * maxi(0, l - 1) + int(l / 10.0) + extra
 
 
 static func skill_ranks() -> Dictionary:
@@ -1301,6 +1325,173 @@ static func difficulty_info(id: String = "") -> Dictionary:
 ## Multiplicateur de la difficulté : vitesse et dégâts ennemis, PV du Nexus, XP et butin.
 static func difficulty_mult() -> float:
 	return float(difficulty_info()["mult"])
+
+
+# ---------------------------------------------------------------- difficulté de zone (docs/design/50)
+
+## Échelle d'une zone : les 6 difficultés globales, puis les Cauchemars I à V.
+static func zone_ladder() -> Array:
+	return DIFFICULTIES + ZONE_PERILS
+
+
+static func ladder_index(id: String) -> int:
+	var l := zone_ladder()
+	for i in range(l.size()):
+		if str(l[i]["id"]) == id:
+			return i
+	return 1
+
+
+## Dernier niveau de l'histoire de la zone (son boss).
+static func zone_boss_level(z: int) -> String:
+	var story: Array = GameData.level_index()["levels"]
+	var out := ""
+	for zd in GameData.level_index().get("zones", []):
+		if int(zd["id"]) == z:
+			for lid in zd["levels"]:
+				if story.has(lid):
+					out = str(lid)
+	return out
+
+
+## Niveaux de l'histoire d'une zone, dans l'ordre.
+static func zone_story_levels(z: int) -> Array:
+	var story: Array = GameData.level_index()["levels"]
+	var out: Array = []
+	for zd in GameData.level_index().get("zones", []):
+		if int(zd["id"]) == z:
+			for lid in zd["levels"]:
+				if story.has(lid):
+					out.append(str(lid))
+	return out
+
+
+## {zone: {sel: difficulté choisie ("" = suit la globale), best: meilleure difficulté où le boss est tombé}}.
+static func _zones_state() -> Dictionary:
+	if not (data.get("zone_diff") is Dictionary):
+		# Sauvegardes d'avant : un boss déjà battu compte comme battu à la difficulté globale actuelle.
+		var st := {}
+		var gi := ladder_index(difficulty())
+		for zd in GameData.level_index().get("zones", []):
+			var bl := zone_boss_level(int(zd["id"]))
+			if bl != "" and int(level_record(bl)["clears"]) > 0:
+				st[str(zd["id"])] = {"sel": "", "best": gi}
+		data["zone_diff"] = st
+	return data["zone_diff"]
+
+
+static func zone_state(z: int) -> Dictionary:
+	var st := _zones_state()
+	if not st.has(str(z)):
+		st[str(z)] = {"sel": "", "best": -1}
+	return st[str(z)]
+
+
+## Vrai si le joueur a choisi lui-même la difficulté de cette zone (sinon elle suit la globale).
+static func zone_diff_manual(z: int) -> bool:
+	return str(zone_state(z).get("sel", "")) != ""
+
+
+static func zone_diff_id(z: int) -> String:
+	return str(zone_state(z)["sel"]) if zone_diff_manual(z) else difficulty()
+
+
+static func zone_diff_info(z: int) -> Dictionary:
+	return zone_ladder()[ladder_index(zone_diff_id(z))]
+
+
+## Indice de la plus haute difficulté où le boss de la zone est tombé (-1 : jamais).
+static func zone_best(z: int) -> int:
+	return int(zone_state(z).get("best", -1))
+
+
+## Facile et Normal sont toujours ouverts ; chaque cran au-dessus s'ouvre en battant le boss au cran d'avant.
+static func zone_diff_open(z: int, id: String) -> bool:
+	var i := ladder_index(id)
+	return i <= 1 or zone_best(z) >= i - 1
+
+
+## Choisit la difficulté d'une zone ("" : revenir à la difficulté globale). Les autres zones ne changent pas.
+static func set_zone_difficulty(z: int, id: String) -> bool:
+	if id != "" and not zone_diff_open(z, id):
+		return false
+	zone_state(z)["sel"] = id
+	return true
+
+
+static func level_zone(level_id: String) -> int:
+	return int(GameData.level(level_id).get("zone", 1))
+
+
+static func level_diff_info(level_id: String) -> Dictionary:
+	return zone_diff_info(level_zone(level_id))
+
+
+## Fiche d'un niveau dans une difficulté de zone (étoiles propres à chaque difficulté).
+static func diff_record(level_id: String, did: String) -> Dictionary:
+	var dl: Dictionary = data.get("diff_levels", {}) if data.get("diff_levels") is Dictionary else {}
+	return (dl.get(did, {}) as Dictionary).get(level_id, {"stars": 0, "best": 0.0, "clears": 0})
+
+
+## Fiche montrée sur la carte : celle de la difficulté choisie pour la zone, sinon celle de l'histoire.
+static func map_record(level_id: String) -> Dictionary:
+	var z := level_zone(level_id)
+	return diff_record(level_id, zone_diff_id(z)) if zone_diff_manual(z) else level_record(level_id)
+
+
+## Jouable depuis la carte. Au-delà de Normal choisi pour la zone, on rejoue la zone entière :
+## il faut avoir gagné le niveau d'avant dans cette difficulté.
+static func map_open(level_id: String) -> bool:
+	if not is_unlocked(level_id):
+		return false
+	var z := level_zone(level_id)
+	if not zone_diff_manual(z) or ladder_index(zone_diff_id(z)) <= 1:
+		return true
+	var zl := zone_story_levels(z)
+	var i := zl.find(level_id)
+	return i <= 0 or int(diff_record(str(zl[i - 1]), zone_diff_id(z))["clears"]) > 0
+
+
+## Enregistre une victoire dans la difficulté de la zone ; renvoie ce qu'elle débloque
+## ({"diff": nom de la difficulté ouverte, "secret": nom du niveau secret ouvert}).
+static func _record_diff_win(level_id: String, stars: int, time: float) -> Dictionary:
+	var out := {}
+	var z := level_zone(level_id)
+	var did := zone_diff_id(z)
+	if not (data.get("diff_levels") is Dictionary):
+		data["diff_levels"] = {}
+	var dl: Dictionary = data["diff_levels"]
+	if not dl.has(did):
+		dl[did] = {}
+	var rec := diff_record(level_id, did).duplicate()
+	rec["stars"] = maxi(int(rec["stars"]), stars)
+	rec["best"] = time if float(rec["best"]) <= 0.0 else minf(float(rec["best"]), time)
+	rec["clears"] = int(rec["clears"]) + 1
+	dl[did][level_id] = rec
+	if level_id == zone_boss_level(z):
+		var i := ladder_index(did)
+		var st := zone_state(z)
+		var secrets_before := zone_secrets_open(z)
+		if i > int(st["best"]):
+			st["best"] = i
+			if i + 1 < zone_ladder().size():
+				out["diff"] = str(zone_ladder()[i + 1]["name"])
+		var now := zone_secrets_open(z)
+		for lid in now:
+			if not secrets_before.has(lid):
+				out["secret"] = str(GameData.level(str(lid)).get("name", lid))
+	return out
+
+
+## Niveaux secrets ouverts d'une zone.
+static func zone_secrets_open(z: int) -> Array:
+	var out: Array = []
+	for zd in GameData.level_index().get("zones", []):
+		if int(zd["id"]) == z:
+			for lid in zd["levels"]:
+				if GameData.level(str(lid)).has("secret") and is_unlocked(str(lid)):
+					out.append(str(lid))
+	return out
 
 
 ## Sort des écoles élémentaires (Feu à Terre, ou de rang sans grimoire de classe).

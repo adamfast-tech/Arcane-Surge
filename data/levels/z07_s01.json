@@ -1,0 +1,118 @@
+{
+  "id": "z07_s01",
+  "name": "La Bibliothèque Noyée",
+  "zone": 7,
+  "number": "7-S",
+  "global_level": 73,
+  "type": "Secret",
+  "secret": "difficile",
+  "party": [
+    "brann",
+    "sylwen",
+    "krag",
+    "nyx",
+    "ignara",
+    "ssareth"
+  ],
+  "desc": "Niveau secret : toutes les créatures de la zone, plus nombreuses et plus fortes. Ouvert en battant le Léviathan en Difficile (difficulté de zone).",
+  "par_time": 210,
+  "nexus": {
+    "hp": 15000
+  },
+  "nexi": [
+    {
+      "x": 2.4,
+      "y": 14.9
+    },
+    {
+      "x": 6.6,
+      "y": 14.9
+    }
+  ],
+  "towers": [
+    {
+      "x": 4.5,
+      "y": 14.0,
+      "hp": 640
+    }
+  ],
+  "portals": [
+    {
+      "kind": "elem",
+      "x": 2.0,
+      "y": 5.0,
+      "width": 2.0,
+      "element": "foudre"
+    },
+    {
+      "kind": "mult",
+      "x": 4.5,
+      "y": 5.0,
+      "width": 2.0,
+      "value": 2,
+      "motion": "slide",
+      "range": 1.6,
+      "speed": 0.5
+    },
+    {
+      "kind": "add",
+      "x": 7.0,
+      "y": 5.0,
+      "width": 2.0,
+      "value": 5
+    },
+    {
+      "kind": "mult",
+      "x": 2.4,
+      "y": 10.4,
+      "width": 2.0,
+      "value": 2
+    },
+    {
+      "kind": "elem",
+      "x": 6.6,
+      "y": 10.4,
+      "width": 2.0,
+      "element": "nature"
+    }
+  ],
+  "waves": {
+    "first": 3,
+    "interval": [
+      7,
+      10
+    ],
+    "budget_base": 10,
+    "budget_per_level": 2,
+    "local_level": 10,
+    "growth": 0.035,
+    "spawn_y": 14.6,
+    "pool": {
+      "fishman": 5.33,
+      "thunder_eel": 2.5,
+      "naga_archer": 0.59,
+      "coral_guard": 0.32,
+      "tide_mage": 0.1,
+      "titan_crab": 0.19,
+      "abyss_horror": 0.02
+    }
+  },
+  "tide": {
+    "first": 22,
+    "low": 22,
+    "high": 12,
+    "move": 5,
+    "low_y": 2.0,
+    "high_y": 6.0
+  },
+  "currents": [
+    {
+      "y": 8.4,
+      "h": 1.4,
+      "dir": 1,
+      "speed": 0.8,
+      "flip": 18
+    }
+  ],
+  "initial_enemies": []
+}

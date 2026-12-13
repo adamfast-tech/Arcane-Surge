@@ -24,7 +24,7 @@ Chaque branche s'affiche comme un arbre de RPG.
 
 ## 2. Règles
 
-- **Points** : 3 par niveau à partir du niveau 2, plus 1 tous les 10 niveaux (307 au niveau 100). Une branche complète coûte environ 110 points, l'arbre entier environ 325 : même au niveau 100, il faut choisir.
+- **Points** : 2 par niveau à partir du niveau 2, plus 1 tous les 10 niveaux (205 au niveau 100). Une branche complète coûte environ 110 points, l'arbre entier environ 325 : au niveau 100, on remplit environ deux branches sur trois, il faut choisir.
 - Une compétence s'ouvre quand :
   - la branche a assez de points pour son palier (`req`) ;
   - au moins une des compétences reliées au palier précédent (`parents`) a un rang ;
@@ -62,9 +62,9 @@ Les descriptions des nouvelles compétences sont générées à partir de leurs 
 Les effets utilisent uniquement les modificateurs existants de la simulation.
 
 
-## 3 bis. Palier Maîtrise (3 points par niveau)
+## 3 bis. Palier Maîtrise
 
-Avec 3 points par niveau, un nouveau palier s'insère entre les maîtrises (25) et les Clés de voûte, qui passent de 30 à **35**.
+Avec 2 points par niveau, un nouveau palier s'insère entre les maîtrises (25) et les Clés de voûte, qui passent de 30 à **35**.
 - **Palier 30 « Maîtrise »** : 3 passifs de **10 rangs** par branche (colonnes 0, 1,5 et 3), reliés aux nœuds du palier 25 ; les Clés de voûte sont reliées à ces passifs.
 - Effets : les modificateurs déjà présents dans la branche, à petite dose par rang (ex. Œil de faucon : critique +0,4 % ; Flèches lestées : attaque +2 % ; Pestilence : poison +3 %).
 - +9 compétences et +90 rangs par classe : 73 compétences, environ 325 rangs, 511 compétences au total.

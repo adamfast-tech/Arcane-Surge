@@ -1,0 +1,138 @@
+{
+  "id": "z03_s01",
+  "name": "Le Tertre Englouti",
+  "zone": 3,
+  "number": "3-S",
+  "global_level": 33,
+  "type": "Secret",
+  "secret": "difficile",
+  "party": [
+    "brann",
+    "sylwen",
+    "krag",
+    "nyx"
+  ],
+  "desc": "Niveau secret : toutes les créatures de la zone, plus nombreuses et plus fortes. Ouvert en battant l'Hydre en Difficile (difficulté de zone).",
+  "par_time": 184,
+  "nexus": {
+    "hp": 16000
+  },
+  "towers": [
+    {
+      "x": 4.5,
+      "y": 14.0,
+      "hp": 520
+    }
+  ],
+  "portals": [
+    {
+      "kind": "elem",
+      "element": "lumiere",
+      "x": 2.0,
+      "y": 5.0,
+      "width": 2.0
+    },
+    {
+      "kind": "mult",
+      "value": 2,
+      "x": 4.5,
+      "y": 5.0,
+      "width": 2.0,
+      "motion": "slide",
+      "range": 1.6,
+      "speed": 0.5
+    },
+    {
+      "kind": "add",
+      "value": 5,
+      "x": 7.0,
+      "y": 5.0,
+      "width": 2.0
+    },
+    {
+      "kind": "mult",
+      "value": 2,
+      "x": 2.4,
+      "y": 10.4,
+      "width": 2.0
+    },
+    {
+      "kind": "elem",
+      "element": "nature",
+      "x": 6.6,
+      "y": 10.4,
+      "width": 2.0
+    }
+  ],
+  "waves": {
+    "first": 3,
+    "interval": [
+      7,
+      10
+    ],
+    "budget_base": 53,
+    "budget_per_level": 13,
+    "local_level": 10,
+    "growth": 0.035,
+    "spawn_y": 14.6,
+    "pool": {
+      "bog_zombie": 5.33,
+      "plague_rat": 2.5,
+      "spitting_toad": 0.62,
+      "mist_witch": 0.05,
+      "shield_skeleton": 0.5,
+      "slime_abomination": 0.24,
+      "renegade_adept": 0.17
+    }
+  },
+  "initial_enemies": [],
+  "nexi": [
+    {
+      "x": 2.4,
+      "y": 14.9
+    },
+    {
+      "x": 6.6,
+      "y": 14.9
+    }
+  ],
+  "pylons": [
+    {
+      "x": 8.4,
+      "y": 6.4,
+      "portal": 2,
+      "every": 13,
+      "dur": 5,
+      "first": 7
+    }
+  ],
+  "wind": {
+    "first": 10,
+    "every": [
+      12,
+      16
+    ],
+    "warn": 1.6,
+    "dur": 2.4,
+    "force": 1.0
+  },
+  "pools": [
+    {
+      "x": 2.0,
+      "y": 6.5,
+      "r": 1.0
+    },
+    {
+      "x": 7.0,
+      "y": 6.5,
+      "r": 1.0
+    }
+  ],
+  "fog": {
+    "count": 1,
+    "r": 2.2,
+    "speed": 0.25,
+    "y_min": 8,
+    "y_max": 11
+  }
+}

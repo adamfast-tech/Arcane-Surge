@@ -1354,6 +1354,9 @@ const LEVEL_SCENE := {
 	"z06_l06": "braisemont", "z06_l07": "nid", "z06_l08": "autels", "z06_l09": "citadelle", "z06_l10": "antre", "z06_r01": "pardon",
 	"z07_l01": "quais", "z07_l02": "grand_canal", "z07_l03": "marees", "z07_l04": "statues", "z07_l05": "kraken",
 	"z07_l06": "cloche", "z07_l07": "sirenes", "z07_l08": "archives", "z07_l09": "palais", "z07_l10": "leviathan",
+	# Niveaux secrets (docs/design/50) : le lieu du niveau 9 de leur zone.
+	"z01_s01": "coeur", "z02_s01": "traite", "z03_s01": "refuge", "z04_s01": "forteresse", "z05_s01": "college",
+	"z06_s01": "citadelle", "z07_s01": "palais",
 }
 ## Cité Engloutie (zone 7) : forêts d'algues au lieu d'arbres.
 const ABYSS_SCENES := ["quais", "grand_canal", "marees", "statues", "kraken", "cloche", "sirenes", "archives", "palais", "leviathan"]

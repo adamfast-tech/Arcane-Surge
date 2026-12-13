@@ -1,0 +1,114 @@
+{
+  "id": "z05_s01",
+  "name": "Le Mirage Inversé",
+  "zone": 5,
+  "number": "5-S",
+  "global_level": 53,
+  "type": "Secret",
+  "secret": "difficile",
+  "party": [
+    "brann",
+    "sylwen",
+    "krag",
+    "nyx"
+  ],
+  "desc": "Niveau secret : toutes les créatures de la zone, plus nombreuses et plus fortes. Ouvert en battant le Sphinx en Difficile (difficulté de zone).",
+  "par_time": 190,
+  "nexus": {
+    "hp": 15000
+  },
+  "nexi": [
+    {
+      "x": 2.4,
+      "y": 14.9
+    },
+    {
+      "x": 6.6,
+      "y": 14.9
+    }
+  ],
+  "towers": [
+    {
+      "x": 4.5,
+      "y": 14.0,
+      "hp": 560
+    }
+  ],
+  "portals": [
+    {
+      "kind": "elem",
+      "x": 2.0,
+      "y": 5.0,
+      "width": 2.0,
+      "element": "givre"
+    },
+    {
+      "kind": "mult",
+      "x": 4.5,
+      "y": 5.0,
+      "width": 2.0,
+      "value": 2,
+      "motion": "slide",
+      "range": 1.6,
+      "speed": 0.5
+    },
+    {
+      "kind": "add",
+      "x": 7.0,
+      "y": 5.0,
+      "width": 2.0,
+      "value": 5
+    },
+    {
+      "kind": "mult",
+      "x": 2.4,
+      "y": 10.4,
+      "width": 2.0,
+      "value": 2
+    },
+    {
+      "kind": "elem",
+      "x": 6.6,
+      "y": 10.4,
+      "width": 2.0,
+      "element": "lumiere"
+    }
+  ],
+  "waves": {
+    "first": 3,
+    "interval": [
+      7,
+      10
+    ],
+    "budget_base": 21,
+    "budget_per_level": 4,
+    "local_level": 10,
+    "growth": 0.035,
+    "spawn_y": 14.6,
+    "pool": {
+      "glass_scarab": 5.22,
+      "sand_jackal": 2.5,
+      "mummy_archer": 0.71,
+      "sandstone_golem": 0.47,
+      "mirror_construct": 0.11,
+      "college_specter": 0.14,
+      "crystal_scorpion": 0.02
+    }
+  },
+  "daynight": {
+    "day": 30,
+    "night": 22,
+    "start": "jour"
+  },
+  "mirrors": [
+    {
+      "x": 1.2,
+      "y": 12.4
+    },
+    {
+      "x": 7.8,
+      "y": 12.4
+    }
+  ],
+  "initial_enemies": []
+}

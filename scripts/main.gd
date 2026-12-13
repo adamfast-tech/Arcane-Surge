@@ -555,7 +555,7 @@ func _replaying(level_id: String) -> bool:
 
 func _start(level_id: String, solo: bool, extra: Dictionary = {}) -> void:
 	var b := BattleScreen.new()
-	b.configure(level_id, solo, Profile.battle_opts().merged(extra, true))
+	b.configure(level_id, solo, Profile.battle_opts(level_id).merged(extra, true))
 	b.exit_requested.connect(func(dest: String) -> void: _after_battle(dest, b, level_id, solo))
 	b.restart_requested.connect(func() -> void: _after_battle("restart", b, level_id, solo))
 	_set_screen(b)

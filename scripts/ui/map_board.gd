@@ -14,7 +14,8 @@ const TOP := 200.0
 
 ## Type de niveau → icône et couleur du médaillon.
 const KIND := {"Assaut": ["swords", "4fe3d2"], "Mini-boss": ["horns", "ff9b4a"], "Boss": ["skull", "ff6b6b"],
-	"Escorte": ["flag", "6fdccf"], "Purification": ["purifier", "6fe39a"], "Siège": ["tower", "b07cff"]}
+	"Escorte": ["flag", "6fdccf"], "Purification": ["purifier", "6fe39a"], "Siège": ["tower", "b07cff"],
+	"Secret": ["star_fill", "f2c46b"]}
 
 ## Couleur d'emblème de chaque zone.
 const ZONE_COL := {1: "8fe08a", 2: "f2b84b", 3: "9cc4a2", 4: "a6dcff", 5: "f0d48a", 6: "ff7a3a", 7: "4aa8ff"}
@@ -279,13 +280,13 @@ func _seg_state(k: int) -> String:
 		return "done" if _cleared(ids.size() - 1) else "locked"
 	if _cleared(k) and (k == 0 or _cleared(k - 1)):
 		return "done"
-	if Profile.is_unlocked(str(ids[k])):
+	if Profile.map_open(str(ids[k])):
 		return "next"
 	return "locked"
 
 
 func _cleared(i: int) -> bool:
-	return i >= 0 and i < ids.size() and int(Profile.level_record(str(ids[i]))["clears"]) > 0
+	return i >= 0 and i < ids.size() and int(Profile.map_record(str(ids[i]))["clears"]) > 0
 
 
 # ---------------------------------------------------------------- terrain
@@ -571,7 +572,7 @@ func _place_props(w: float, h: float) -> void:
 		keep.append(Rect2(top.x + side * 150.0 - 70.0, top.y - 230.0, 140.0, 190.0))
 	# Le héros attend au prochain niveau : sa place reste libre aussi.
 	for i in range(_pts.size()):
-		if Profile.is_unlocked(str(ids[i])) and not _cleared(i):
+		if Profile.map_open(str(ids[i])) and not _cleared(i):
 			var hx := _pts[i].x + (-110.0 if _pts[i].x < w * 0.5 else 110.0)
 			keep.append(Rect2(hx - 50.0, _pts[i].y - 80.0, 100.0, 130.0))
 			break
@@ -619,7 +620,7 @@ func _build_medals() -> void:
 	var hero_i := -1
 	for i in range(ids.size()):
 		var id := str(ids[i])
-		if hero_i < 0 and Profile.is_unlocked(id) and not _cleared(i):
+		if hero_i < 0 and Profile.map_open(id) and not _cleared(i):
 			hero_i = i
 	for i in range(ids.size()):
 		var id := str(ids[i])
@@ -631,8 +632,8 @@ func _build_medals() -> void:
 		m.glyph = Icons.tex(str(k[0]), 96, 1.8)
 		m.col = Color(str(k[1]))
 		m.number = str(lv.get("number", ""))
-		m.stars = int(Profile.level_record(id)["stars"])
-		m.state = "done" if _cleared(i) else ("next" if Profile.is_unlocked(id) else "locked")
+		m.stars = int(Profile.map_record(id)["stars"])
+		m.state = "done" if _cleared(i) else ("next" if Profile.map_open(id) else "locked")
 		m.selected = id == selected
 		m.anim = _anim
 		var d := 120.0 if kind == "Boss" else (104.0 if kind == "Mini-boss" else 90.0)
@@ -707,7 +708,7 @@ func _build_fog(w: float) -> void:
 	_fog.clear()
 	var first := -1
 	for i in range(ids.size()):
-		if not Profile.is_unlocked(str(ids[i])):
+		if not Profile.map_open(str(ids[i])):
 			first = i
 			break
 	if first < 0:

@@ -91,6 +91,7 @@ var autoplay := false
 var solo := false
 var next_id := 1
 var enemy_mult := 1.0
+var power := 1.0 ## Cauchemar de zone : PV et attaque en plus (docs/design/50)
 var diff := 1.0 ## difficulté (Options) : vitesse et dégâts des ennemis, PV du Nexus et du boss
 var forge_power := 1.0 ## force des portails FORGE (×2 si les Portes des Pics ont été réactivées, choix 4-9)
 var wave_budget_mult := 1.0 ## taille des vagues (×0,85 si la forteresse a été scellée, choix 4-9)
@@ -318,6 +319,9 @@ func setup(level_data: Dictionary, party: Dictionary, seed_value: int, opts: Dic
 		# Le boss suit toute la hausse ; ses troupes, moitié moins (la difficulté vient de la furie et de l'arène).
 		enemy_mult *= sqrt(nightmare_k) * float((level["nightmare"] as Dictionary).get("enemy", 1.0))
 	diff = clampf(float(opts.get("difficulty", 1.0)), 0.25, 5.0)
+	# Cauchemars de zone : PV et attaque des ennemis, du boss et du Nexus (la vitesse reste celle d'Impossible).
+	power = clampf(float(opts.get("power", 1.0)), 1.0, 10.0)
+	enemy_mult *= power
 	objective = str(level.get("objective", "nexus"))
 	par_time = float(level.get("par_time", 150))
 	for i in range(GRID_W * GRID_H):
@@ -350,7 +354,7 @@ func setup(level_data: Dictionary, party: Dictionary, seed_value: int, opts: Dic
 func _setup_nexi() -> void:
 	if objective == "boss":
 		return
-	var hp := float((level.get("nexus", {}) as Dictionary).get("hp", 10000)) * OBJECTIVE_HP_MULT * diff
+	var hp := float((level.get("nexus", {}) as Dictionary).get("hp", 10000)) * OBJECTIVE_HP_MULT * diff * power
 	var spots: Array = level.get("nexi", [{"x": NEXUS_POS.x, "y": NEXUS_POS.y}])
 	for sp in spots:
 		nexi.append({"pos": Vector2(float(sp["x"]), float(sp["y"])), "hp": hp, "max": hp, "alive": true, "flash": 0.0, "wither": 0.0})
@@ -360,7 +364,7 @@ func _setup_objective() -> void:
 	if objective == "boss":
 		var bd: Dictionary = level["boss"]
 		boss = _make_unit(str(bd["kind"]), 1, Vector2(float(bd.get("x", 4.5)), float(bd.get("y", 14.4))))
-		boss.hp = float(bd["hp"]) * OBJECTIVE_HP_MULT * diff
+		boss.hp = float(bd["hp"]) * OBJECTIVE_HP_MULT * diff * power
 		if nightmare:
 			boss.hp *= nightmare_k * float((level["nightmare"] as Dictionary).get("hp", 1.5))
 		boss.max_hp = boss.hp
