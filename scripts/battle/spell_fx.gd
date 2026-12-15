@@ -106,6 +106,8 @@ func handle(e: Dictionary) -> bool:
 			_line_fx.append({"kind": "shock", "pos": r.get_center(), "r": r.size.x * 0.5, "age": 0.0, "dur": 0.5, "color": Color("eaf4fb")})
 		"trap":
 			_explosion(e, col)
+		"grave_rally":
+			_line_fx.append({"kind": "grave_rally", "pos": e["pos"], "r": e["r"], "age": 0.0, "dur": e["dur"], "color": col})
 		"rally":
 			_line_fx.append({"kind": "shock", "pos": e.get("from", e["pos"]), "r": 2.5, "age": 0.0, "dur": 0.6, "color": col})
 		"storm":
@@ -795,6 +797,20 @@ func collect(lines: Array, points: Array) -> void:
 				var rr := float(lf["r"]) * (0.25 + 0.95 * (1.0 - pow(1.0 - k, 2.0)))
 				_thick_ring(lines, lf["pos"], rr, Color(col, 1.0 - k), 0.08)
 				_ring(lines, lf["pos"], rr * 0.62, Color(col.lerp(Color.WHITE, 0.4), (1.0 - k) * 0.7), 0.08)
+			"grave_rally":
+				var pos: Vector2 = lf["pos"]
+				var fade := clampf((dur - age) / 0.4, 0.0, 1.0)
+				var ink := Color(col.lerp(Color.WHITE, 0.28), fade)
+				_dashed_ring(lines, pos, float(lf["r"]), Color(col, fade * 0.45), age * 0.5, 0.07)
+				_thick_ring(lines, pos, 0.7, ink, 0.09)
+				var top := w3(pos, 1.48)
+				var bottom := w3(pos, 0.90)
+				var fly := Vector3(0.68, 0.0, sin(age * 5.0) * 0.1)
+				lines.append([w3(pos, 0.09), top, ink])
+				lines.append([top, top + fly, ink])
+				lines.append([top + fly, bottom + fly * 0.78, ink])
+				lines.append([bottom + fly * 0.78, bottom, ink])
+				lines.append([top + fly * 0.24, bottom + fly * 0.6, ink])
 			"zone":
 				var fade := minf(1.0, age / 0.25) * clampf((dur - age) / 0.3, 0.0, 1.0)
 				_dashed_ring(lines, lf["pos"], float(lf["r"]), Color(col, 0.8 * fade), t * 0.8, 0.07)
