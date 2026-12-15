@@ -4,6 +4,9 @@ extends RefCounted
 ## pas fixe de 30 Hz, déterministe pour une graine donnée. Utilisée par l'écran
 ## de combat et par le simulateur sans affichage (tools/sim_cli.gd).
 
+const GRAVE_RALLY_KINDS := ["familiar_necro", "skeleton", "skeleton_archer", "ghoul", "wraith",
+	"bone_golem", "death_knight", "lich", "abomination", "champion_bone"]
+
 const W := 9.0
 const H := 16.0
 const TICK := 1.0 / 30.0
@@ -1091,6 +1094,10 @@ func _move_units() -> void:
 		if sf <= 0.0:
 			continue
 		sf *= _slide(u) * _water(u)
+		if u.grave_rally_until > time:
+			u.pos = u.pos.move_toward(u.grave_rally_target, u.speed * sf * TICK)
+			u.edge_t = 0.0
+			continue
 		if u.pos.y > HOMING_Y:
 			var tp := _end_target(u)
 			if u.pos.y >= tp.y:
@@ -3017,6 +3024,20 @@ func _apply_spell(c: Caster, sp: Dictionary, at: Vector2) -> bool:
 				burst["radius"] = zr
 				_resolve_aoe(c, burst, at)
 			terrain.on_impact(c, sp, at, zr, float(sp.get("dps", 0)) * c.atk_mult * 2.0)
+			return true
+		"grave_rally":
+			var center := at.clamp(Vector2(0.2, BARRIER_Y + 0.2), Vector2(W - 0.2, H - 0.5))
+			var radius := float(sp["radius"])
+			var duration := float(sp["dur"])
+			for u in allies:
+				if not u.alive or u.owner_idx != c.idx or u.shot != "" or u.role == "escort" or u.kind not in GRAVE_RALLY_KINDS:
+					continue
+				var offset := u.pos - center
+				if offset.length_squared() <= radius * radius:
+					# Garde un peu d'écart entre les unités au lieu de les empiler sur le mât.
+					u.grave_rally_target = (center + offset * 0.23).clamp(Vector2(0.2, BARRIER_Y + 0.2), Vector2(W - 0.2, H - 0.2))
+					u.grave_rally_until = time + duration
+			_event({"t": "grave_rally", "pos": center, "r": radius, "dur": duration, "color": col})
 			return true
 		"rally":
 			# Renfort (Cor de chasse, Œil d'aigle…) : les invocations frappent plus fort, plus vite, plus juste.

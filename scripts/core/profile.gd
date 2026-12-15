@@ -1660,6 +1660,8 @@ static func spell_power(id: String) -> int:
 			p = float(sp.get("damage", 20)) * float(area.call(float(sp.get("radius", 2.0)))) + float(sp.get("push", 2.0)) * 20.0
 		"barrier_heal", "barrier_shield":
 			p = float(sp.get("amount", 15)) * 12.0
+		"grave_rally":
+			p = float(sp.get("dur", 0.0)) * 16.0
 		"rally":
 			p = _rally_power(sp)
 		"harvest":
