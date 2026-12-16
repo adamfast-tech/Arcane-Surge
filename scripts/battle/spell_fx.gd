@@ -574,8 +574,8 @@ func _grave_rally(e: Dictionary, col: Color) -> void:
 	add_child(banner)
 	_nodes.append({"kind": "grave_banner", "node": banner, "age": 0.0, "dur": dur})
 	_line_fx.append({"kind": "grave_rally", "pos": pos, "r": e["r"], "age": 0.0, "dur": dur, "color": col})
-	_line_fx.append({"kind": "shock", "pos": pos, "r": 1.45, "age": 0.0, "dur": 0.58, "color": col})
-	_burst(w3(pos, 0.22), 20, [Color("f8e2ff"), col, Color(col, 0.0)], 3.0, 0.105, 0.85, -1.2, 65.0)
+	_burst(w3(pos, 0.16), 32, [Color("fff0df"), Color("d8a4ff"), Color("732dbe"), Color(col, 0.0)], 3.8, 0.095, 0.95, -2.0, 68.0)
+	_light(w3(pos, 0.75), col, 2.4, 1.25, 0.48)
 
 
 func _flash(p: Vector3, size: float, col: Color, dur: float) -> void:
@@ -774,9 +774,10 @@ func _process(delta: float) -> void:
 			"grave_banner":
 				var banner := node as Sprite3D
 				banner.texture = _grave_banner()[int(age * 8.0) % 4]
-				var rise := smoothstep(0.0, 0.24, age)
+				var rise := 1.0 - pow(1.0 - smoothstep(0.06, 0.36, age), 3.0)
+				var lift := sin(smoothstep(0.12, 0.44, age) * PI) * 0.14
 				var sink := smoothstep(0.0, 0.44, dur - age)
-				banner.scale.y = maxf(0.01, rise * sink)
+				banner.scale.y = maxf(0.01, (rise + lift) * sink)
 			"root":
 				node.visible = age >= 0.0
 				var g := clampf(age / float(f["grow"]), 0.0, 1.0)
@@ -866,19 +867,7 @@ func collect(lines: Array, points: Array) -> void:
 				_thick_ring(lines, lf["pos"], rr, Color(col, 1.0 - k), 0.08)
 				_ring(lines, lf["pos"], rr * 0.62, Color(col.lerp(Color.WHITE, 0.4), (1.0 - k) * 0.7), 0.08)
 			"grave_rally":
-				var pos: Vector2 = lf["pos"]
-				var fade := clampf((dur - age) / 0.4, 0.0, 1.0)
-				var ink := Color(col.lerp(Color.WHITE, 0.28), fade)
-				_dashed_ring(lines, pos, float(lf["r"]), Color(col, fade * 0.45), age * 0.5, 0.07)
-				_thick_ring(lines, pos, 0.7, ink, 0.09)
-				_ring(lines, pos, 0.85, Color(col.darkened(0.42), fade * 0.72), 0.08)
-				for mote in range(8):
-					var phase := fposmod(age * (0.52 + (mote % 3) * 0.12) + mote * 0.37, 1.0)
-					var angle := mote * TAU / 8.0 + age * 0.83
-					var orbit := Vector2.from_angle(angle) * lerpf(0.94, 0.38, phase)
-					var p := w3(pos + orbit, lerpf(0.14, 1.8, phase))
-					var spark := Color(col.lerp(Color.WHITE, 0.42), sin(phase * PI) * fade)
-					lines.append([p, p + Vector3(0.02, 0.11, 0.0), spark])
+				_grave_rally_lines(lines, lf, age, dur, col)
 			"zone":
 				var fade := minf(1.0, age / 0.25) * clampf((dur - age) / 0.3, 0.0, 1.0)
 				_dashed_ring(lines, lf["pos"], float(lf["r"]), Color(col, 0.8 * fade), t * 0.8, 0.07)
@@ -954,6 +943,41 @@ func _wind_lines(lines: Array, lf: Dictionary, age: float, dur: float) -> void:
 		var h := 0.25 + 0.12 * float(i % 4)
 		var wob := 0.06 * sin(t * 6.0 + float(i))
 		lines.append([w3(Vector2(x, y + wob), h), w3(Vector2(x - dir * length, y + wob), h), Color(col, alpha)])
+
+
+## L'impact fend le sol, puis le sceau reste lisible sous l'étendard.
+func _grave_rally_lines(lines: Array, fx: Dictionary, age: float, dur: float, col: Color) -> void:
+	var center: Vector2 = fx["pos"]
+	var fade := smoothstep(0.0, 0.46, dur - age)
+	var opening := smoothstep(0.0, 0.24, age)
+	var core := Color("f5d6ff")
+	var edge := Color("753fc5")
+	_dashed_ring(lines, center, float(fx["r"]), Color(col, fade * opening * 0.38), age * 0.36, 0.07)
+	_ring(lines, center, 0.85, Color(edge, fade * opening), 0.09)
+	_ring(lines, center, 0.69, Color(core, fade * opening * 0.86), 0.09)
+	var shock := clampf((age - 0.12) / 0.68, 0.0, 1.0)
+	if age >= 0.12 and shock < 1.0:
+		_ring(lines, center, lerpf(0.22, 1.85, 1.0 - pow(1.0 - shock, 2.0)), Color(core, 0.95 * (1.0 - shock)), 0.11)
+	for spoke in range(6):
+		var angle := spoke * TAU / 6.0 + PI / 12.0
+		var forward := Vector2.from_angle(angle)
+		var side := forward.orthogonal()
+		var notch := center + forward * 1.12
+		var rune := Color(core.lerp(col, 0.38), fade * opening * (0.72 + 0.22 * sin(age * 5.0 - spoke)))
+		lines.append([w3(notch - side * 0.13, 0.08), w3(notch + forward * 0.16, 0.08), rune])
+		lines.append([w3(notch + forward * 0.16, 0.08), w3(notch + side * 0.13, 0.08), rune])
+		if age < 1.15:
+			var crack := Color(core.lerp(edge, 0.45), fade * (1.0 - smoothstep(0.28, 1.15, age)))
+			var joint := center + (forward * 0.5 + side * (0.17 if spoke % 2 == 0 else -0.17)) * opening
+			lines.append([w3(center + forward * 0.12, 0.08), w3(joint, 0.08), crack])
+			lines.append([w3(joint, 0.08), w3(center + forward * (1.02 + (spoke % 3) * 0.2) * opening, 0.08), crack])
+	for mote in range(12):
+		var phase := fposmod(age * (0.48 + (mote % 3) * 0.1) + mote * 0.37, 1.0)
+		var angle := mote * TAU / 12.0 + age * 1.2
+		var orbit := Vector2.from_angle(angle) * lerpf(1.15, 0.35, phase)
+		var p := w3(center + orbit, lerpf(0.12, 2.15, phase))
+		var spark := Color(core.lerp(col, float(mote % 3) * 0.35), sin(phase * PI) * fade)
+		lines.append([p, p + Vector3(0.025, 0.13, 0.0), spark])
 
 
 func _ring(lines: Array, center: Vector2, r: float, col: Color, h: float) -> void:
