@@ -11,6 +11,7 @@ const MAX_LIGHTS := 10 ## lueurs d'effets allumées en même temps, au plus
 
 var t := 0.0
 var _nodes: Array[Dictionary] = []
+static var _grave_banner_frames: Array[Texture2D] = []
 var _line_fx: Array[Dictionary] = []
 var _pmesh: Dictionary = {}
 var _lights := 0 ## lueurs d'effets allumées
@@ -107,7 +108,7 @@ func handle(e: Dictionary) -> bool:
 		"trap":
 			_explosion(e, col)
 		"grave_rally":
-			_line_fx.append({"kind": "grave_rally", "pos": e["pos"], "r": e["r"], "age": 0.0, "dur": e["dur"], "color": col})
+			_grave_rally(e, col)
 		"rally":
 			_line_fx.append({"kind": "shock", "pos": e.get("from", e["pos"]), "r": 2.5, "age": 0.0, "dur": 0.6, "color": col})
 		"storm":
@@ -516,6 +517,65 @@ func _pillar(base: Vector3, col: Color, height: float, dur: float, width: float)
 	_light(base + Vector3(0, 1.2, 0), col, 3.5, 2.0, dur)
 
 
+## Étendard en pixels : le mât reste fixe, les plis se décalent près de la pointe.
+static func _grave_banner() -> Array[Texture2D]:
+	if not _grave_banner_frames.is_empty():
+		return _grave_banner_frames
+	var palette := {
+		"x": Color("21152f"), "m": Color("755d7d"), "M": Color("d0adbc"),
+		"d": Color("34214f"), "p": Color("66348c"), "v": Color("9954ce"),
+		"l": Color("cf87ff"), "g": Color("f6dfff"),
+	}
+	var rows := [
+		"  x", " xgx", " xMx", "xMlMx", " xMx",
+		" xMxxxxxxxxxxxxxxxxxx",
+		" xMxlvvvvlllvvvvvvlx",
+		" xMxvpppvvdvppppvlx",
+		" xMxvpppvdldpppvlx",
+		" xMxvpdpdldldpvlx",
+		" xMxvpdplggglpvx",
+		" xMxvpdpdgggdpvlx",
+		" xMxvpdpdgxgdpvvlx",
+		" xMxvpdpdgggdpvvvlx",
+		" xMxvppppdldpppvvlx",
+		" xMxvpppvdddpvvvlx",
+		" xMxlvvvvvlxxvvlx",
+		" xMxxxxxxxx  xvx",
+		" xmx          x",
+		" xMx", " xmx", " xmx", " xMx", " xmx", " xmx", " xMx",
+		" xmx", " xmx", " xMx", " xmmx", "xxxxx",
+	]
+	for frame in range(4):
+		var img := Image.create_empty(24, rows.size(), false, Image.FORMAT_RGBA8)
+		for y in range(rows.size()):
+			for x in range(rows[y].length()):
+				var pixel: String = rows[y][x]
+				if palette.has(pixel):
+					var dy := roundi(sin(float(frame) * PI * 0.5 + x * 0.23) * clampf((x - 7) * 0.10, 0.0, 1.5))
+					img.set_pixel(x, y + dy, palette[pixel])
+		_grave_banner_frames.append(ImageTexture.create_from_image(img))
+	return _grave_banner_frames
+
+
+func _grave_rally(e: Dictionary, col: Color) -> void:
+	var pos: Vector2 = e["pos"]
+	var dur := float(e["dur"])
+	var banner := Sprite3D.new()
+	banner.texture = _grave_banner()[0]
+	banner.pixel_size = TEXEL * 1.45
+	banner.offset = Vector2(9, 15)
+	banner.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	banner.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	banner.shaded = false
+	banner.position = w3(pos, 0.08)
+	banner.scale.y = 0.01
+	add_child(banner)
+	_nodes.append({"kind": "grave_banner", "node": banner, "age": 0.0, "dur": dur})
+	_line_fx.append({"kind": "grave_rally", "pos": pos, "r": e["r"], "age": 0.0, "dur": dur, "color": col})
+	_line_fx.append({"kind": "shock", "pos": pos, "r": 1.45, "age": 0.0, "dur": 0.58, "color": col})
+	_burst(w3(pos, 0.22), 20, [Color("f8e2ff"), col, Color(col, 0.0)], 3.0, 0.105, 0.85, -1.2, 65.0)
+
+
 func _flash(p: Vector3, size: float, col: Color, dur: float) -> void:
 	var mi := MeshInstance3D.new()
 	var q := QuadMesh.new()
@@ -709,6 +769,11 @@ func _process(delta: float) -> void:
 				(f["mat"] as StandardMaterial3D).albedo_color = Color(f["col"], float((f["col"] as Color).a) * (1.0 - k))
 			"scorch":
 				(f["mat"] as StandardMaterial3D).albedo_color = Color(1, 1, 1, clampf((1.0 - k) * 1.6, 0.0, 1.0))
+			"grave_banner":
+				var banner := node as Sprite3D
+				banner.texture = _grave_banner()[int(age * 8.0) % 4]
+				banner.scale.y = maxf(0.01, smoothstep(0.0, 0.24, age))
+				banner.modulate.a = clampf((dur - age) / 0.44, 0.0, 1.0)
 			"root":
 				node.visible = age >= 0.0
 				var g := clampf(age / float(f["grow"]), 0.0, 1.0)
@@ -803,14 +868,14 @@ func collect(lines: Array, points: Array) -> void:
 				var ink := Color(col.lerp(Color.WHITE, 0.28), fade)
 				_dashed_ring(lines, pos, float(lf["r"]), Color(col, fade * 0.45), age * 0.5, 0.07)
 				_thick_ring(lines, pos, 0.7, ink, 0.09)
-				var top := w3(pos, 1.48)
-				var bottom := w3(pos, 0.90)
-				var fly := Vector3(0.68, 0.0, sin(age * 5.0) * 0.1)
-				lines.append([w3(pos, 0.09), top, ink])
-				lines.append([top, top + fly, ink])
-				lines.append([top + fly, bottom + fly * 0.78, ink])
-				lines.append([bottom + fly * 0.78, bottom, ink])
-				lines.append([top + fly * 0.24, bottom + fly * 0.6, ink])
+				_ring(lines, pos, 0.85, Color(col.darkened(0.42), fade * 0.72), 0.08)
+				for mote in range(8):
+					var phase := fposmod(age * (0.52 + (mote % 3) * 0.12) + mote * 0.37, 1.0)
+					var angle := mote * TAU / 8.0 + age * 0.83
+					var orbit := Vector2.from_angle(angle) * lerpf(0.94, 0.38, phase)
+					var p := w3(pos + orbit, lerpf(0.14, 1.8, phase))
+					var spark := Color(col.lerp(Color.WHITE, 0.42), sin(phase * PI) * fade)
+					lines.append([p, p + Vector3(0.02, 0.11, 0.0), spark])
 			"zone":
 				var fade := minf(1.0, age / 0.25) * clampf((dur - age) / 0.3, 0.0, 1.0)
 				_dashed_ring(lines, lf["pos"], float(lf["r"]), Color(col, 0.8 * fade), t * 0.8, 0.07)
