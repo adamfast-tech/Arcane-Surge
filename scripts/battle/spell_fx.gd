@@ -567,6 +567,8 @@ func _grave_rally(e: Dictionary, col: Color) -> void:
 	banner.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 	banner.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	banner.shaded = false
+	# Seuls les pixels visibles du mât et du tissu masquent les effets au sol.
+	banner.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	banner.position = w3(pos, 0.08)
 	banner.scale.y = 0.01
 	add_child(banner)
@@ -772,8 +774,9 @@ func _process(delta: float) -> void:
 			"grave_banner":
 				var banner := node as Sprite3D
 				banner.texture = _grave_banner()[int(age * 8.0) % 4]
-				banner.scale.y = maxf(0.01, smoothstep(0.0, 0.24, age))
-				banner.modulate.a = clampf((dur - age) / 0.44, 0.0, 1.0)
+				var rise := smoothstep(0.0, 0.24, age)
+				var sink := smoothstep(0.0, 0.44, dur - age)
+				banner.scale.y = maxf(0.01, rise * sink)
 			"root":
 				node.visible = age >= 0.0
 				var g := clampf(age / float(f["grow"]), 0.0, 1.0)
