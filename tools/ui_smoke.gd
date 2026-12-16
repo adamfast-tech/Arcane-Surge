@@ -49,7 +49,7 @@ const RECIPE_LAYERS := ["rain", "drop", "rise", "ring", "orbit", "fling", "flutt
 const RANK_COUNTS := {"novice": 9, "intermediaire": 9, "apprenti": 9, "mage": 9, "maitre": 8, "archimage": 8, "interdit": 8}
 
 
-const GRIMOIRES := ["archer", "epeiste", "clerc", "necromancien", "chevalier", "berserker"] ## classes dont le grimoire est écrit (60 techniques chacune)
+const GRIMOIRES := ["archer", "epeiste", "clerc", "necromancien", "chevalier", "berserker"] ## classes dont le grimoire est écrit (au moins 60 techniques chacune)
 
 
 func _grimoire_ok() -> bool:
@@ -96,8 +96,9 @@ func _grimoire_class_ok(cls: String, recipes: Dictionary, errs: Array[String]) -
 			errs.append("%s : icône illisible" % id)
 		if Profile.spell_price(id) < Profile.SPELL_PRICE_MIN:
 			errs.append("%s : prix" % id)
+	# Au moins le nombre de départ par rang : on peut ajouter des techniques (ex. Ralliement des tombes), pas en retirer.
 	for r in RANK_COUNTS.keys():
-		if int(ranks.get(r, 0)) != int(RANK_COUNTS[r]):
+		if int(ranks.get(r, 0)) < int(RANK_COUNTS[r]):
 			errs.append("rang %s : %d techniques" % [r, int(ranks.get(r, 0))])
 	if discs.size() != 8 or Profile.disciplines(cls).size() != 8:
 		errs.append("%s, disciplines : %d" % [cls, discs.size()])
