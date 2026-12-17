@@ -212,6 +212,8 @@ func ring3(lines: Array, c: Vector2, r: float, col: Color, h: float) -> void:
 
 func animate(f: Dictionary, age: float, k: float, node: Node3D) -> void:
 	match str(f["kind"]):
+		"plant":
+			SpellRecipe.animate_plant(node, age, float(f["dur"]))
 		"mover":
 			if age < 0.0:
 				node.visible = false
@@ -668,10 +670,6 @@ func _glyph(lines: Array, lf: Dictionary, col: Color, k: float, fade: float, t: 
 
 func s_boule_de_feu(_ph: String, _e: Dictionary) -> bool:
 	return false # référence : boule de feu et explosion génériques
-
-
-func s_ralliement_tombes(_ph: String, _e: Dictionary) -> bool:
-	return false # animation dédiée : étendard spectral de SpellFx._grave_rally (événement « grave_rally »)
 
 
 func s_etincelle(ph: String, e: Dictionary) -> bool:

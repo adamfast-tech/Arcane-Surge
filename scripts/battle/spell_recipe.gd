@@ -17,7 +17,7 @@ var _rng := RandomNumberGenerator.new()
 
 const PHASE_KEY := {"spell": "cast", "explosion": "hit", "wave": "hit", "ring": "hit", "rally": "hit", "shield": "hit",
 	"trap": "trap", "ground": "set", "puff": "pop", "column": "col", "lightning": "chain", "pillar": "pure", "wall": "hit", "quake": "hit",
-	"rain": "zone", "roots": "zone", "vortex": "zone", "blaze": "zone", "storm": "zone", "zonefx": "zone"}
+	"grave_rally": "zone", "rain": "zone", "roots": "zone", "vortex": "zone", "blaze": "zone", "storm": "zone", "zonefx": "zone"}
 
 
 func _init(owner: SpellSig) -> void:
@@ -173,6 +173,8 @@ func _layer(spec: String, ctx: Dictionary) -> void:
 				var top := SpellSig.w3(q + (Vector2(-0.7, -1.3) if kind == "rain" else Vector2.ZERO), 4.4 if kind == "rain" else 6.0)
 				sig.mover(FxArt.sprite(a1, col, 0), top, SpellSig.w3(q, 0.15), 0.28 if kind == "rain" else 0.22,
 					{"scale": 1.4 if kind == "rain" else 1.9, "delay": spread * float(i) / float(maxi(1, n)), "linger": 0.5})
+		"plant":
+			_plant(a1, col, pos, dur, float(a2) if a2 != "" else 1.5, float(p[3]) if p.size() > 3 else -1.0)
 		"rise":
 			for i in range(n):
 				sig.riser(FxArt.sprite(a1, col, 0), _spot(ctx), _rng.randf_range(1.3, 2.0), dur if zone else 1.0, _rng.randf() * 0.25)
@@ -225,14 +227,15 @@ func _layer(spec: String, ctx: Dictionary) -> void:
 		"glyph":
 			sig.line("glyph", {"pos": pos, "r": r, "shape": a1, "spin": 1.4 if a2 == "" else float(a2), "dur": dur + 0.2, "color": col})
 		"glyph2":
-			sig.line("glyph", {"pos": pos, "r": r * 0.6, "shape": a1, "spin": -2.0, "dur": dur + 0.2, "color": c2, "h": 0.1})
+			sig.line("glyph", {"pos": pos, "r": r * (0.6 if a2 == "" else float(a2)), "shape": a1, "spin": -2.0, "dur": dur + 0.2, "color": c2, "h": 0.1})
 		"hglyph":
 			# Glyphe en l'air, au-dessus de la cible.
 			sig.line("glyph", {"pos": pos, "r": r * 0.7, "shape": a1, "spin": 1.0, "dur": dur + 0.2, "color": c2, "h": 2.2})
 		"rays":
 			sig.line("rays", {"pos": pos, "r": r * 1.2, "n": n, "dur": 0.6, "color": col, "rot": _rng.randf() * TAU})
 		"cracks":
-			sig.line("cracks", {"pos": pos, "r": r, "n": n, "dur": maxf(dur, 1.0), "color": col, "seed": _rng.randi() % 99})
+			sig.line("cracks", {"pos": pos, "r": r * (float(p[3]) if p.size() > 3 else 1.0), "n": int(a1) if a1.is_valid_int() else n,
+				"dur": float(a2) if a2 != "" else maxf(dur, 1.0), "color": col, "seed": _rng.randi() % 99})
 		"vring":
 			for i in range(n):
 				sig.line("vring", {"pos": pos, "h": 0.4 + 0.5 * float(i), "r": r * (0.7 - 0.12 * float(i)), "dur": 0.6, "age": -0.07 * float(i), "color": col if i % 2 == 0 else c2, "r0": 0.2})
@@ -329,6 +332,27 @@ func _layer(spec: String, ctx: Dictionary) -> void:
 				sub["r"] = 0.5
 				sub.erase("pts")
 				_layer(":".join(p.slice(1)), sub)
+
+
+## Pose un sprite ancré au sol. Échelle et axe horizontal facultatifs (en pixels du sprite).
+func _plant(name: String, col: Color, pos: Vector2, dur: float, scale: float, anchor_x: float) -> void:
+	var tex := FxArt.sprite(name, col)
+	var spr := sig.sprite3(tex, scale)
+	spr.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	var half_width := tex.get_width() * 0.5
+	spr.offset = Vector2(half_width - anchor_x if anchor_x >= 0.0 else 0.0, tex.get_height() * 0.5)
+	spr.position = SpellSig.w3(pos, 0.08)
+	spr.scale.y = 0.01
+	fx.add_child(spr)
+	fx._nodes.append({"kind": "plant", "node": spr, "age": 0.0, "dur": dur})
+
+
+static func animate_plant(node: Node3D, age: float, dur: float) -> void:
+	var entrance := minf(0.36, dur * 0.35)
+	var exit := minf(0.44, dur * 0.35)
+	var rise := 1.0 - pow(1.0 - smoothstep(0.0, entrance, age), 3.0)
+	var sink := smoothstep(0.0, exit, dur - age)
+	node.scale = Vector3(1.0 + 0.045 * sin(age * 8.0), maxf(0.01, rise * sink), 1.0)
 
 
 ## Traits propres aux recettes (appelés par SpellSig.draw).

@@ -2967,6 +2967,36 @@ func cast_spell(c: Caster, id: String, at: Vector2) -> bool:
 	return true
 
 
+## Réserve des places distinctes, même lorsque l'étendard est posé près d'un bord.
+func _place_grave_formation(units: Array[Unit], center: Vector2, duration: float) -> void:
+	if units.is_empty():
+		return
+	const GAP := 0.66
+	const ROW := GAP * sqrt(3.0) * 0.5
+	var slots: Array[Vector2] = []
+	for row in range(-ceili(H / ROW), ceili(H / ROW) + 1):
+		var y := center.y + row * ROW
+		if y < BARRIER_Y + 0.2 or y > H - 0.2:
+			continue
+		for col in range(-ceili(W / GAP), ceili(W / GAP) + 1):
+			var x := center.x + (float(col) + posmod(row, 2) * 0.5) * GAP
+			var slot := Vector2(x, y)
+			if x >= 0.2 and x <= W - 0.2 and slot.distance_squared_to(center) >= 0.35:
+				slots.append(slot)
+	slots.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.distance_squared_to(center) < b.distance_squared_to(center))
+	slots.resize(mini(slots.size(), units.size()))
+	for u in units:
+		if slots.is_empty():
+			break
+		var closest := 0
+		for i in range(1, slots.size()):
+			if u.pos.distance_squared_to(slots[i]) < u.pos.distance_squared_to(slots[closest]):
+				closest = i
+		u.grave_rally_target = slots[closest]
+		u.grave_rally_until = time + duration
+		slots.remove_at(closest)
+
+
 func _apply_spell(c: Caster, sp: Dictionary, at: Vector2) -> bool:
 	var col := str(sp.get("color", "FFFFFF"))
 	var from := Vector2(c.x, CASTER_Y + 0.3)
@@ -3033,14 +3063,13 @@ func _apply_spell(c: Caster, sp: Dictionary, at: Vector2) -> bool:
 			var center := at.clamp(Vector2(0.2, BARRIER_Y + 0.2), Vector2(W - 0.2, H - 0.5))
 			var radius := float(sp["radius"])
 			var duration := float(sp["dur"])
+			var rallied: Array[Unit] = []
 			for u in allies:
 				if not u.alive or u.owner_idx != c.idx or u.shot != "" or u.role == "escort" or u.kind not in GRAVE_RALLY_KINDS:
 					continue
-				var offset := u.pos - center
-				if offset.length_squared() <= radius * radius:
-					# Garde un peu d'écart entre les unités au lieu de les empiler sur le mât.
-					u.grave_rally_target = (center + offset * 0.23).clamp(Vector2(0.2, BARRIER_Y + 0.2), Vector2(W - 0.2, H - 0.2))
-					u.grave_rally_until = time + duration
+				if u.pos.distance_squared_to(center) <= radius * radius:
+					rallied.append(u)
+			_place_grave_formation(rallied, center, duration)
 			_event({"t": "grave_rally", "pos": center, "r": radius, "dur": duration, "color": col})
 			return true
 		"rally":

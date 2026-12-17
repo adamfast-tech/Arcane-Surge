@@ -407,6 +407,13 @@ const SPRITES := {
 	"candle": ["..y..", ".yWy.", "..y..", ".KbK.", ".KbK.", ".KbK.", ".KbK.", "KKbKK", "KKKKK"],
 	"wing": ["......KK", "....KKLK", "..KKLLWK", ".KLLLWLK", "KLLLWLK.", "KLLWLK..", ".KLLK...", "..KLK...", "...K...."],
 	# Grimoire du Nécromancien.
+	"grave_banner": ["..K", ".KWK", ".KLK", "KLLLK", ".KLK",
+		".KLKKKKKKKKKKKKKKKKKK", ".KLKLCCCCLLLCCCCCCLK", ".KLKCDDDCCKCDDDDCLK", ".KLKCDDDCKLKDDDCLK", ".KLKCDKDKLKLKDCLK",
+		".KLKCDKDLWWWLDCK", ".KLKCDKDKWWWKDCLK", ".KLKCDKDKWKWKDCCLK", ".KLKCDKDKWWWKDCCCLK", ".KLKCDDDDKLKDDDCCLK",
+		".KLKCDDDCKKKDCCCLK", ".KLKLCCCCCLKKCCLK", ".KLKKKKKKKK..KCK", ".KDK..........K", ".KLK",
+		".KDK", ".KDK", ".KLK", ".KDK", ".KDK",
+		".KLK", ".KDK", ".KDK", ".KLK", ".KDDK",
+		"KKKKK"],
 	"coffin": ["..KKK..", ".KgGgK.", "KgGGGgK", "KgGhGgK", "KgGhGgK", ".KgGgK.", ".KgggK.", "..KKK.."],
 	"fly": ["K.K", ".K.", "KCK"],
 	"vial": [".KK.", ".KK.", "KLLK", "KCCK", "KCDK", ".KK."],

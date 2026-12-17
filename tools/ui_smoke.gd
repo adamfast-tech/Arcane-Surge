@@ -42,7 +42,7 @@ func _through_dialogues(pick: int = 0) -> int:
 ## Grimoires de classe (docs/design/29-grimoires-de-classe.md) : 60 techniques de l'Archer, 7 rangs,
 ## 8 disciplines ; recettes d'animation uniques et valides ; icônes ; achat réservé à la voie ; chaque
 ## technique se lance en combat ; Bibliothèque (onglet Classes, grimoire).
-const RECIPE_LAYERS := ["rain", "drop", "rise", "ring", "orbit", "fling", "flutter", "sweep", "twinkle", "paws", "allies", "allyburst",
+const RECIPE_LAYERS := ["rain", "drop", "rise", "plant", "ring", "orbit", "fling", "flutter", "sweep", "twinkle", "paws", "allies", "allyburst",
 	"glyph", "glyph2", "hglyph", "rays", "cracks", "vring", "swirl", "bubbles", "tide", "accretion", "tentacles", "sound", "crescent",
 	"slash", "arc", "crackle", "fireflies", "vines", "hexwall", "burst", "puffs", "dust", "flash", "orb", "fall", "pillar", "pillars",
 	"shock", "zone", "mist", "embers", "snow", "spores", "net", "moon", "thick", "streak", "rings", "hop", "links", "each"]
@@ -88,7 +88,7 @@ func _grimoire_class_ok(cls: String, recipes: Dictionary, errs: Array[String]) -
 				if not RECIPE_LAYERS.has(kind):
 					errs.append("%s : couche inconnue %s" % [id, layer])
 				var a1 := bits[1] if bits.size() > 1 else ""
-				if kind in ["rain", "drop", "rise", "ring", "orbit", "fling", "flutter", "sweep", "allies", "streak", "hop"] and not FxArt.SPRITES.has(a1):
+				if kind in ["rain", "drop", "rise", "plant", "ring", "orbit", "fling", "flutter", "sweep", "allies", "streak", "hop"] and not FxArt.SPRITES.has(a1):
 					errs.append("%s : sprite inconnu %s" % [id, layer])
 		if v.has("shot") and not FxArt.SPRITES.has(str((v["shot"] as Dictionary).get("sp", "arrow"))):
 			errs.append("%s : sprite de tir inconnu" % id)
