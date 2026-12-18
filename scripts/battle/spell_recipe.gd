@@ -278,7 +278,9 @@ func _layer(spec: String, ctx: Dictionary) -> void:
 		"fall":
 			sig.sphere(SpellSig.w3(pos + Vector2(-0.6, 0.4), 6.0), SpellSig.w3(pos, 0.4), float(a1) if a1 != "" else 0.7, Color(col, 0.85), 0.55, true)
 		"pillar":
-			fx._pillar(SpellSig.w3(pos), col, 6.0, maxf(0.8, minf(dur, 1.6)), maxf(0.8, r))
+			fx._pillar(SpellSig.w3(pos), col, 6.0, maxf(0.8, minf(dur, 1.6)), float(a1) if a1 != "" else maxf(0.8, r))
+		"glow": # lueur qui bat comme un cœur pendant tout l'effet (a1 = hauteur, a2 = battement)
+			fx._light(SpellSig.w3(pos, float(a1) if a1 != "" else 1.2), col.lerp(c2, 0.2), r * 2.0, 11.0, dur, float(a2) if a2 != "" else 6.0)
 		"pillars":
 			for i in range(n):
 				fx._pillar(SpellSig.w3(_spot(ctx)), col, 4.0, 0.7, 0.5)

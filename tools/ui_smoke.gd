@@ -44,7 +44,7 @@ func _through_dialogues(pick: int = 0) -> int:
 ## technique se lance en combat ; Bibliothèque (onglet Classes, grimoire).
 const RECIPE_LAYERS := ["rain", "drop", "rise", "plant", "ring", "orbit", "fling", "flutter", "sweep", "twinkle", "paws", "allies", "allyburst",
 	"glyph", "glyph2", "hglyph", "rays", "cracks", "vring", "swirl", "bubbles", "tide", "accretion", "tentacles", "sound", "crescent",
-	"slash", "arc", "crackle", "fireflies", "vines", "hexwall", "burst", "puffs", "dust", "flash", "orb", "fall", "pillar", "pillars",
+	"slash", "arc", "crackle", "fireflies", "vines", "hexwall", "burst", "puffs", "dust", "flash", "orb", "fall", "pillar", "pillars", "glow",
 	"shock", "zone", "mist", "embers", "snow", "spores", "net", "moon", "thick", "streak", "rings", "hop", "links", "each"]
 const RANK_COUNTS := {"novice": 9, "intermediaire": 9, "apprenti": 9, "mage": 9, "maitre": 8, "archimage": 8, "interdit": 8}
 

@@ -568,7 +568,7 @@ func _scorch(pos: Vector2, r: float, dur: float) -> void:
 	_nodes.append({"kind": "scorch", "node": mi, "mat": m, "age": 0.0, "dur": dur})
 
 
-func _light(p: Vector3, col: Color, reach: float, energy: float, dur: float) -> void:
+func _light(p: Vector3, col: Color, reach: float, energy: float, dur: float, pulse := 0.0) -> void:
 	# Au-delà de quelques lueurs à la fois (sorts enchaînés), une de plus ne se voit plus mais coûte à chaque objet.
 	if _lights >= MAX_LIGHTS:
 		return
@@ -579,7 +579,7 @@ func _light(p: Vector3, col: Color, reach: float, energy: float, dur: float) -> 
 	l.light_energy = energy
 	l.position = p
 	add_child(l)
-	_nodes.append({"kind": "light", "node": l, "age": 0.0, "dur": dur, "energy": energy})
+	_nodes.append({"kind": "light", "node": l, "age": 0.0, "dur": dur, "energy": energy, "pulse": pulse})
 
 
 func _burst(p: Vector3, amount: int, cols: Array, speed: float, size: float, life: float, gravity: float, spread: float) -> void:
@@ -717,7 +717,9 @@ func _process(delta: float) -> void:
 				node.scale = Vector3(maxf(0.05, wgrow * (1.0 - smoothstep(0.7, 1.0, k))), 1.0, 1.0)
 				(f["mat"] as StandardMaterial3D).albedo_color = Color(f["col"], 1.0 - k * k)
 			"light":
-				(node as OmniLight3D).light_energy = float(f["energy"]) * (1.0 - k) * minf(1.0, age / 0.05)
+				var pu := float(f["pulse"])
+				var fade := 1.0 - k if pu == 0.0 else clampf((1.0 - k) * 4.0, 0.0, 1.0) * (0.72 + 0.28 * sin(age * pu))
+				(node as OmniLight3D).light_energy = float(f["energy"]) * fade * minf(1.0, age / 0.05)
 			"emitter":
 				if age >= float(f["stop"]):
 					(node as CPUParticles3D).emitting = false
