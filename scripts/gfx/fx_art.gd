@@ -407,6 +407,17 @@ const SPRITES := {
 	"candle": ["..y..", ".yWy.", "..y..", ".KbK.", ".KbK.", ".KbK.", ".KbK.", "KKbKK", "KKKKK"],
 	"wing": ["......KK", "....KKLK", "..KKLLWK", ".KLLLWLK", "KLLLWLK.", "KLLWLK..", ".KLLK...", "..KLK...", "...K...."],
 	# Grimoire du Nécromancien.
+	"crypt_jaw": [
+		"......KKKKKKKKKKKKKKKKKK......",
+		"...KKKDDCCCCCCCCCCCCCCDDKKK...",
+		"..KDCCCLLLLLLLLLLLLLLLLCCCDK..",
+		".KCLLLWWLLWWLLWWLLWWLLWWLLLCK.",
+		"KCDCKWLLKWLLKWLLWKLLWKLLWKCDCK",
+		"KCL.KLLK.KLLK.KK.KLLK.KLLK.LCK",
+		"KLL..KLK..KLK....KLK..KLK..LLK",
+		".WK...K....K......K....K...KW.",
+		".K..........................K.",
+	],
 	"grave_banner": ["..K", ".KWK", ".KLK", "KLLLK", ".KLK",
 		".KLKKKKKKKKKKKKKKKKKK", ".KLKLCCCCLLLCCCCCCLK", ".KLKCDDDCCKCDDDDCLK", ".KLKCDDDCKLKDDDCLK", ".KLKCDKDKLKLKDCLK",
 		".KLKCDKDLWWWLDCK", ".KLKCDKDKWWWKDCLK", ".KLKCDKDKWKWKDCCLK", ".KLKCDKDKWWWKDCCCLK", ".KLKCDDDDKLKDDDCCLK",

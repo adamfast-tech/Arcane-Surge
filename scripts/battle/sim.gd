@@ -3006,7 +3006,11 @@ func _apply_spell(c: Caster, sp: Dictionary, at: Vector2) -> bool:
 			if delay > 0.0:
 				# Projectile (Boule de feu) ou chute (Météore) : l'impact suit l'animation.
 				pending_impacts.append({"t": delay, "c": c.idx, "sp": sp, "at": at})
-				_event({"t": str(sp.get("fx", "fireball")), "from": from, "to": at, "dur": delay, "r": float(sp.get("radius", 1.0)), "color": col,
+				var phase := str(sp.get("fx", "fireball"))
+				var radius := float(sp.get("radius", 1.0))
+				if phase == "ground":
+					radius *= 1.0 + _spell_mod(c, "radius.", sp)
+				_event({"t": phase, "from": from, "to": at, "pos": at, "dur": delay, "r": radius, "color": col,
 					"tint": bool(sp.get("tint", false))})
 				return true
 			_resolve_aoe(c, sp, at)

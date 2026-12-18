@@ -214,6 +214,8 @@ func animate(f: Dictionary, age: float, k: float, node: Node3D) -> void:
 	match str(f["kind"]):
 		"plant":
 			SpellRecipe.animate_plant(node, age, float(f["dur"]))
+		"snap":
+			SpellRecipe.animate_snap(node, age, float(f["windup"]))
 		"mover":
 			if age < 0.0:
 				node.visible = false

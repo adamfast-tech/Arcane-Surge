@@ -175,6 +175,8 @@ func _layer(spec: String, ctx: Dictionary) -> void:
 					{"scale": 1.4 if kind == "rain" else 1.9, "delay": spread * float(i) / float(maxi(1, n)), "linger": 0.5})
 		"plant":
 			_plant(a1, col, pos, dur, float(a2) if a2 != "" else 1.5, float(p[3]) if p.size() > 3 else -1.0)
+		"snap":
+			_snap(a1, c2, pos, r, maxf(0.1, float(ctx["e"].get("dur", dur))))
 		"rise":
 			for i in range(n):
 				sig.riser(FxArt.sprite(a1, col, 0), _spot(ctx), _rng.randf_range(1.3, 2.0), dur if zone else 1.0, _rng.randf() * 0.25)
@@ -355,6 +357,32 @@ static func animate_plant(node: Node3D, age: float, dur: float) -> void:
 	var rise := 1.0 - pow(1.0 - smoothstep(0.0, entrance, age), 3.0)
 	var sink := smoothstep(0.0, exit, dur - age)
 	node.scale = Vector3(1.0 + 0.045 * sin(age * 8.0), maxf(0.01, rise * sink), 1.0)
+
+
+## Deux demi-sprites s'ouvrent puis se ferment à la fin de la préparation.
+func _snap(name: String, col: Color, pos: Vector2, radius: float, windup: float) -> void:
+	var tex := FxArt.sprite(name, col)
+	var pair := Node3D.new()
+	pair.position = SpellSig.w3(pos, 1.35)
+	fx.add_child(pair)
+	for i in range(2):
+		var jaw := sig.sprite3(tex, radius * 2.0 / (tex.get_width() * SpellFx.TEXEL), true)
+		jaw.flip_v = i == 1
+		jaw.modulate.a = 0.0
+		pair.add_child(jaw)
+	fx._nodes.append({"kind": "snap", "node": pair, "age": 0.0, "dur": windup + 0.42, "windup": windup})
+
+
+static func animate_snap(node: Node3D, age: float, windup: float) -> void:
+	var opening := smoothstep(0.0, windup * 0.45, age)
+	var closing := smoothstep(windup * 0.76, windup, age)
+	var vanish := smoothstep(windup + 0.07, windup + 0.42, age)
+	for i in range(2):
+		var jaw := node.get_child(i) as Sprite3D
+		var height := float(jaw.texture.get_height())
+		var gap := height * (0.30 + 0.65 * opening) * (1.0 - closing)
+		jaw.offset.y = (height * 0.47 + gap) * (1.0 if i == 0 else -1.0)
+		jaw.modulate.a = opening * (1.0 - vanish)
 
 
 ## Traits propres aux recettes (appelés par SpellSig.draw).
