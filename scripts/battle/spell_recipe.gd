@@ -362,14 +362,19 @@ static func animate_plant(node: Node3D, age: float, dur: float) -> void:
 ## Deux demi-sprites s'ouvrent puis se ferment à la fin de la préparation.
 func _snap(name: String, col: Color, pos: Vector2, radius: float, windup: float) -> void:
 	var tex := FxArt.sprite(name, col)
+	var sprite_scale := radius * 2.0 / (tex.get_width() * SpellFx.TEXEL)
 	var pair := Node3D.new()
 	pair.position = SpellSig.w3(pos, 1.35)
 	fx.add_child(pair)
 	for i in range(2):
-		var jaw := sig.sprite3(tex, radius * 2.0 / (tex.get_width() * SpellFx.TEXEL), true)
+		var jaw := sig.sprite3(tex, sprite_scale, true)
 		jaw.flip_v = i == 1
 		jaw.modulate.a = 0.0
 		pair.add_child(jaw)
+	var glint := sig.sprite3(FxArt.sprite("spark", Color("B7FFF6")), sprite_scale, true)
+	glint.render_priority = 2
+	glint.visible = false
+	pair.add_child(glint)
 	fx._nodes.append({"kind": "snap", "node": pair, "age": 0.0, "dur": windup + 0.42, "windup": windup})
 
 
@@ -377,12 +382,22 @@ static func animate_snap(node: Node3D, age: float, windup: float) -> void:
 	var opening := smoothstep(0.0, windup * 0.45, age)
 	var closing := smoothstep(windup * 0.76, windup, age)
 	var vanish := smoothstep(windup + 0.07, windup + 0.42, age)
+	var impact_age := age - windup
+	var recovery := smoothstep(0.02, 0.15, impact_age)
+	var compression := 1.0 - recovery if closing >= 1.0 else 0.0
+	var tremor := 1.2 * compression * cos(TAU * 22.0 * impact_age)
 	for i in range(2):
 		var jaw := node.get_child(i) as Sprite3D
 		var height := float(jaw.texture.get_height())
 		var gap := height * (0.30 + 0.65 * opening) * (1.0 - closing)
-		jaw.offset.y = (height * 0.47 + gap) * (1.0 if i == 0 else -1.0)
+		jaw.offset = Vector2(tremor, (height * 0.47 + gap) * (1.0 if i == 0 else -1.0))
+		jaw.scale = Vector3(1.0 + 0.12 * compression, 1.0 - 0.28 * compression, 1.0)
 		jaw.modulate.a = opening * (1.0 - vanish)
+	var glint := node.get_child(2) as Sprite3D
+	glint.visible = compression > 0.0
+	glint.offset.x = tremor
+	glint.scale = Vector3(lerpf(1.25, 2.8, recovery), lerpf(0.9, 0.25, recovery), 1.0)
+	glint.modulate.a = compression * compression
 
 
 ## Traits propres aux recettes (appelés par SpellSig.draw).
