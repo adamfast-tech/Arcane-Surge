@@ -795,8 +795,9 @@ func collect(lines: Array, points: Array) -> void:
 		match str(lf["kind"]):
 			"shock":
 				var rr := float(lf["r"]) * (0.25 + 0.95 * (1.0 - pow(1.0 - k, 2.0)))
-				_thick_ring(lines, lf["pos"], rr, Color(col, 1.0 - k), 0.08)
-				_ring(lines, lf["pos"], rr * 0.62, Color(col.lerp(Color.WHITE, 0.4), (1.0 - k) * 0.7), 0.08)
+				var height := float(lf.get("h", 0.08))
+				_thick_ring(lines, lf["pos"], rr, Color(col, 1.0 - k), height)
+				_ring(lines, lf["pos"], rr * 0.62, Color(col.lerp(Color.WHITE, 0.4), (1.0 - k) * 0.7), height)
 			"zone":
 				var fade := minf(1.0, age / 0.25) * clampf((dur - age) / 0.3, 0.0, 1.0)
 				_dashed_ring(lines, lf["pos"], float(lf["r"]), Color(col, 0.8 * fade), t * 0.8, 0.07)

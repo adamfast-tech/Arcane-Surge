@@ -287,7 +287,8 @@ func _layer(spec: String, ctx: Dictionary) -> void:
 			for i in range(n):
 				fx._pillar(SpellSig.w3(_spot(ctx)), col, 4.0, 0.7, 0.5)
 		"shock":
-			fx._line_fx.append({"kind": "shock", "pos": pos, "r": r * 1.1, "age": 0.0, "dur": 0.5, "color": col})
+			sig.line("shock", {"pos": pos, "r": r * 1.1, "dur": 0.5, "color": col,
+				"h": float(a1) if a1 != "" else 0.08})
 		"zone":
 			sig.zone_ring(pos, r, col, dur)
 		"mist":
