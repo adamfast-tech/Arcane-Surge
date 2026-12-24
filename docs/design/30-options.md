@@ -77,6 +77,16 @@ Les PV des ennemis ne changent pas : la difficulté joue sur leur vitesse et leu
 | Ça va pas non !? | 0/2 |
 | Impossible | 0/1 |
 
+## Secousses et chocs
+
+À l'impact des sorts : écran qui tremble, zoom, voile de couleur et bref arrêt sur image (`Profile.feel_level`, voir `55-ressenti-des-sorts.md`).
+
+| Choix | Effet |
+|---|---|
+| **Forts** (par défaut) | Tout, selon la puissance du sort. |
+| **Doux** | Secousses et zoom à 45 %, voile et arrêt sur image à 60 %. |
+| **Coupés** | L'écran ne bouge plus et ne s'arrête plus. Les ennemis réagissent toujours. |
+
 ## Aperçus
 
 `?room=options` ouvre les Options ; `?room=hub` ouvre Havre-Aube sans passer par la connexion.

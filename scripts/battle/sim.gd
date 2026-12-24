@@ -286,6 +286,8 @@ var frenzy_until := 0.0 ## fin de la dernière frénésie lancée (Rage de sang 
 var sacrificed := 0 ## invocations sacrifiées (Moisson d'âmes)
 ## Sorts à impact différé (projectile, météore) et zones actives (pluie, racines, vortex).
 var pending_impacts: Array[Dictionary] = []
+var spell_hits: Array[Dictionary] = [] ## coups des sorts depuis la dernière image (rendu : BattleFeel les lit et les vide)
+var deaths: Array[Unit] = [] ## ennemis tombés depuis la dernière image (idem)
 var class_spawns: Array[Dictionary] = [] ## troupes de classe qui vont apparaître (décalées de quelques centièmes)
 var _champ_acc := 0.0 ## charge du Champion : au rythme de l'ancien Flux (4 par seconde), quelle que soit la classe
 var shot_buff_until := 0.0 ## Renfort lancé : les tirs de classe partent renforcés jusque-là
@@ -2735,6 +2737,8 @@ func _kill(u: Unit) -> void:
 			_event({"t": "text", "pos": u.pos + Vector2(0.0, 0.6), "text": "TRANCHÉE ! Brûle la plaie !", "color": "FFB04A"})
 			_log("Tête tranchée : brûle la plaie avant 5 s, sinon deux têtes repoussent !")
 	if u.team == 1:
+		if deaths.size() < 48:
+			deaths.append(u)
 		kills += 1
 		kills_by_kind[u.kind] = int(kills_by_kind.get(u.kind, 0)) + 1
 		seen_kinds[u.kind] = true
@@ -3339,7 +3343,10 @@ func _strike(c: Caster, sp: Dictionary, e: Unit, dmg: float, elem: String, origi
 		d *= 1.0 + float(sp["big_game"])
 	if sp.has("marked_bonus") and e.marked_t > 0.0:
 		d *= 1.0 + float(sp["marked_bonus"])
-	_damage(e, _calc(d, elem, c.crit + float(sp.get("crit_add", 0.0)), e, false), elem)
+	d = _calc(d, elem, c.crit + float(sp.get("crit_add", 0.0)), e, false)
+	if spell_hits.size() < 64:
+		spell_hits.append({"u": e, "pos": e.pos, "from": origin, "dmg": d, "crit": _last_crit, "el": elem, "sid": str(sp.get("id", ""))})
+	_damage(e, d, elem)
 	if not e.alive:
 		return
 	if sp.has("mark"):
@@ -4213,6 +4220,7 @@ func riddle_text() -> String:
 func _event(e: Dictionary) -> void:
 	if _sid != "" and not e.has("sid"):
 		e["sid"] = _sid
+		e["by"] = _sid_owner
 	if events.size() < 400:
 		events.append(e)
 

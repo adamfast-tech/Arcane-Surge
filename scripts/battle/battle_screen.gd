@@ -949,7 +949,9 @@ func _process(delta: float) -> void:
 		audio.update(delta)
 	arena.aim_active = aiming != "" and _hover_in
 	arena.aim_pos = _hover
-	flash_rect.color.a = clampf(arena.flash * 1.2, 0.0, 0.8)
+	var legacy := clampf(arena.flash * 1.2, 0.0, 0.8)
+	flash_rect.color = Color(arena.feel.flash_col, arena.feel.flash_a) if arena.feel.flash_a > legacy else Color(1.0, 0.95, 0.85, legacy)
+	backdrop.modulate = Color.WHITE.darkened(1.0 - clampf(arena.feel.light, 0.0, 1.0))
 	_toast_t = maxf(0.0, _toast_t - delta)
 	if _pending_note != "" and toast_label != null:
 		_toast(_pending_note, 5.0)

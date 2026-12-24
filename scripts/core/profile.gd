@@ -1257,6 +1257,16 @@ static func set_auto_fire(v: bool) -> void:
 	save_local()
 
 
+## Secousses et chocs des sorts (docs/design/55-ressenti-des-sorts.md) : 0 coupés, 1 doux, 2 forts.
+static func feel_level() -> int:
+	return clampi(int(_options().get("feel", 2)), 0, 2)
+
+
+static func set_feel_level(v: int) -> void:
+	_options()["feel"] = clampi(v, 0, 2)
+	save_local()
+
+
 ## Son (docs/design/43-audio.md) : coupé ou non, et volume (0 à 1) du général, de la musique, des effets,
 ## et des voix.
 const AUDIO_DEFAULTS := {"master": 1.0, "music": 0.65, "sfx": 0.85, "voice": 0.8}

@@ -50,6 +50,7 @@ var _casters: Array[Sprite3D] = []
 var _vox: Array = [] ## CasterVox de chaque lanceur (héros et compagnons en volume), ou null
 var _staff_fx: CPUParticles3D
 var _staff_light: OmniLight3D
+var _staff_col := Color.WHITE
 var _torch_lights: Array[OmniLight3D] = []
 var _chimneys: Array[Vector3] = [] ## cheminées des chaumières (fumée)
 var _pulse: Array = [] ## lueurs qui pulsent : [lumière, énergie, phase]
@@ -75,6 +76,8 @@ var _storm_t := 3.0
 var _bolt_k := 0.0
 var _kick: Array[float] = [] ## recul de chaque lanceur quand il tire (1 → 0)
 var _dt := 0.0
+var feel: BattleFeel ## le monde réagit aux sorts (arrêt sur image, secousses, débris, morts…)
+var _foliage_mat: ShaderMaterial
 ## Hauteur de vol des tirs de classe (au-dessus du sol).
 const SHOT_LIFT := {"fleche": 0.3, "onde": 0.05, "lumiere": 0.75, "bouclier": 0.22, "hache": 0.24}
 const SHOT_FPS := {"fleche": 7.0, "onde": 10.0, "lumiere": 6.0, "bouclier": 14.0, "hache": 18.0}
@@ -111,6 +114,7 @@ func setup(s: BattleSim, f: Font, forest_healed: bool = false) -> void:
 	_build_fx()
 	_spell_fx = SpellFx.new()
 	add_child(_spell_fx)
+	feel = BattleFeel.new(self)
 	_terrain_view = TerrainView.new()
 	add_child(_terrain_view)
 	var pm := _pillar_mats()
@@ -129,6 +133,7 @@ func setup(s: BattleSim, f: Font, forest_healed: bool = false) -> void:
 func fit_camera(size: Vector2i) -> void:
 	if cam == null:
 		return
+	cam.fov = FOV
 	var pts: Array[Vector3] = [
 		w3(Vector2(-0.2, -0.7)), w3(Vector2(9.2, -0.7)), w3(Vector2(-0.2, 16.0)), w3(Vector2(9.2, 16.0)),
 		w3(BattleSim.NEXUS_POS, 3.0),
@@ -1925,6 +1930,7 @@ func _build_foliage() -> void:
 	# Le vent des steppes couche l'herbe plus fort quand il souffle sur le niveau.
 	mat.set_shader_parameter("sway", 0.12 if not sim.wind_cfg.is_empty() else (0.08 if WorldArt.zone == 2 else 0.05))
 	mat.set_shader_parameter("stretch", 1.0 / maxf(0.3, cos(deg_to_rad(PITCH_DEG))))
+	_foliage_mat = mat
 	mi.material_override = mat
 	mi.custom_aabb = AABB(Vector3(-15.0, -2.0, -30.0), Vector3(40.0, 8.0, 40.0))
 	add_child(mi)
@@ -2462,6 +2468,7 @@ func _build_casters() -> void:
 		add_child(ff)
 	_staff_light = OmniLight3D.new()
 	_staff_light.light_color = ccol
+	_staff_col = ccol
 	_staff_light.light_energy = 1.2
 	_staff_light.omni_range = 3.2
 	add_child(_staff_light)
@@ -2494,6 +2501,8 @@ func _build_fx() -> void:
 
 func consume_events(events: Array[Dictionary]) -> void:
 	for e in events:
+		if feel.before(e):
+			continue
 		match str(e["t"]):
 			"barrier":
 				shake = 0.25
@@ -2535,6 +2544,7 @@ func consume_events(events: Array[Dictionary]) -> void:
 					_fx.append(d)
 	while _fx.size() > 320:
 		_fx.remove_at(0)
+	feel.after()
 
 
 func _spawn_label(e: Dictionary) -> void:
@@ -2544,7 +2554,64 @@ func _spawn_label(e: Dictionary) -> void:
 	l.modulate = Color(str(e.get("color", "FFFFFF")))
 	l.position = w3(e["pos"], 1.2)
 	l.set_meta("age", 0.0)
+	l.set_meta("pop", 0.0)
+	l.scale = Vector3.ONE
 	l.visible = true
+
+
+## Dégâts d'un sort sur une cible : le nombre jaillit, rebondit, et grossit pour un critique.
+func pop_number(pos: Vector2, dmg: int, crit: bool, col: Color) -> void:
+	if dmg <= 0:
+		return
+	var l := _labels[_label_next]
+	_spawn_label({"pos": pos + Vector2(randf_range(-0.25, 0.25), 0.0), "text": ("%d !" if crit else "%d") % dmg, "color": "FFFFFF"})
+	l.modulate = Color("ffe066") if crit else Color(minf(1.0, col.r * 0.4 + 0.45), minf(1.0, col.g * 0.4 + 0.45), minf(1.0, col.b * 0.4 + 0.45))
+	l.set_meta("pop", (1.45 if crit else 0.95) + minf(0.35, float(dmg) / 600.0))
+	l.set_meta("vx", randf_range(-0.9, 0.9))
+
+
+# ---------------------------------------------------------------- ressenti (BattleFeel)
+
+func spell_fx() -> SpellFx:
+	return _spell_fx
+
+
+## Bout de l'arme du héros.
+func staff_tip() -> Vector3:
+	return _staff_light.position
+
+
+func kick_caster(k: float) -> void:
+	if not _kick.is_empty():
+		_kick[0] = k
+
+
+func ambient() -> float:
+	return _env.ambient_light_energy
+
+
+func sunlight() -> float:
+	return _sun.light_energy
+
+
+func set_light(amb: float, sun: float, k: float, done: bool) -> void:
+	_env.ambient_light_energy = amb
+	if not _storm:
+		_sun.light_energy = sun
+	foliage_param("light", k)
+	if done and desert:
+		_apply_daylight()
+
+
+func foliage_param(name: String, v: Variant) -> void:
+	if _foliage_mat != null:
+		_foliage_mat.set_shader_parameter(name, v)
+
+
+## Arrêt sur image en cours : le jeu reprend sa vitesse si l'arène s'en va ou si le combat est mis en pause.
+func _notification(what: int) -> void:
+	if (what == NOTIFICATION_EXIT_TREE or what == NOTIFICATION_PAUSED) and feel != null:
+		feel.release_time()
 
 
 # ---------------------------------------------------------------- mise à jour
@@ -2556,7 +2623,9 @@ func _process(delta: float) -> void:
 	_dt = delta
 	shake = maxf(0.0, shake - delta)
 	flash = maxf(0.0, flash - delta)
-	cam.transform = _cam_base
+	feel.update(delta)
+	cam.transform = feel.camera(_cam_base)
+	cam.fov = FOV + feel.fov()
 	if shake > 0.0:
 		cam.position += Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), 0.0) * shake * 0.5
 	_update_portals()
@@ -2726,6 +2795,7 @@ func _update_units() -> void:
 		var tw: Dictionary = tn["data"]
 		if tw["alive"] and float(tw["hp"]) < float(tw["max"]) and n < MAX_SPRITES - 2:
 			n = _put_bar(w3(tw["pos"], 2.75), float(tw["hp"]) / float(tw["max"]), Color("ff6b8a"), n, cam_right, cam_back)
+	n = feel.draw_sprites(_units_mm, n, MAX_SPRITES - 2)
 	_units_mm.visible_instance_count = n
 	_shadow_mm.visible_instance_count = sn
 
@@ -2752,9 +2822,17 @@ func _put_unit(u: Unit, n: int, cam_right: Vector3, cam_back: Vector3) -> int:
 		lp.x += sin(u.rise_t * 40.0) * 0.03 * rk
 	if u == sim.boss and _boss_lift > 0.0:
 		bob += _boss_lift + sin(t * 2.2) * 0.12
+	if feel.react(u):
+		lp += feel.off
+		bob += feel.lift
+		w *= feel.sx
+		h *= feel.sy
 	var pos := w3(lp, bob)
 	_units_mm.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3(w, h, 1.0)), pos))
-	_units_mm.set_instance_color(n, _tint(u))
+	var tint := _tint(u)
+	if feel.unit_light != 1.0:
+		tint = Color(tint.r * feel.unit_light, tint.g * feel.unit_light, tint.b * feel.unit_light)
+	_units_mm.set_instance_color(n, tint)
 	var uv: Rect2 = fr["uv"]
 	_units_mm.set_instance_custom_data(n, Color(uv.position.x, uv.position.y, uv.size.x, uv.size.y))
 	n += 1
@@ -2932,11 +3010,15 @@ func _update_casters() -> void:
 				s.position.z += _kick[i] * 0.06
 				_kick[i] = maxf(0.0, _kick[i] - _dt * 7.0)
 			if i == 0:
+				s.scale = feel.caster_scale()
 				var tip := s.position + cam_right * (cv.tip.x * s.pixel_size) + cam_up * (cv.tip.y * s.pixel_size)
 				_staff_fx.position = tip
 				_staff_fx.emitting = c.firing
 				_staff_light.position = tip
-				_staff_light.light_energy = 1.6 if c.firing else 0.7
+				var sg := feel.staff_glow()
+				_staff_light.light_energy = (1.6 if c.firing else 0.7) + 9.0 * sg
+				_staff_light.light_color = feel.staff_color(_staff_col)
+				_staff_light.omni_range = 3.2 + 2.0 * sg
 			continue
 		var moving := absf(c.x - c.prev_x) > 0.001 or c.firing
 		var fr := SpriteAtlas.frame(c.sprite, "", int(t * 5.0) if moving else 0)
@@ -2970,10 +3052,16 @@ func _update_labels(delta: float) -> void:
 		if age >= 0.9:
 			l.visible = false
 			continue
-		l.position.y += delta * 0.9
+		var pop := float(l.get_meta("pop", 0.0))
+		if pop > 0.0:
+			# Jaillit, dépasse sa taille, retombe un peu.
+			l.scale = Vector3.ONE * pop * (1.0 + 0.9 * exp(-age * 11.0) * cos(age * 19.0)) * clampf(age / 0.05, 0.01, 1.0) * maxf(0.01, 1.0 - smoothstep(0.5, 0.72, age))
+			l.position += Vector3(float(l.get_meta("vx", 0.0)), 3.4 - 7.5 * age, 0.0) * delta
+		else:
+			l.position.y += delta * 0.9
 		# Fondu par paliers : changer la couleur d'un Label3D reconstruit tout son maillage (nouveaux tampons
 		# graphiques), ce qui, à chaque image et pour chaque chiffre affiché, pesait lourd sur iPhone.
-		var a := ceilf((1.0 - age / 0.9) * 4.0) / 4.0
+		var a := 1.0 if pop > 0.0 else ceilf((1.0 - age / 0.9) * 4.0) / 4.0
 		if not is_equal_approx(l.modulate.a, a):
 			l.modulate.a = a
 
@@ -3066,6 +3154,7 @@ func _draw_fx(delta: float) -> void:
 		_ring(lines, aim_pos, aim_radius, Color(aim_color, 0.95), 0.07)
 		_ring(lines, aim_pos, aim_radius * 0.15, Color(aim_color, 0.95), 0.07)
 	_shot_trails(lines, points)
+	feel.collect(lines, points)
 	if _spell_fx != null:
 		_spell_fx.collect(lines, points)
 	if not lines.is_empty():

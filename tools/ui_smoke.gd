@@ -61,7 +61,7 @@ func _grimoire_ok() -> bool:
 	if not errs.is_empty():
 		push_error("grimoire de classe : %s" % [errs])
 		return false
-	return await _grimoire_buy_ok()
+	return await _feel_ok() and await _grimoire_buy_ok()
 
 
 func _grimoire_class_ok(cls: String, recipes: Dictionary, errs: Array[String]) -> bool:
@@ -199,6 +199,54 @@ func _options_ok() -> bool:
 		push_error("options : %s" % [errs])
 		return false
 	return true
+
+
+## Ressenti des sorts : poids entre 0 et 1, option gardée, vitesse du jeu rendue si le combat est quitté pendant l'arrêt sur image.
+func _feel_ok() -> bool:
+	var errs: Array[String] = []
+	for id in GameData.spells().keys():
+		var w := BattleFeel.weight(str(id))
+		if w < 0.0 or w > 1.0:
+			errs.append("%s : poids %s" % [id, w])
+	for id in BattleFeel.PROTO:
+		if not GameData.spells().has(id):
+			errs.append("sort inconnu %s" % id)
+	var lv0 := Profile.feel_level()
+	Profile.set_feel_level(1)
+	if Profile.feel_level() != 1:
+		errs.append("option non gardée")
+	Profile.set_feel_level(2)
+	var sim := BattleSim.new()
+	sim.setup(GameData.level("z01_l05"), GameData.party(), 7, {"solo": true, "player_level": 30, "player_class": "mage", "deck": ["boule_de_feu"]})
+	var ar := Arena3D.new()
+	root.add_child(ar)
+	ar.setup(sim, ThemeDB.fallback_font)
+	for k in range(200):
+		sim.step()
+	var big := sim.strongest_enemy()
+	var at: Vector2 = big.pos if big != null else Vector2(4.5, 8.0)
+	sim.ultimate_id = "meteore"
+	sim.surge = 100.0
+	sim.cast_ultimate(at)
+	var stopped := false
+	for k in range(60):
+		sim.step()
+		ar.consume_events(sim.events)
+		sim.events.clear()
+		if Engine.time_scale < 0.5:
+			stopped = true
+			break
+		await process_frame
+	ar.queue_free()
+	await _frames(2)
+	if not stopped or not is_equal_approx(Engine.time_scale, 1.0):
+		errs.append("arrêt sur image : vu %s, vitesse %.2f" % [stopped, Engine.time_scale])
+	Engine.time_scale = 1.0
+	Profile.set_feel_level(lv0)
+	print("ressenti : Boule de feu %.2f, Mâchoire %.2f, Météore %.2f, arrêt sur image %s" % [BattleFeel.weight("boule_de_feu"), BattleFeel.weight("machoire_sepulcre"), BattleFeel.weight("meteore"), stopped])
+	if not errs.is_empty():
+		push_error("ressenti : %s" % [errs])
+	return errs.is_empty()
 
 
 func _grimoire_buy_ok() -> bool:

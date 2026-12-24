@@ -40,7 +40,9 @@ const HEIGHT_M := {
 ## Tirs de classe (docs/design/42-tirs-de-classe.md), dessinés par le code, aux couleurs de leur élément.
 const SHOTS := ["tir_fleche", "tir_onde", "tir_lumiere", "tir_bouclier", "tir_hache"]
 ## Créatures dessinées par le code, aux couleurs de leur élément : la luciole du Mage.
-const DRAWN := ["luciole"]
+const DRAWN := ["luciole", "bouffee"]
+## Bloc de roche en fusion (météore), dessiné par le code.
+const ROCKS := ["roche"]
 ## Sprites dont les lettres o/d/m/l prennent les couleurs de l'élément.
 const RECOLOR := ["familiar", "knight", "archer", "golem", "fusion", "berserker", "champion_ranger", "champion_blademaster", "champion_guardian", "champion_bone", "champion_paladin", "champion_warlord", "duelist", "body_rune"]
 
@@ -2918,7 +2920,7 @@ static func _build() -> void:
 	var entries: Array = [] # [key, Image]
 	for img in _images_for("player", ""):
 		entries.append(["player", img])
-	for name in DEFS.keys() + SHOTS + DRAWN:
+	for name in DEFS.keys() + SHOTS + DRAWN + ROCKS:
 		if _recolor(str(name)):
 			for el in ELEM.keys():
 				var imgs := _images_for(str(name), str(el))
@@ -2960,6 +2962,84 @@ static func _build() -> void:
 	_texture = ImageTexture.create_from_image(atlas)
 
 
+const PUFF_N := 7 ## images d'une bouffée : du blanc brûlant à la fumée trouée
+
+
+## Bouffée d'explosion (sorts) : boule bosselée éclairée du haut, qui refroidit puis se troue en fumée.
+static func _gen_puff(element: String, i: int) -> Image:
+	var n := 22
+	var img := Image.create_empty(n, n, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var ec: Array = ELEM[element]
+	var ramp: Array[Color] = [Color.WHITE, Color(str(ec[3])).lightened(0.45), Color(str(ec[3])), Color(str(ec[2])),
+		Color(str(ec[2])).lerp(Color(str(ec[1])), 0.55), Color(str(ec[1])), Color(str(ec[0])).lerp(Color("241e2a"), 0.45), Color("241e2a").lerp(Color(str(ec[0])), 0.25)]
+	if element == "feu":
+		ramp = [Color("fffbe6"), Color("ffe98a"), Color("ffc23c"), Color("ff8a26"), Color("e4501c"), Color("9c2c16"), Color("4a2028"), Color("2c222c")]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 41
+	# Bosses de la bouffée : position, rayon.
+	var lobes: Array[Vector3] = [Vector3(0.0, 0.0, 0.62)]
+	for k in range(7):
+		var a := TAU * float(k) / 7.0 + rng.randf() * 0.5
+		lobes.append(Vector3(cos(a) * 0.52, sin(a) * 0.5, rng.randf_range(0.3, 0.44)))
+	var holes := FastNoiseLite.new()
+	holes.seed = 7
+	holes.frequency = 0.17
+	var heat := float(i) / float(PUFF_N - 1)
+	for y in range(n):
+		for x in range(n):
+			var p := Vector2((float(x) + 0.5) / float(n) * 2.0 - 1.0, (float(y) + 0.5) / float(n) * 2.0 - 1.0)
+			var best := -1.0
+			var shade := 0.0
+			for lb in lobes:
+				var q := (p - Vector2(lb.x, lb.y)) / lb.z
+				var d := 1.0 - q.length()
+				if d > best:
+					best = d
+					shade = q.y * 0.55 - q.x * 0.2
+			if best <= 0.0:
+				continue
+			if heat > 0.55 and holes.get_noise_2d(float(x), float(y) + 40.0) * 0.5 + 0.5 < (heat - 0.55) * 1.35:
+				continue
+			var v := heat * 5.6 + (1.0 - best) * 1.5 + shade * 1.1 + (0.0 if i > 0 else -0.8)
+			img.set_pixel(x, y, ramp[clampi(int(v), 0, ramp.size() - 1)])
+	return img
+
+
+static func _gen_rock() -> Image:
+	var n := 28
+	var img := Image.create_empty(n, n, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var bump := FastNoiseLite.new()
+	bump.seed = 5
+	bump.frequency = 0.9
+	var crack := FastNoiseLite.new()
+	crack.seed = 19
+	crack.noise_type = FastNoiseLite.TYPE_CELLULAR
+	crack.cellular_return_type = FastNoiseLite.RETURN_DISTANCE2_SUB
+	crack.frequency = 0.15
+	for y in range(n):
+		for x in range(n):
+			var p := Vector2((float(x) + 0.5) / float(n) * 2.0 - 1.0, (float(y) + 0.5) / float(n) * 2.0 - 1.0)
+			var dir := p.normalized()
+			var edge := 0.86 + bump.get_noise_2d(dir.x * 2.0, dir.y * 2.0) * 0.32
+			var d := p.length() / edge
+			if d > 1.0:
+				continue
+			var c := Color("6a4a52") if p.x * 0.5 - p.y * 0.8 > 0.35 else (Color("46303e") if p.x * 0.5 - p.y * 0.8 > -0.2 else Color("2a1c2c"))
+			var k := crack.get_noise_2d(float(x), float(y)) + 1.0
+			if k < 0.06:
+				c = Color("fff2b0")
+			elif k < 0.13:
+				c = Color("ff9a2e")
+			elif k < 0.2:
+				c = Color("c23c1a")
+			if d > 0.9:
+				c = Color("ffb03a") if p.y > -0.1 else Color("d8481c")
+			img.set_pixel(x, y, c)
+	return img
+
+
 static func _images_for(name: String, element: String) -> Array[Image]:
 	var out: Array[Image] = []
 	var override := "res://assets/sprites/%s.png" % name
@@ -2982,6 +3062,12 @@ static func _images_for(name: String, element: String) -> Array[Image]:
 		return out
 	if SHOTS.has(name):
 		return _gen_shot(name, element if ELEM.has(element) else "physique")
+	if name == "bouffee":
+		for i in range(PUFF_N):
+			out.append(_gen_puff(element if ELEM.has(element) else "physique", i))
+		return out
+	if name == "roche":
+		return [_gen_rock()]
 	if name == "luciole":
 		return [_gen_firefly(element if ELEM.has(element) else "physique", 0), _gen_firefly(element if ELEM.has(element) else "physique", 1),
 			_gen_firefly(element if ELEM.has(element) else "physique", 2)]

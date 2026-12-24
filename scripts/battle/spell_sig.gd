@@ -317,6 +317,9 @@ func draw(lf: Dictionary, lines: Array, points: Array, k: float) -> void:
 			var r := float(lf["r"]) * minf(1.0, age / 0.25)
 			var n := int(lf.get("n", 7))
 			var seed_v := int(lf.get("seed", 3))
+			if lf.has("cool"):
+				# Fissures de lave : blanches, orange, puis elles refroidissent.
+				col = Color("fff0c0").lerp(col, minf(1.0, k * 6.0)).lerp(Color("6a1a10"), smoothstep(0.25, 0.9, k))
 			for i in range(n):
 				_rng.seed = seed_v * 97 + i * 13
 				var a := TAU * float(i) / float(n) + _rng.randf_range(-0.3, 0.3)

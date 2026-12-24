@@ -157,8 +157,27 @@ func _projectile(e: Dictionary) -> void:
 	if meteor:
 		from = w3(to + Vector2(-2.4, 3.2), 9.5)
 	spr.position = from
-	_nodes.append({"kind": "projectile", "node": spr, "trail": trail, "age": 0.0, "fly": float(e["dur"]),
-		"dur": float(e["dur"]) + trail.lifetime + 0.05, "from": from, "to": w3(to, 0.35), "arc": 0.0 if meteor else 1.7})
+	var hold := float(e.get("hold", 0.0))
+	if e.has("tip"):
+		# La boule enfle au bout de l'arme avant de partir ; l'impact ne bouge pas.
+		from = e["tip"]
+		spr.position = from
+	_nodes.append({"kind": "projectile", "node": spr, "trail": trail, "age": 0.0, "fly": float(e["dur"]), "hold": hold,
+		"dur": float(e["dur"]) + trail.lifetime + 0.05, "from": from, "to": w3(to, 0.35), "arc": 0.0 if meteor else 1.7,
+		"ease": 1.0 if not e.has("w") else (1.9 if meteor else 1.35), "size": Vector2(0.55, 1.3) if meteor and e.has("w") else Vector2.ONE, "light": null})
+	if e.has("w"):
+		if meteor:
+			spr.modulate.a = 0.0 # la roche et ses volutes sont dessinées par BattleFeel ; ici, la lumière
+			trail.emitting = false
+		# La boule éclaire le sol sur son passage.
+		var l := OmniLight3D.new()
+		l.light_color = col
+		l.omni_range = 4.0 + 5.0 * float(e["w"])
+		l.light_energy = 3.0 + 5.0 * float(e["w"])
+		spr.add_child(l)
+		_nodes.back()["light"] = l
+		if e.has("puffs"):
+			_nodes.back()["puffs"] = e["puffs"]
 
 
 func _explosion(e: Dictionary, col: Color) -> void:
@@ -169,9 +188,10 @@ func _explosion(e: Dictionary, col: Color) -> void:
 	var hot := Color("ffffff") if big else Color("fff3b0")
 	var sec := Color("ff9b4a") if big else col.darkened(0.25)
 	_flash(p + Vector3(0, 0.35, 0), r * 2.7, hot.lerp(col, 0.3), 0.42)
-	_burst(p, 30 + int(r * 10.0) + (60 if big else 0), [hot, col, sec, Color(sec.darkened(0.5), 0.0)],
-		3.4 + r * 1.7, 0.18 if big else 0.13, 0.85, -6.0, 75.0)
-	_burst(p, 14 + (24 if big else 0), [Color(0.32, 0.26, 0.3, 0.75), Color(0.18, 0.16, 0.2, 0.0)], 1.0 + r * 0.5, 0.24, 1.1, 0.9, 95.0)
+	if not e.has("w"): # sinon : volutes et éclats de BattleFeel
+		_burst(p, 30 + int(r * 10.0) + (60 if big else 0), [hot, col, sec, Color(sec.darkened(0.5), 0.0)],
+			3.4 + r * 1.7, 0.18 if big else 0.13, 0.85, -6.0, 75.0)
+		_burst(p, 14 + (24 if big else 0), [Color(0.32, 0.26, 0.3, 0.75), Color(0.18, 0.16, 0.2, 0.0)], 1.0 + r * 0.5, 0.24, 1.1, 0.9, 95.0)
 	_light(p + Vector3(0, 0.7, 0), col.lerp(Color.WHITE, 0.2), r * 2.8, 3.2 if big else 2.2, 0.4)
 	if bool(e.get("ice", false)):
 		# Prison de glace : éclats de cristal et givre au sol au lieu de la brûlure.
@@ -183,6 +203,17 @@ func _explosion(e: Dictionary, col: Color) -> void:
 	_line_fx.append({"kind": "shock", "pos": pos, "r": r, "age": 0.0, "dur": 0.45, "color": col})
 	if big:
 		_line_fx.append({"kind": "shock", "pos": pos, "r": r * 1.5, "age": -0.12, "dur": 0.6, "color": Color("ff9b4a")})
+
+
+## Explosion de feu (avec les volutes de BattleFeel) : braises qui montent, sol brûlé, fissures de lave qui refroidissent, lueur.
+func fire_blast(pos: Vector2, r: float, col: Color, w: float) -> void:
+	var p := w3(pos, 0.2)
+	var fl := col.lerp(Color("ff8a3a"), 0.6)
+	sig.emit(w3(pos, 0.1), Vector3(r * 0.6, 0.05, r * 0.6), 14 + int(30.0 * w), 1.1, Vector3.UP, 22.0, Vector2(0.7, 2.4), 0.5, 0.06,
+		[Color.WHITE, Color("ffd27a"), fl, Color(fl, 0.0)], 0.5 + 1.4 * w)
+	_scorch(pos, r * (0.9 + 0.2 * w), 3.0 + 3.0 * w)
+	sig.line("cracks", {"pos": pos, "r": r * (0.75 + 0.3 * w), "n": 6 + int(5.0 * w), "dur": 1.5 + 2.2 * w, "color": Color("ff9a4a"), "seed": _rng.randi() % 99, "cool": true})
+	_light(p + Vector3(0, 0.6, 0), Color("ff7a2a"), r * 1.8, 2.0 + 3.0 * w, 1.2 + 2.0 * w)
 
 
 func _rain(e: Dictionary, col: Color) -> void:
@@ -688,11 +719,20 @@ func _process(delta: float) -> void:
 		var node: Node3D = f["node"]
 		match str(f["kind"]):
 			"projectile":
-				var kf := clampf(age / float(f["fly"]), 0.0, 1.0)
+				var hold := float(f["hold"])
+				var kf := clampf((age - hold) / (float(f["fly"]) - hold), 0.0, 1.0)
+				var raw := kf
+				kf = pow(kf, float(f["ease"]))
 				var p: Vector3 = (f["from"] as Vector3).lerp(f["to"], kf)
 				p.y += sin(kf * PI) * float(f["arc"])
 				node.position = p
-				if kf >= 1.0:
+				var sz: Vector2 = f["size"]
+				node.scale = Vector3.ONE * (lerpf(sz.x, sz.y, kf) if raw > 0.0 or hold <= 0.0 else 0.15 + 0.85 * pow(age / hold, 2.0))
+				if f.has("puffs") and raw > 0.0 and raw < 1.0:
+					(f["puffs"] as Callable).call(p, 0.5)
+				if raw >= 1.0:
+					if f["light"] != null:
+						(f["light"] as OmniLight3D).visible = false
 					(f["trail"] as CPUParticles3D).emitting = false
 					(node as Sprite3D).modulate = Color(1, 1, 1, 0)
 			"flash":

@@ -60,6 +60,12 @@ func _rebuild() -> void:
 		Profile.set_auto_fire(not Profile.auto_fire_on())
 		_changed("Tir automatique : %s." % ("activé" if Profile.auto_fire_on() else "désactivé"))))
 
+	var fl := Profile.feel_level()
+	var fl_names := ["COUPÉS", "DOUX", "FORTS"]
+	col.add_child(_choice("SECOUSSES ET CHOCS : %s" % fl_names[fl], "À l'impact des sorts : écran qui tremble, zoom, voile de couleur et bref arrêt sur image. Toucher pour passer de forts à doux, puis coupés.", "target", fl > 0, func() -> void:
+		Profile.set_feel_level(posmod(Profile.feel_level() - 1, 3))
+		_changed("Secousses et chocs : %s." % str(fl_names[Profile.feel_level()]).to_lower())))
+
 	# Ambiance des menus : sobre, ou enrichie (rayons, brume, particules, panneaux en relief, titres dorés).
 	col.add_child(UiTheme.section("Ambiance des menus"))
 	var fx := Profile.ambience_on()
