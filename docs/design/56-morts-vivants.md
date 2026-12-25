@@ -6,7 +6,7 @@ Il vaut partout où elles apparaissent : Légion des morts, Nécropole, Jour des
 | Unité | Déplacement | Durée | Attaque |
 |---|---|---|---|
 | Chevalier de la mort | 1,1 (moitié d'un squelette), 35 % pendant un coup | sans limite | coup d'épée toutes les 1,1 s : ×1,7 à tous les ennemis à moins de 1,6 m, ±80° devant lui ; trois gestes en boucle |
-| Liche | immobile | 10 s | toutes les 1,7 s, un sort du Nécromancien à 40 % (taille, rayon, dégâts, durée) sur le groupe le plus serré à moins de 6,5 m ; âmes entre deux |
+| Liche | immobile | 10 s | toutes les 1,7 s, un sort du Nécromancien à 40 % (taille, rayon, dégâts, durée) sur le groupe le plus serré à moins de 6,5 m ; âmes entre deux ; répare la Barrière de 2 PV par seconde (`mend`) |
 | Archer squelette | immobile | 5 s | une flèche toutes les 0,8 s environ, portée 5,5 m, dégâts à l'arrivée ; ils se répartissent les cibles |
 | Abomination | 1,1, à travers les petits ennemis | sans limite | langue de 3,2 m (20 % du terrain) : ramène un seul ennemi, le mâche (6 bouchées à ×0,7), l'avale ou le recrache |
 

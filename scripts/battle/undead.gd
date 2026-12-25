@@ -2,7 +2,7 @@ class_name Undead
 extends RefCounted
 ## Les morts-vivants du Nécromancien qui se battent à leur manière (« brain » dans data/units.json) :
 ## chevalier : avance lentement, grands coups d'épée qui blessent tout ce qui se tient devant lui ;
-## liche : immobile, lance les sorts du grimoire de son maître, réduits de 60 % (MINI) ;
+## liche : immobile, lance les sorts du grimoire de son maître, réduits de 60 % (MINI), et répare la Barrière ;
 ## archer : planté sur place, décoche de vraies flèches ;
 ## abomination : attrape un ennemi à distance avec sa langue, le ramène dans sa gueule et le mâche.
 ## « life » : durée d'invocation (0 : sans limite) ; « wake » : temps de leur entrée en scène, avant d'agir.
@@ -13,6 +13,7 @@ const MINI := 0.4 ## la Liche : tout son sort à 40 % de celui du Nécromancien
 const BOOK := ["chaine_ames", "ames_damnees", "abime", "grande_peste", "fin_des_temps", "pluie_os", "ossuaire_infini", "lances_os"]
 const CAST_EVERY := 1.7
 const CAST_REACH := 6.5
+const MEND_FLY := 0.55 ## vol de l'âme qui répare la Barrière
 
 const SWING_HIT := 0.26 ## la lame touche
 const SWING_DUR := 0.7
@@ -34,6 +35,7 @@ static func born(u: Unit, d: Dictionary) -> void:
 	u.wake_t = float(d.get("wake", 0.0))
 	u.life_t = float(d.get("life", 0.0))
 	u.reach = float(d.get("reach", 0.0))
+	u.mend = float(d.get("mend", 0.0))
 	if u.brain == "archer":
 		u.atk_cd = float(u.id % 4) * 0.17 # ils décochent l'un après l'autre
 
@@ -136,7 +138,27 @@ static func swing(s: BattleSim, a: Unit, blow: bool = true) -> void:
 
 # ================================================================ Liche
 
+## Chaque seconde, une âme quitte la Liche, rejoint la Barrière et la répare.
+static func _mend(s: BattleSim, a: Unit) -> void:
+	if a.mend <= 0.0 or s.barrier_hp <= 0.0 or (s.barrier_hp >= s.barrier_max and a.mend_t < 1.0 - MEND_FLY):
+		return
+	var before := a.mend_t
+	a.mend_t += TICK
+	if before < 1.0 - MEND_FLY and a.mend_t >= 1.0 - MEND_FLY:
+		a.mend_x = clampf(a.pos.x + s.rng.randf_range(-2.2, 2.2), 0.8, BattleSim.W - 0.8)
+		_say(s, "mend", a, {"to": Vector2(a.mend_x, BattleSim.BARRIER_Y)})
+	if a.mend_t >= 1.0:
+		a.mend_t -= 1.0
+		var got := minf(s.barrier_max - s.barrier_hp, a.mend * (1.0 + s._mod("heal_bonus")))
+		s.barrier_hp += got
+		var at := Vector2(a.mend_x, BattleSim.BARRIER_Y)
+		_say(s, "mended", a, {"to": at})
+		if got >= 0.5:
+			s._event({"t": "text", "pos": at + Vector2(0.0, 0.7), "text": "+%d" % roundi(got), "color": "6FE39A"})
+
+
 static func _lich(s: BattleSim, a: Unit) -> void:
+	_mend(s, a)
 	if a.act == "chant":
 		if not a.act_done and a.act_t >= 0.42:
 			a.act_done = true

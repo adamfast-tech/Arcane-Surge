@@ -15,6 +15,7 @@ var arena: Arena3D
 var held: Dictionary = {} ## proie -> [place, taille, cran de rotation]
 var _minis: Dictionary = {} ## numéro du sort miniature -> MiniFx
 var _steps: Dictionary = {}
+var _souls: Array[Dictionary] = [] ## âmes de la Liche en route vers la Barrière
 var _rng := RandomNumberGenerator.new()
 
 
@@ -172,9 +173,25 @@ func draw(mm: MultiMesh, n: int, cap: int) -> int:
 		n = _put(mm, n, fr, SpellSig.w3(p, y) - cam.y * h * 0.5, h * float(fr["w"]) / float(fr["h"]), h, Color(1.25, 1.25, 1.25) if bow else Color(1.5, 1.6, 1.5), roll)
 		if _rng.randf() < 0.45:
 			arena.feel._spark(p, y, Vector3(_r(-0.3, 0.3), _r(-0.1, 0.4), 0.0), SOUL, _r(0.05, 0.09), 0.28, 0.0, 1.0)
+	for o in _souls:
+		if n >= cap:
+			return n
+		var k := clampf(float(o["age"]) / Undead.MEND_FLY, 0.0, 1.0)
+		var p := _soul_at(o, k)
+		var v := _soul_at(o, minf(1.0, k + 0.05)) - _soul_at(o, minf(1.0, k + 0.05) - 0.05)
+		var fr := SpriteAtlas.frame("soul_bolt", "", int(float(o["age"]) * 14.0))
+		n = _put(mm, n, fr, p - cam.y * 0.4, 0.8 * float(fr["w"]) / float(fr["h"]), 0.8, Color(1.6, 1.8, 1.6), int(round(atan2(v.dot(cam.x), v.dot(cam.y)) / TAU * 32.0)))
 	for m: MiniFx in _minis.values():
 		n = m.draw(mm, n, cap)
 	return n
+
+
+## Course d'une âme : elle s'élève du bâton, puis plonge vers la Barrière.
+func _soul_at(o: Dictionary, k: float) -> Vector3:
+	var a := SpellSig.w3(o["from"], 1.7)
+	var b := SpellSig.w3(o["to"], 0.5)
+	var e := k * k * (3.0 - 2.0 * k)
+	return a.lerp(b, e) + Vector3(sin(k * PI) * float(o["side"]), sin(k * PI) * 0.9, 0.0)
 
 
 ## Langue : chapelet de chair qui sort de la gorge, fouette et se tend ; la mâchoire du bas repasse devant.
@@ -227,7 +244,16 @@ func collect(lines: Array, points: Array) -> void:
 
 
 ## Pas lourds, brume d'âme, fin des sorts miniatures.
-func update(_delta: float) -> void:
+func update(delta: float) -> void:
+	for i in range(_souls.size() - 1, -1, -1):
+		var o := _souls[i]
+		o["age"] = float(o["age"]) + delta
+		if float(o["age"]) >= Undead.MEND_FLY:
+			_souls.remove_at(i)
+			continue
+		var p := _soul_at(o, float(o["age"]) / Undead.MEND_FLY)
+		for j in range(2):
+			arena.feel._spark(Vector2(p.x, -p.z) + Vector2(_r(-0.08, 0.08), 0.0), p.y, Vector3(_r(-0.4, 0.4), _r(0.1, 0.7), 0.0), SOUL, _r(0.07, 0.13), 0.4, 0.0, 1.0)
 	for a in arena.sim.allies:
 		if a.brain == "" or not a.alive or a.wake_t > 0.0:
 			continue
@@ -283,6 +309,15 @@ func handle(e: Dictionary) -> bool:
 			for i in range(14):
 				var v := (to - top) / 0.24
 				f._debris.append({"p": top, "v": v * _r(0.85, 1.05) + Vector3(_r(-0.6, 0.6), _r(-0.3, 0.9), 0.0), "c": SOUL if i % 3 else Color(1.9, 2.2, 1.9), "s": _r(0.08, 0.17), "age": -0.012 * float(i), "life": 0.25, "g": 0.0, "drag": 0.0})
+		"mend":
+			_souls.append({"from": pos, "to": e["to"], "age": 0.0, "side": _r(-0.9, 0.9)})
+			for i in range(5):
+				f._spark(pos, 1.6, Vector3(_r(-0.9, 0.9), _r(0.4, 1.8), 0.0), SOUL, _r(0.07, 0.12), 0.35, 0.0, 1.0)
+		"mended":
+			var at: Vector2 = e["to"]
+			for i in range(20):
+				f._spark(at + Vector2(_r(-1.1, 1.1), 0.0), 0.1, Vector3(_r(-0.2, 0.2), _r(1.2, 2.8), 0.0), SOUL if i % 3 else Color(1.9, 2.2, 1.9), _r(0.06, 0.12), _r(0.4, 0.7), 0.0, 1.2)
+			Snd.sfx("ames_hit", -15.0, _r(1.6, 1.8), 0.2)
 		"loose":
 			if str(e["kind"]) == "fleche":
 				Snd.sfx("fleche_proj", -11.0, _r(1.15, 1.35), 0.05)
