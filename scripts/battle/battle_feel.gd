@@ -270,6 +270,7 @@ func after() -> void:
 	for b in sim.spell_births:
 		# Les invocations sortent de terre l'une après l'autre.
 		_born[(b as Unit).id] = -0.22 * _rng.randf()
+		arena.spell_fx().sig.necro.born((b as Unit).pos)
 	sim.spell_births.clear()
 	sim.spell_hits.clear()
 	sim.deaths.clear()
@@ -322,12 +323,12 @@ func _launch(e: Dictionary, t: String, type: String, elem: String, col: Color, w
 		_dim_to = 1.0
 
 
-## Palette des volutes : l'atlas en a une par élément, l'arcane emprunte celle de l'ombre.
 ## Couleur vive des éclats : celle de l'élément, rouge pour les sorts de sang.
 static func _hot(elem: String, col: Color) -> Color:
 	return ELEM_COL["sang"] if _palette(elem, col) == "sang" else ELEM_COL.get(elem, Color.WHITE)
 
 
+## Palette des volutes : l'atlas en a une par élément, l'arcane emprunte celle de l'ombre, le sang a la sienne.
 static func _palette(elem: String, col: Color) -> String:
 	if elem in ["ombre", "physique"] and col.r > 0.55 and maxf(col.g, col.b) < col.r * 0.5:
 		return "sang"

@@ -1,5 +1,6 @@
 // Décors de sorts posés au sol (NecroSig), en pixels de la taille de ceux de l'arène.
-// mode : 0 abîme, 1 faille du néant, 2 pourriture et cadran, 3 pourriture seule, 4 mare de sang.
+// mode : 0 abîme, 1 faille du néant, 2 pourriture et cadran, 3 pourriture seule, 4 mare de sang, 5 cimetière,
+// 6 dallage de la nécropole, 7 fleuve des âmes, 8 mandala du Jour des morts, 9 ouroboros, 10 coup de faux, 11 sceau fendu.
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 
@@ -149,6 +150,260 @@ vec4 pool(vec2 p, float rad) {
 	return vec4(col, 0.95);
 }
 
+// Bruit qui boucle en x (coordonnées polaires).
+float noisep(vec2 p, float per) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	float x0 = mod(i.x, per);
+	float x1 = mod(i.x + 1.0, per);
+	return mix(mix(hash(vec2(x0, i.y)), hash(vec2(x1, i.y)), f.x), mix(hash(vec2(x0, i.y + 1.0)), hash(vec2(x1, i.y + 1.0)), f.x), f.y);
+}
+
+vec4 graveyard(vec2 p, float rad) {
+	float r = length(p) / rad;
+	float n = noise(p * 2.1) * 0.6 + noise(p * 5.0 + 7.0) * 0.4;
+	if (r + n * 0.14 > min(1.06, t / 0.45)) return vec4(0.0);
+	vec3 col = mix(vec3(0.07, 0.065, 0.12), vec3(0.23, 0.2, 0.29), cut(n * 1.1, 4.0));
+	if (hash(floor(p * 7.0)) > 0.95) col = vec3(0.3, 0.27, 0.32);
+	// Allée de gravier.
+	if (abs(p.x + 0.14 * sin(p.y * 2.6)) < 0.24 && p.y < 0.2 * rad) col = mix(vec3(0.24, 0.22, 0.3), vec3(0.42, 0.39, 0.5), step(0.55, hash(floor(p * 9.0))));
+	// Fosses ouvertes, une par stèle.
+	for (int i = 0; i < 6; i++) {
+		float a = 0.42 + 6.2831853 * float(i) / 6.0;
+		vec2 q = p - vec2(cos(a), sin(a)) * rad * 0.68 + vec2(0.0, 0.4);
+		float open = smoothstep(0.25 + 0.1 * float(i), 0.5 + 0.1 * float(i), t) * (1.0 - smoothstep(dur - 0.6, dur - 0.2, t));
+		vec2 b = abs(q) - vec2(0.24, 0.3 * open);
+		if (max(b.x, b.y) < 0.07) col = vec3(0.3, 0.24, 0.24);
+		if (max(b.x, b.y) < 0.0) col = mix(vec3(0.01, 0.0, 0.02), c1.rgb * 1.3, cut(clamp(0.5 - q.y * 1.7, 0.0, 1.0) * (0.55 + 0.35 * sin(t * 4.0 + float(i))), 4.0));
+	}
+	// Brume au ras des tombes.
+	float f = noise(p * 0.9 + vec2(t * 0.55, t * 0.2)) * 0.6 + noise(p * 2.2 - vec2(t * 0.4, 0.0)) * 0.4;
+	col = mix(col, c2.rgb * 0.75, cut(clamp((f - 0.46) * 2.4, 0.0, 1.0), 4.0) * 0.55);
+	return vec4(col, 0.94 * (1.0 - smoothstep(dur - 0.35, dur, t)));
+}
+
+vec4 pavement(vec2 p, float rad) {
+	vec2 q = abs(p);
+	float d = max(max(q.x, q.y), (q.x + q.y) * 0.7071) / rad;
+	float live = 1.0 - smoothstep(dur - 0.4, dur, t);
+	if (d > min(1.0, t * 2.2) || d > live) return vec4(0.0);
+	vec2 g = p * 1.35 + vec2(0.5 * mod(floor(p.y * 1.35), 2.0), 0.0);
+	vec2 f = fract(g);
+	vec3 col = mix(vec3(0.1, 0.085, 0.16), vec3(0.2, 0.18, 0.29), cut(hash(floor(g)) * 0.8 + 0.2 * noise(p * 6.0), 4.0));
+	if (f.x < 0.07 || f.y < 0.09) col = vec3(0.03, 0.02, 0.06);
+	else if (f.y > 0.9) col *= 1.35;
+	// Tapis violet, de la porte au seuil.
+	if (abs(p.x) < 0.52 && p.y < rad * 0.5) col = abs(p.x) > 0.42 ? vec3(0.85, 0.62, 0.2) : mix(vec3(0.24, 0.06, 0.46), vec3(0.36, 0.12, 0.66), step(0.5, fract(p.y * 1.1 + abs(p.x))));
+	// Incrustations d'or où court la lumière.
+	float pulse = step(fract(d * 1.1 - t * 0.55), 0.16);
+	bool gold = (d > 0.93 && d < 0.965) || (d > 0.6 && d < 0.625) || (abs(q.x - q.y) < 0.055 && d > 0.625 && d < 0.93);
+	if (gold) col = mix(vec3(0.8, 0.55, 0.16), c2.rgb * 1.5, pulse);
+	if (d > 0.965) col = vec3(0.04, 0.03, 0.08);
+	if (d > min(1.0, t * 2.2) - 0.04 && t < 0.5) col = c2.rgb * 1.6;
+	return vec4(col, 0.97);
+}
+
+vec4 styx(vec2 p, float rad) {
+	float r = length(p) / rad;
+	float a = atan(p.y, p.x);
+	float turn = a / 6.2831853 + 0.5;
+	float live = 1.0 - smoothstep(dur - 0.5, dur, t);
+	float shore = 0.05 * (noisep(vec2(turn * 14.0, 3.0), 14.0) - 0.5);
+	if (r > 1.0 + shore || r > live * 1.1) return vec4(0.0);
+	float inner = 0.5 + shore;
+	// Le fleuve se remplit en tournant.
+	if (fract(turn + 0.25) > t / 0.75 && r > inner) return vec4(0.02, 0.01, 0.06, 0.9);
+	if (r < inner) {
+		float n = noise(p * 2.4) * 0.6 + noise(p * 6.0) * 0.4;
+		vec3 rock = mix(vec3(0.05, 0.03, 0.1), vec3(0.16, 0.12, 0.26), cut(n, 4.0));
+		float vein = abs(noise(p * 1.9 + 5.0) - 0.5);
+		if (vein < 0.03) rock = vec3(0.7, 0.38, 1.3) * (0.7 + 0.4 * sin(t * 3.0 + r * 12.0));
+		if (r > inner - 0.035) rock = vec3(0.34, 0.28, 0.48);
+		return vec4(rock, 0.92 * step(r, t * 2.0));
+	}
+	float v = (r - inner) / (1.0 - 0.5);
+	float w = noisep(vec2(turn * 18.0 - t * 1.5, v * 3.5), 18.0) * 0.55 + noisep(vec2(turn * 44.0 - t * 4.2, v * 8.0), 44.0) * 0.45;
+	vec3 col = mix(vec3(0.02, 0.1, 0.2), c1.rgb, cut(w * 1.15, 5.0));
+	if (w > 0.72) col = c2.rgb;
+	// Visages emportés par le courant.
+	for (int i = 0; i < 9; i++) {
+		float fa = 6.2831853 * (float(i) / 9.0 + t * 0.083) + 0.13 * sin(float(i) * 5.0);
+		float fr = 0.755 + 0.11 * sin(float(i) * 2.7 + t * 0.9);
+		vec2 q = (p - vec2(cos(fa), sin(fa)) * fr * rad) / 0.36;
+		q.x += 0.12 * sin(q.y * 4.0 + t * 5.0);
+		float o = length(q * vec2(1.25, q.y > 0.0 ? 1.0 : 0.72));
+		if (o < 1.0) {
+			col = mix(c2.rgb, vec3(1.0), 0.35) * (o > 0.8 ? 0.75 : 1.0);
+			if (length(vec2(abs(q.x) - 0.33, q.y - 0.12) * vec2(1.0, 0.8)) < 0.2) col = vec3(0.0, 0.05, 0.1);
+			if (length(vec2(q.x, (q.y + 0.52) * 0.55)) < 0.2 + 0.05 * sin(t * 6.0 + float(i))) col = vec3(0.0, 0.05, 0.1);
+		}
+	}
+	if (v < 0.07 || r > 0.965 + shore) col = mix(c2.rgb, vec3(1.0), 0.5);
+	return vec4(col, 0.95);
+}
+
+// Couronne de pétales : x de -1 à 1 dans le pétale, v de 0 (base) à 1 (pointe).
+float petals(float a, float n, float v) {
+	float x = abs(fract(a / 6.2831853 * n) - 0.5) * 2.0;
+	return 1.0 - x * x - v * v * 0.9;
+}
+
+vec4 mandala(vec2 p, float rad) {
+	float r = length(p) / rad;
+	float a = atan(p.y, p.x) + 3.14159265;
+	float live = 1.0 - smoothstep(dur - 0.6, dur - 0.05, t);
+	float front = min(1.0, t * 1.5) * live;
+	if (r > front) return vec4(0.0);
+	float beat = 0.86 + 0.22 * pow(max(0.0, cos(t * 6.2831853)), 6.0);
+	vec3 marigold = vec3(1.0, 0.56, 0.1);
+	vec3 pink = vec3(1.0, 0.27, 0.58);
+	vec3 teal = vec3(0.18, 0.82, 0.76);
+	vec3 bone = vec3(0.97, 0.92, 0.8);
+	vec3 dark = vec3(0.11, 0.03, 0.2);
+	vec3 col = dark;
+	float k;
+	if (r < 0.2) {
+		k = petals(a + t * 0.8, 12.0, r / 0.2);
+		col = k > 0.32 ? vec3(1.0, 0.82, 0.25) : (k > 0.12 ? marigold : dark);
+		if (r < 0.06) col = pink;
+	} else if (r < 0.46) {
+		k = petals(a - t * 0.35, 10.0, (r - 0.2) / 0.26);
+		col = k > 0.42 ? pink : (k > 0.24 ? bone : (k > 0.1 ? dark : c1.rgb * 0.7));
+		if (k > 0.8) col = vec3(1.0, 0.82, 0.25);
+	} else if (r < 0.74) {
+		k = petals(a + t * 0.25, 20.0, (r - 0.46) / 0.28);
+		col = k > 0.5 ? marigold : (k > 0.3 ? vec3(0.86, 0.28, 0.06) : (k > 0.12 ? dark : c1.rgb * 0.55));
+		if (k > 0.86) col = vec3(1.0, 0.86, 0.4);
+	} else if (r < 0.92) {
+		float x = fract((a - t * 0.18) / 6.2831853 * 24.0) - 0.5;
+		float v = (r - 0.74) / 0.18;
+		k = length(vec2(x * 1.1, (v - 0.45) * 0.62));
+		col = k < 0.1 ? bone : (k < 0.24 ? teal : (k < 0.33 ? dark : c1.rgb * 0.85));
+	} else {
+		float x = fract((a + t * 0.1) / 6.2831853 * 40.0) - 0.5;
+		col = length(vec2(x, (r - 0.96) / 0.08)) < 0.36 ? bone : dark;
+	}
+	if (r > front - 0.035 && t < 0.75) col = bone * 1.5;
+	return vec4(col * beat, 0.93);
+}
+
+vec4 serpent(vec2 p, float rad) {
+	float r0 = length(p);
+	float a = atan(p.y, p.x);
+	float tight = smoothstep(dur - 1.05, dur - 0.3, t);
+	float ring = rad * 0.8 * mix(1.0, 0.3, tight);
+	float thick = rad * 0.125 * mix(1.0, 0.75, tight);
+	float head = 1.5708 - 6.2831853 * smoothstep(0.0, 0.4, t) - max(0.0, t - 0.4) * 1.5 - pow(max(0.0, t - 0.4), 2.0) * 0.9;
+	float len = 6.2831853 * 0.985 * smoothstep(0.0, 0.4, t);
+	float gone = 1.0 - smoothstep(dur - 0.25, dur, t);
+	float back = mod(a - head, 6.2831853); // 0 à la tête, croît le long du corps
+	float ahead = (mod(head - a + 3.14159265, 6.2831853) - 3.14159265) * ring;
+	float off = r0 - ring - 0.016 * rad * sin(back * 11.0 + t * 8.0) * smoothstep(0.15, 0.6, back);
+	vec4 res = vec4(0.0);
+	// Terre glacée prise dans l'anneau.
+	if (r0 < ring - thick * 0.6 && t > 0.3) {
+		float n = noise(p * 2.6 + vec2(0.0, t * 0.5)) * 0.6 + noise(p * 6.5) * 0.4;
+		res = vec4(mix(vec3(0.06, 0.03, 0.14), c1.rgb * 0.8, cut(n, 4.0)), 0.62 * smoothstep(0.3, 0.55, t) * gone);
+		// Le signe de l'infini.
+		vec2 q = p / (ring * 0.62);
+		float q2 = dot(q, q);
+		float lem = abs(q2 * q2 - (q.x * q.x - q.y * q.y));
+		float grad = length(vec2(4.0 * q.x * q2 - 2.0 * q.x, 4.0 * q.y * q2 + 2.0 * q.y));
+		float line = lem / max(0.35, grad);
+		if (line < 0.075 && t > 0.42) res = vec4(mix(c2.rgb, vec3(1.0), step(0.6, fract(atan(q.y, q.x) / 3.14159 + t * 1.6))) * 1.25, gone);
+		else if (line < 0.12 && t > 0.42) res = vec4(0.05, 0.01, 0.12, 0.9 * gone);
+	}
+	if (back < len) {
+		float taper = mix(1.0, 0.28, pow(back / 6.2831853, 3.0));
+		float x = off / (thick * taper);
+		if (abs(x) < 1.18) {
+			float seg = fract(back * ring / 0.34 + 0.18 * abs(x));
+			vec3 col = mix(vec3(0.12, 0.05, 0.26), c1.rgb * 0.9, 0.5 + 0.5 * x);
+			if (seg < 0.52) col = vec3(0.93, 0.9, 0.82) * (0.72 + 0.28 * x);
+			if (seg < 0.52 && seg > 0.42) col = vec3(0.45, 0.38, 0.5);
+			if (abs(x) < 0.26) col = seg < 0.75 ? vec3(1.0, 0.97, 0.9) : vec3(0.55, 0.48, 0.6);
+			if (abs(x) > 0.96) col = vec3(0.03, 0.01, 0.07);
+			res = vec4(col, gone);
+		}
+	}
+	// Crâne du serpent, gueule sur sa queue.
+	vec2 h = vec2(ahead / (rad * 0.33), (r0 - ring) / (rad * 0.24));
+	float wide = h.x < -0.4 ? mix(0.5, 1.0, smoothstep(-1.0, -0.4, h.x)) : mix(1.0, 0.4, smoothstep(-0.4, 0.95, h.x));
+	float shape = abs(h.y) / (wide * sqrt(max(0.001, 1.0 - pow(abs(h.x), 6.0))));
+	if (abs(h.x) < 1.0 && shape < 1.0 && t > 0.04) {
+		vec3 col = vec3(0.98, 0.94, 0.84) * (0.82 + 0.18 * h.y);
+		vec2 eye = vec2(h.x - 0.05 + 0.4 * (abs(h.y) - 0.45), abs(h.y) - 0.45);
+		if (shape > 0.84 || abs(h.x) > 0.95) col = vec3(0.03, 0.01, 0.07);
+		else if (length(eye * vec2(0.8, 1.15)) < 0.3) col = length(eye * vec2(0.9, 1.3)) > 0.19 ? vec3(0.02, 0.0, 0.05) : (abs(eye.x) < 0.045 ? vec3(0.0) : vec3(0.6, 1.4, 1.7));
+		else if (length(vec2(h.x - 0.72, (abs(h.y) - 0.15) * 1.4)) < 0.1) col = vec3(0.08, 0.03, 0.1);
+		else if (h.x < -0.3 && abs(abs(h.y) - 0.35 - 0.3 * (h.x + 0.3)) < 0.06) col = vec3(0.58, 0.5, 0.6);
+		else if (abs(h.y) < 0.06 && h.x < 0.45) col = vec3(0.68, 0.62, 0.62);
+		res = vec4(col, gone);
+	}
+	// Crocs plantés dans la queue.
+	if (h.x > 0.86 && h.x < 1.3 && t > 0.3 && abs(abs(h.y) - 0.24) < 0.1 * (1.3 - h.x) / 0.44) res = vec4(1.0, 0.98, 0.92, gone);
+	return res;
+}
+
+vec4 reap(vec2 p, float rad) {
+	float r = length(p) / rad;
+	float a = atan(p.y, p.x);
+	float span = 4.3;
+	float s = smoothstep(0.02, 0.26, t) * span;
+	float da = mod(0.6 - a, 6.2831853);
+	float fade = 1.0 - smoothstep(0.45, dur, t);
+	if (r > 1.02) return vec4(0.0);
+	vec4 res = vec4(0.03, 0.01, 0.07, 0.55 * fade * step(r, 0.98));
+	if (da < s) {
+		float late = (s - da) / span + max(0.0, t - 0.26) * 1.7;
+		// Traînée en croissant, blanche au tranchant puis violette.
+		float thin = 0.62 + 0.36 * smoothstep(0.0, 0.8, late);
+		if (r > thin && late < 0.8) res = vec4(late < 0.12 ? vec3(1.0) : mix(c2.rgb, c1.rgb, cut(late * 1.25, 4.0)), 1.0 - 0.4 * late);
+		// La blessure du sol : une entaille qui braise longtemps.
+		float groove = abs(r - 0.9 - 0.012 * sin(a * 23.0));
+		if (groove < 0.05) res = vec4(0.0, 0.0, 0.02, fade);
+		if (groove < 0.026) res = vec4(mix(c1.rgb * 1.6, vec3(1.0), clamp(1.0 - late, 0.0, 1.0)), fade);
+	}
+	return res;
+}
+
+vec4 verdict(vec2 p, float rad) {
+	float hit = smoothstep(0.17, 0.24, t);
+	float gone = 1.0 - smoothstep(dur - 0.5, dur, t);
+	float jag = 0.16 * (noise(vec2(p.x * 2.6, 1.0)) - 0.5) + 0.07 * (fract(p.x * 1.7) - 0.5);
+	float gap = 0.085 * rad * hit * gone * sqrt(max(0.0, 1.0 - pow(p.x / rad, 2.0)));
+	float y = p.y - jag;
+	if (abs(y) < gap) {
+		float k = abs(y) / gap;
+		if (k > 0.8) return vec4(1.0, 0.85, 0.8, 1.0);
+		if (k > 0.55) return vec4(0.95, 0.12, 0.2, 1.0);
+		return vec4(mix(vec3(0.0), vec3(0.35, 0.0, 0.1), cut(noise(vec2(p.x * 2.0, t * 5.0)), 4.0)), 1.0);
+	}
+	p.y -= sign(y) * gap;
+	float r = length(p) / rad;
+	float a = atan(p.y, p.x);
+	if (r > min(1.0, t * 9.0)) return vec4(0.0);
+	float n = noise(p * 1.5) * 0.6 + noise(p * 4.0 + 3.0) * 0.4;
+	vec3 col = mix(vec3(0.07, 0.01, 0.07), vec3(0.3, 0.04, 0.16), cut(n, 4.0));
+	float al = 0.8;
+	bool ink = (r > 0.95) || (r > 0.79 && r < 0.81) || (r > 0.44 && r < 0.46);
+	// Le texte de la sentence, gravé en rond.
+	if (r > 0.835 && r < 0.93) {
+		vec2 c = vec2(floor(a / 6.2831853 * 132.0 + 0.5), floor((r - 0.835) / 0.0317));
+		if (mod(c.x, 4.0) > 0.5 && hash(c + 3.0) > 0.42) ink = true;
+	}
+	// Balance de la justice, fléau brisé : huit rayons enchaînés.
+	float ray = abs(fract(a / 6.2831853 * 8.0) - 0.5) * 6.2831853 / 8.0 * r * rad;
+	if (r > 0.46 && r < 0.79 && abs(ray - 0.09) < 0.045 && fract(r * 14.0) > 0.25) ink = true;
+	if (r > 0.46 && r < 0.79 && ray < 0.12 && fract(r * 14.0) < 0.16) ink = true;
+	if (ink) {
+		col = mix(vec3(1.0, 0.24, 0.32), c2.rgb, 0.35 + 0.35 * sin(t * 7.0 - r * 9.0));
+		al = 1.0;
+	}
+	return vec4(col, al * gone);
+}
+
 void fragment() {
 	vec2 p = (UV - 0.5) * vec2(size.x, -size.y);
 	p = (floor(p * TEXELS) + 0.5) / TEXELS;
@@ -157,7 +412,14 @@ void fragment() {
 	else if (mode == 1) c = rift(p, size);
 	else if (mode == 2) c = rot(p, size.x * 0.5, true);
 	else if (mode == 3) c = rot(p, size.x * 0.5, false);
-	else c = pool(p, size.x * 0.5);
+	else if (mode == 4) c = pool(p, size.x * 0.5);
+	else if (mode == 5) c = graveyard(p, size.x * 0.5);
+	else if (mode == 6) c = pavement(p, size.x * 0.5);
+	else if (mode == 7) c = styx(p, size.x * 0.5);
+	else if (mode == 8) c = mandala(p, size.x * 0.5);
+	else if (mode == 9) c = serpent(p, size.x * 0.5);
+	else if (mode == 10) c = reap(p, size.x * 0.5);
+	else c = verdict(p, size.x * 0.5);
 	if (c.a < 0.01) discard;
 	ALBEDO = c.rgb;
 	ALPHA = c.a;

@@ -211,9 +211,15 @@ func _feel_ok() -> bool:
 	for id in BattleFeel.SIGNED:
 		if not GameData.spells().has(id):
 			errs.append("sort inconnu %s" % id)
-	for id in ["nuee_mouches", "grande_peste", "fin_des_temps", "abime", "neant_absolu", "festin_sang"]:
-		if not GameData.spells().has(id):
+	# Chaque scène du Nécromancien répond à un sort existant, et a sa mise à jour et ses images.
+	for m in (load("res://scripts/battle/necro_sig.gd") as Script).get_script_method_list():
+		var id := str(m["name"]).trim_prefix("s_")
+		if str(m["name"]).begins_with("s_") and not GameData.spells().has(id):
 			errs.append("sort inconnu %s" % id)
+	for id in NecroSig.ART.keys():
+		for art in NecroSig.ART[id]:
+			if NecroArt.get_tex(str(art)).get_width() < 6:
+				errs.append("image vide %s" % art)
 	var lv0 := Profile.feel_level()
 	Profile.set_feel_level(1)
 	if Profile.feel_level() != 1:

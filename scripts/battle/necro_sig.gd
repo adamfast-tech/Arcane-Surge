@@ -16,6 +16,11 @@ var sig: SpellSig
 var fx: SpellFx
 var _rng := RandomNumberGenerator.new()
 var _scenes: Array[Dictionary] = []
+var _ready := false
+
+const ART := {"cimetiere": ["moon", "tree", "fence", "tomb_cross", "tomb_slab", "tomb_stele", "tomb_broken", "crow0", "crow1"], "necropole": ["crypt0", "crypt1", "pylon"],
+	"royaume_morts": ["boat"], "jour_des_morts": ["calavera", "candle", "dancer0", "dancer1"], "malediction_mort": ["reaper", "scythe", "skullmark"],
+	"malediction_eternelle": ["skullmark"], "condamnation": ["post", "blade", "skullmark"]}
 
 
 func _init(owner: SpellSig) -> void:
@@ -90,6 +95,115 @@ func _jolt(pos: Vector2, r: float, force: float) -> void:
 		if u.alive and u.pos.distance_to(pos) < r:
 			var d := (u.pos - pos).normalized()
 			fx.feel._react[u.id] = [d, force * (0.35 if u.role == "boss" else 1.0), -0.02 * u.pos.distance_to(pos), false]
+
+
+## Décor d'une scène : sort de terre avec un rebond après « delay », tremble quand on le secoue, rentre à la fin.
+func _prop(s: Dictionary, art: String, pos: Vector2, scale: float, delay: float, grow: float = 0.3) -> Dictionary:
+	var p := {"node": _stand(NecroArt.get_tex(art), pos, scale, float(s["dur"])), "pos": pos, "delay": delay, "grow": grow, "shake": 0.0, "out": false}
+	if not s.has("props"):
+		s["props"] = []
+	(s["props"] as Array).append(p)
+	return p
+
+
+func _props(s: Dictionary, t: float, delta: float) -> void:
+	var left := float(s["dur"]) - t
+	for p: Dictionary in s["props"]:
+		var n := _held(p["node"])
+		var k := t - float(p["delay"])
+		if n == null or k < 0.0:
+			continue
+		if not bool(p["out"]):
+			p["out"] = true
+			_drops(p["pos"], 5, 3.4, [Color(0.24, 0.2, 0.24), Color(0.38, 0.32, 0.34)], 0.12)
+		var g := float(p["grow"])
+		var up := minf(1.0, k / g) if g > 0.5 else 1.0 - exp(-k * 5.0 / g) * cos(k * 9.0 / g)
+		p["shake"] = maxf(0.0, float(p["shake"]) - delta * 2.4)
+		n.scale = Vector3(minf(1.0, 0.7 + 0.3 * up), maxf(0.01, up * clampf(left / 0.35, 0.0, 1.0)), 1.0)
+		var jit := float(p["shake"]) if g <= 0.5 or k > g else 0.6
+		n.position = SpellSig.w3(p["pos"], 0.0) + Vector3(sin(t * 70.0) * 0.07 * jit, 0.0, 0.0)
+
+
+## Sprite libre, face caméra, placé à chaque image par sa scène.
+func _float_sprite(art: String, scale: float, dur: float) -> Sprite3D:
+	var spr := sig.sprite3(NecroArt.get_tex(art), scale)
+	spr.visible = false
+	fx.add_child(spr)
+	fx._nodes.append({"kind": "held", "node": spr, "age": 0.0, "dur": dur})
+	return spr
+
+
+## Un grand décor s'estompe tant qu'un ennemi est caché derrière lui (vérifié dix fois par seconde).
+func _see_through(n: Sprite3D, base: Vector2, delta: float) -> void:
+	if n == null or not n.visible:
+		return
+	var wait := float(n.get_meta("wait", 0.0)) - delta
+	if wait <= 0.0:
+		wait = 0.1
+		var cam := fx.feel.arena.cam
+		var half := n.texture.get_size() * n.pixel_size * 0.45
+		var mid := n.global_position + Vector3.UP * n.offset.y * n.pixel_size
+		var a := cam.unproject_position(mid - cam.global_transform.basis.x * half.x - Vector3.UP * half.y)
+		var b := cam.unproject_position(mid + cam.global_transform.basis.x * half.x + Vector3.UP * half.y)
+		var box := Rect2(a, Vector2.ZERO).expand(b)
+		n.set_meta("hides", fx.feel.arena.sim.enemies.any(func(u: Unit) -> bool:
+			return u.alive and u.pos.y > base.y and box.has_point(cam.unproject_position(SpellSig.w3(u.pos, 0.35)))))
+	n.set_meta("wait", wait)
+	var k := move_toward(n.modulate.a, 0.45 if bool(n.get_meta("hides", false)) else 1.0, delta * 2.2)
+	if k != n.modulate.a:
+		n.modulate.a = k
+		n.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD if k > 0.98 else SpriteBase3D.ALPHA_CUT_DISABLED
+
+
+## Une invocation vient de sortir de terre : la scène qui la contient réagit.
+func born(at: Vector2) -> void:
+	for s in _scenes:
+		if has_method("_b_" + str(s["id"])) and at.distance_to(s["pos"]) <= float(s["r"]):
+			call("_b_" + str(s["id"]), s, at)
+
+
+## Un petit crâne s'imprime au-dessus de chaque ennemi de la zone, à l'instant « when ».
+func _mark(s: Dictionary, pos: Vector2, r: float, when: float) -> void:
+	s["mark_at"] = when
+	s["marks"] = []
+	s["mark_r"] = r
+	s["mark_pos"] = pos
+
+
+func _marks(s: Dictionary, t: float) -> void:
+	var k := t - float(s["mark_at"])
+	if k < 0.0:
+		return
+	if not s.has("marked"):
+		s["marked"] = true
+		for u in fx.feel.arena.sim.enemies:
+			if u.alive and u.pos.distance_to(s["mark_pos"]) < float(s["mark_r"]) and (s["marks"] as Array).size() < 16:
+				var spr := _float_sprite("skullmark", 1.0, 1.6)
+				(s["marks"] as Array).append([u, spr, 0.05 * _rng.randf()])
+	for m: Array in s["marks"]:
+		var spr := _held(m[1])
+		var u: Unit = m[0]
+		if spr == null:
+			continue
+		var a := k - float(m[2])
+		spr.visible = a > 0.0 and u.alive
+		var big := 1.0 + 2.2 * exp(-a * 16.0)
+		spr.scale = Vector3.ONE * big * clampf((1.5 - a) / 0.25, 0.01, 1.0)
+		spr.position = SpellSig.w3(u.pos, SpriteAtlas.height_m(u.sprite) * u.scale + 0.45 + 0.06 * sin(a * 7.0))
+
+
+## Bouquet d'artifice : une étoile, un anneau ou une gerbe, au-dessus de l'arène.
+func _firework(at: Vector2, y: float, kind: int, delay: float) -> void:
+	var cols: Array = [[Color(2.2, 1.1, 0.3), Color(2.2, 1.8, 0.6)], [Color(2.2, 0.5, 1.2), Color(2.0, 1.4, 1.8)], [Color(0.4, 1.9, 1.7), Color(1.7, 0.8, 2.3)]][posmod(kind, 3)]
+	for j in range(5):
+		fx.feel._spark(at, 0.4 + (y - 0.4) * float(j) / 5.0, Vector3(0.0, 1.0, 0.0), Color(2.0, 1.6, 1.0), 0.08, 0.16, 0.0, 0.0, maxf(0.0, delay - 0.2 + 0.04 * float(j)))
+	var right := fx.feel.arena.cam.global_transform.basis.x
+	var up := fx.feel.arena.cam.global_transform.basis.y
+	for i in range(26):
+		var a := TAU * float(i) / 26.0
+		var v := [3.4 if i % 2 == 0 else 2.0, 3.0, 1.2 + 2.6 * _rng.randf()][posmod(kind, 3)] as float
+		var d := (right * cos(a) + up * sin(a)) * v
+		fx.feel._spark(at, y, d, cols[i % 2], _r(0.09, 0.15), _r(0.6, 0.95), -2.4, 1.6, delay)
 
 
 # ================================================================ Ténèbres
@@ -216,9 +330,193 @@ func s_festin_sang(ph: String, e: Dictionary) -> bool:
 	return true
 
 
+# ================================================================ Nécropole
+
+## Cimetière : un enclos sort de terre ; les stèles poussent une à une sous un arbre mort où tournent des corbeaux.
+func s_cimetiere(ph: String, e: Dictionary) -> bool:
+	if ph != "zonefx":
+		return false
+	var pos: Vector2 = e["pos"]
+	var r := float(e["r"])
+	var dur := float(e["dur"])
+	ground(5, pos, Vector2.ONE * r * 2.12, dur, Color("7a4ae0"), Color("b8b0d8"))
+	fx._light(SpellSig.w3(pos, 1.6), Color("b8a8ff"), r * 2.4, 4.0, dur, 2.0)
+	var s := _start("cimetiere", e, dur, {"next": 0.9})
+	# La lune se lève derrière, l'arbre et les corbeaux s'y découpent.
+	s["moon"] = _float_sprite("moon", 1.25, dur)
+	for i in range(8):
+		var a := lerpf(-0.12, PI + 0.12, float(i) / 7.0)
+		_prop(s, "fence", pos + Vector2(cos(a), sin(a)) * r * 1.02, 1.05, 0.05 + 0.035 * absf(float(i) - 3.5))
+	_prop(s, "tree", pos + Vector2(0.1, r * 0.62), 1.3, 0.12)
+	var kinds := ["tomb_cross", "tomb_stele", "tomb_slab", "tomb_broken", "tomb_slab", "tomb_cross"]
+	for i in range(6):
+		var a := 0.42 + TAU * float(i) / 6.0
+		_prop(s, kinds[i], pos + Vector2(cos(a), sin(a)) * r * 0.68, 1.5, 0.25 + 0.1 * float(i))
+	var crows: Array = []
+	for i in range(6):
+		crows.append(_float_sprite("crow0", 1.15, dur))
+	s["crows"] = crows
+	_ring_puffs(pos, r * 0.5, 14, "physique", 0.7, 3.4, Color(0.62, 0.56, 0.66))
+	_drops(pos, 26, 5.5, [Color(0.2, 0.17, 0.2), Color(0.34, 0.28, 0.3)], 0.16)
+	return true
+
+
+## Nécropole : dallage incrusté d'or, obélisques à flamme violette, mausolée dont la porte s'ouvre à chaque archer.
+func s_necropole(ph: String, e: Dictionary) -> bool:
+	if ph != "zonefx":
+		return false
+	var pos: Vector2 = e["pos"]
+	var r := float(e["r"])
+	var dur := float(e["dur"])
+	ground(6, pos, Vector2.ONE * r * 2.0, dur, Color("6a2cc8"), Color("d8b0ff"))
+	fx._light(SpellSig.w3(pos, 1.6), Color("a86cff"), r * 2.2, 4.5, dur, 2.6)
+	var s := _start("necropole", e, dur, {"gate": 0.0})
+	var crypt := _prop(s, "crypt0", pos + Vector2(0.0, r * 0.5), 1.45, 0.1, 0.75)
+	s["crypt"] = crypt["node"]
+	var tips: Array = []
+	for i in range(4):
+		var q := pos + Vector2(-1.0 if i % 2 == 0 else 1.0, 0.62 if i < 2 else -0.62) * Vector2(r * 0.74, r)
+		_prop(s, "pylon", q, 1.25, 0.3 + 0.12 * float(i))
+		tips.append(q)
+	s["tips"] = tips
+	fx.feel._rumble_left = 0.8
+	fx.feel._shock_cam(0.45, 0.0, 0.5)
+	_ring_puffs(pos + Vector2(0.0, r * 0.45), 1.2, 18, "physique", 0.85, 3.6, Color(0.62, 0.56, 0.66))
+	_drops(pos, 26, 7.0, [Color(0.36, 0.33, 0.46), Color(0.2, 0.18, 0.28), Color(1.4, 1.0, 0.4)], 0.17)
+	return true
+
+
+## Royaume des morts : le fleuve des âmes encercle la zone ; le passeur y mène sa barque, les âmes en bondissent.
+func s_royaume_morts(ph: String, e: Dictionary) -> bool:
+	if ph != "zonefx":
+		return false
+	var pos: Vector2 = e["pos"]
+	var r := float(e["r"])
+	var dur := float(e["dur"])
+	ground(7, pos, Vector2.ONE * r * 2.1, dur, Color("1f8f9a"), Color("9af5e0"))
+	fx._light(SpellSig.w3(pos, 1.4), Color("5af0d8"), r * 2.4, 5.0, dur, 2.2)
+	var boat := _float_sprite("boat", 1.35, dur)
+	boat.offset = Vector2(0.0, 18.0)
+	_start("royaume_morts", e, dur, {"boat": boat, "next": 0.8, "from": pos})
+	_ring_puffs(pos, r * 0.75, 16, "givre", 0.8, 2.6, Color(0.6, 1.0, 0.85))
+	_drops(pos, 30, 6.5, [Color(0.4, 1.7, 1.5), Color(1.2, 2.0, 1.8), Color(0.2, 0.14, 0.34)], 0.14)
+	return true
+
+
+## Jour des morts : la fête. Mandala de fleurs, crâne en sucre, bougies, farandole de squelettes, feux d'artifice.
+func s_jour_des_morts(ph: String, e: Dictionary) -> bool:
+	if ph != "zonefx":
+		return false
+	var pos: Vector2 = e["pos"]
+	var r := float(e["r"])
+	var dur := float(e["dur"])
+	ground(8, pos, Vector2.ONE * r * 2.0, dur, Color("7a2cc0"), Color("ffd0f0"))
+	fx._light(SpellSig.w3(pos, 1.8), Color("ffa04a"), r * 2.2, 6.0, dur, TAU)
+	var s := _start("jour_des_morts", e, dur, {"next": 0.75, "beat": 0.0})
+	for i in range(14):
+		var a := TAU * (float(i) + 0.5) / 14.0
+		_prop(s, "candle", pos + Vector2(cos(a), sin(a)) * r * 0.965, 1.3, 0.2 + 0.06 * float(i), 0.16)
+	s["skull"] = _prop(s, "calavera", pos + Vector2(0.0, r * 0.42), 1.5, 0.12, 0.45)
+	var dancers: Array = []
+	for i in range(9):
+		dancers.append(_float_sprite("dancer0", 1.35, dur))
+		(dancers[i] as Sprite3D).offset = Vector2(0.0, 10.0)
+	s["dancers"] = dancers
+	for i in range(3):
+		_firework(pos + Vector2(float(i - 1) * r * 0.55, r * 0.2), 4.2 + 0.5 * float(i % 2), i, 0.35 + 0.18 * float(i))
+	_ring_puffs(pos, r * 0.3, 16, "feu", 0.8, 6.0)
+	return true
+
+
+# ================================================================ Maléfices
+
+## Malédiction de mort : la Faucheuse se dresse et sa faux balaie toute la zone.
+func s_malediction_mort(ph: String, e: Dictionary) -> bool:
+	if ph != "explosion":
+		return ph in ["ring", "wave"]
+	var pos: Vector2 = e["pos"]
+	var r := float(e["r"])
+	ground(10, pos, Vector2.ONE * r * 2.05, 2.6, Color("7a3ae0"), Color("e0c8ff"))
+	fx._light(SpellSig.w3(pos, 1.6), Color("b080ff"), r * 2.4, 8.0, 0.9)
+	var s := _start("malediction_mort", e, 2.6)
+	s["reaper"] = _stand(NecroArt.get_tex("reaper"), pos + Vector2(0.0, r * 0.42), 1.6, 1.75)
+	var blade := sig.sprite3(NecroArt.get_tex("scythe"), 1.0)
+	blade.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	blade.double_sided = true
+	blade.centered = false
+	blade.offset = Vector2(-2.0, -7.0)
+	blade.pixel_size = r * 1.04 / 60.0
+	fx.add_child(blade)
+	fx._nodes.append({"kind": "held", "node": blade, "age": 0.0, "dur": 1.5})
+	s["blade"] = blade
+	_mark(s, pos, r, 0.3)
+	return true
+
+
+## Malédiction éternelle : l'ouroboros d'os se mord la queue, tourne de plus en plus vite et se resserre.
+func s_malediction_eternelle(ph: String, e: Dictionary) -> bool:
+	if ph != "explosion":
+		return ph in ["ring", "wave"]
+	var pos: Vector2 = e["pos"]
+	var r := float(e["r"])
+	ground(9, pos, Vector2.ONE * r * 2.1, 3.3, Color("5a34c8"), Color("a8e8ff"))
+	fx._light(SpellSig.w3(pos, 1.4), Color("9a90ff"), r * 2.3, 6.0, 3.2, 5.0)
+	_mark(_start("malediction_eternelle", e, 3.3), pos, r, 2.9)
+	return true
+
+
+## Condamnation : l'échafaud géant se dresse, le couperet tombe et fend le sol en deux ; des chaînes tiennent les condamnés.
+func s_condamnation(ph: String, e: Dictionary) -> bool:
+	if ph != "explosion":
+		return ph in ["ring", "wave"]
+	var pos: Vector2 = e["pos"]
+	var r := float(e["r"])
+	ground(11, pos, Vector2.ONE * r * 2.0, 3.0, Color("c8203a"), Color("ffd8d0"))
+	fx._light(SpellSig.w3(pos, 1.8), Color("ff4a5a"), r * 2.2, 9.0, 1.8, 6.0)
+	var s := _start("condamnation", e, 3.0)
+	var posts: Array = []
+	for sd: float in [-1.0, 1.0]:
+		posts.append(_stand(NecroArt.get_tex("post"), pos + Vector2(sd * 2.95, 0.05), 1.25, 1.7))
+	s["posts"] = posts
+	var blade := _stand(NecroArt.get_tex("blade"), pos, 1.3, 1.75)
+	blade.scale = Vector3.ONE
+	blade.position.y = 5.2
+	s["blade"] = blade
+	var held: Array = []
+	for u in fx.feel.arena.sim.enemies:
+		if u.alive and u.pos.distance_to(pos) < r and held.size() < 12:
+			held.append([u, pos + (u.pos - pos).normalized().rotated(_r(-0.5, 0.5)) * r * 0.95])
+	# L'échafaud lui-même est haubané au bord du sceau.
+	for q: Vector2 in [Vector2(-0.93, -0.32), Vector2(0.93, -0.32), Vector2(-0.93, 0.36), Vector2(0.93, 0.36)]:
+		held.append([null, pos + q * r, SpellSig.w3(pos + Vector2(signf(q.x) * 2.95, 0.05), 5.6)])
+	s["chained"] = held
+	var f := fx.feel
+	f._dim = 1.0
+	f._dim_to = 1.0
+	f._dim_left = 0.9
+	_mark(s, pos, r, 0.35)
+	return true
+
+
 # ================================================================ mise à jour
 
+## Images et décor de sol des sorts équipés, prêts avant le premier lancer (sinon un à-coup sur téléphone).
+func _prepare() -> void:
+	var any := false
+	for c in fx.feel.arena.sim.casters:
+		for id in c.spells:
+			if has_method("s_" + str(id)):
+				any = true
+				for art: String in ART.get(str(id), []):
+					NecroArt.get_tex(art)
+	if any:
+		ground(4, Vector2(4.5, 8.0), Vector2.ONE * 0.02, 0.2, Color.BLACK, Color.BLACK)
+
+
 func update(delta: float) -> void:
+	if not _ready:
+		_ready = true
+		_prepare()
 	for i in range(_scenes.size() - 1, -1, -1):
 		var s := _scenes[i]
 		s["t"] = float(s["t"]) + delta
@@ -439,12 +737,314 @@ func _u_festin_sang(s: Dictionary, t: float, delta: float) -> void:
 				f._spark(u.pos + Vector2(_r(-0.2, 0.2), 0.0), _r(0.1, 0.5), Vector3(0.0, _r(0.8, 1.8), 0.0), Color(1.6, 0.2, 0.28), _r(0.06, 0.1), 0.55, 0.0, 0.8)
 
 
+func _u_cimetiere(s: Dictionary, t: float, delta: float) -> void:
+	_props(s, t, delta)
+	var pos: Vector2 = s["pos"]
+	var r := float(s["r"])
+	var left := float(s["dur"]) - t
+	var moon := _held(s["moon"])
+	if moon != null:
+		var up := (1.0 - exp(-4.5 * t)) * clampf(left / 0.5, 0.0, 1.0)
+		moon.visible = true
+		moon.position = SpellSig.w3(pos + Vector2(0.15, r * 1.15), lerpf(-1.6, 2.5, up))
+		_see_through(moon, pos + Vector2(0.0, r * 1.15), delta)
+	var crows: Array = s["crows"]
+	for i in range(crows.size()):
+		var c := _held(crows[i])
+		if c == null:
+			continue
+		# Ils jaillissent de l'arbre, tournent au-dessus, puis s'enfuient quand l'enclos s'enfonce.
+		var k := clampf((t - 0.4 - 0.08 * float(i)) / 0.6, 0.0, 1.0)
+		c.visible = k > 0.0
+		var sp := (1.5 + 0.35 * float(i % 3)) * (1.0 if i % 2 == 0 else -1.0)
+		var a := float(i) * 1.7 + t * sp
+		var away := maxf(0.0, 0.8 - left) * 6.0
+		var rr := (0.35 + 0.5 * k) * r * (0.75 + 0.12 * float(i % 4)) + away
+		c.position = SpellSig.w3(pos + Vector2(0.0, r * 0.4) + Vector2(cos(a), sin(a) * 0.6) * rr, 2.1 + 0.35 * float(i % 3) + 0.25 * sin(t * 2.3 + float(i)) + away * 0.6)
+		c.flip_h = -sin(a) * sp < 0.0
+		c.texture = NecroArt.get_tex("crow1" if fmod(t * 5.0 + float(i) * 0.37, 1.0) < 0.5 else "crow0")
+	if t > float(s["next"]) and left > 0.6:
+		s["next"] = t + 0.16
+		fx.feel._haze(pos, r * 0.9, Color("b8b0d8"), "physique")
+
+
+func _b_cimetiere(s: Dictionary, at: Vector2) -> void:
+	var best: Dictionary = {}
+	for p: Dictionary in s["props"]:
+		if (p["node"] != null) and (best.is_empty() or (p["pos"] as Vector2).distance_to(at) < (best["pos"] as Vector2).distance_to(at)):
+			best = p
+	best["shake"] = 1.0
+	_drops(at, 12, 5.0, [Color(0.24, 0.2, 0.24), Color(0.38, 0.32, 0.34), Color(0.9, 0.6, 1.8)], 0.14)
+	_ring_puffs(at, 0.15, 6, "physique", 0.5, 2.2, Color(0.6, 0.54, 0.62))
+
+
+func _u_necropole(s: Dictionary, t: float, delta: float) -> void:
+	_props(s, t, delta)
+	var pos: Vector2 = s["pos"]
+	var r := float(s["r"])
+	var left := float(s["dur"]) - t
+	var f := fx.feel
+	if not s.has("opened") and t > 0.95:
+		s["opened"] = true
+		s["gate"] = 1.0
+		f._shock_cam(0.4, 0.0, 0.3)
+		Snd.sfx("morts_boom", -4.0, 0.7, 0.2)
+	s["gate"] = maxf(0.0, float(s["gate"]) - delta * 0.9)
+	var crypt := _held(s["crypt"])
+	if crypt != null and t > 0.9:
+		crypt.texture = NecroArt.get_tex("crypt1" if float(s["gate"]) > 0.0 else "crypt0")
+		_see_through(crypt, pos + Vector2(0.0, r * 0.5), delta)
+	if left < 0.5:
+		return
+	s["acc"] = float(s["acc"]) + delta * 26.0
+	while float(s["acc"]) >= 1.0:
+		s["acc"] = float(s["acc"]) - 1.0
+		# Flammes violettes à la pointe des obélisques.
+		var i := _rng.randi() % 4
+		if t > 0.7 + 0.12 * float(i):
+			var q: Vector2 = (s["tips"] as Array)[i]
+			f._puff(q + Vector2(_r(-0.08, 0.08), 0.0), 2.65, Vector3(_r(-0.2, 0.2), _r(1.0, 2.4), 0.0), _r(0.28, 0.5), 0.42, 0.0, 0.1, "ombre", Color(1.5, 1.2, 1.7))
+		if float(s["gate"]) > 0.25:
+			# Le souffle de la porte ouverte.
+			f._spark(pos + Vector2(_r(-0.35, 0.35), r * 0.45), _r(0.4, 1.5), Vector3(_r(-0.7, 0.7), _r(0.0, 0.8), _r(1.6, 3.6)), Color(1.7, 1.1, 2.4), _r(0.07, 0.13), 0.6, 0.0, 0.8)
+
+
+func _b_necropole(s: Dictionary, at: Vector2) -> void:
+	# L'âme sort par la porte et file jusqu'au lieu où l'archer se lève.
+	s["gate"] = maxf(float(s["gate"]), 0.7)
+	var door := (s["pos"] as Vector2) + Vector2(0.0, float(s["r"]) * 0.45)
+	for j in range(12):
+		var k := float(j) / 11.0
+		fx.feel._spark(door.lerp(at, k), 0.7 + sin(k * PI) * 0.8 - 0.4 * k, Vector3.ZERO, Color(1.8, 1.1, 2.5) if j % 3 != 0 else Color(2.3, 2.1, 2.5), 0.24 - 0.1 * k, 0.34, 0.0, 0.0, 0.22 * k)
+	_ring_puffs(at, 0.15, 6, "ombre", 0.5, 2.4)
+
+
+func _u_royaume_morts(s: Dictionary, t: float, delta: float) -> void:
+	var pos: Vector2 = s["pos"]
+	var r := float(s["r"])
+	var left := float(s["dur"]) - t
+	var f := fx.feel
+	var boat := _held(s["boat"])
+	if boat != null and t > 0.55:
+		var k := clampf((t - 0.55) / 0.5, 0.0, 1.0) * clampf(left / 0.5, 0.0, 1.0)
+		var a := 2.7 - (t - 0.55) * 0.62
+		var q := pos + Vector2(cos(a), sin(a)) * r * 0.77
+		boat.visible = true
+		boat.position = SpellSig.w3(q, -1.6 * (1.0 - k) + 0.07 * sin(t * 3.1))
+		boat.flip_h = sin(a) < 0.0
+		boat.scale = Vector3.ONE * (0.6 + 0.4 * k) * lerpf(0.75, 1.0, 0.5 + 0.5 * sin(a)) # plus petite devant : elle cache moins le combat
+		s["acc"] = float(s["acc"]) + delta * 30.0
+		while float(s["acc"]) >= 1.0:
+			# Sillage et lueur de la lanterne.
+			s["acc"] = float(s["acc"]) - 1.0
+			var back := Vector2(-sin(a), cos(a))
+			if _rng.randf() < 0.65:
+				f._spark(q + back * _r(0.2, 1.3) + Vector2(0.0, -0.2), 0.08, Vector3(_r(-0.7, 0.7), _r(0.4, 1.6), _r(-0.3, 0.6)), Color(0.9, 2.0, 1.8), _r(0.06, 0.12), 0.5, -4.0, 0.5)
+			else:
+				f._spark(q + Vector2(-0.9 if boat.flip_h else 0.9, 0.0), 1.5, Vector3(_r(-0.3, 0.3), _r(0.2, 1.0), 0.0), Color(0.6, 2.1, 1.8), _r(0.05, 0.1), 0.7, 0.0, 0.4)
+	if t > float(s["next"]) and left > 1.0:
+		s["next"] = t + _r(0.28, 0.5)
+		var a0 := _rng.randf() * TAU
+		_soul(pos + Vector2(cos(a0), sin(a0)) * r * 0.77, pos + Vector2(cos(a0 + 0.8), sin(a0 + 0.8)) * r * 0.77, 1.7, 0.75)
+
+
+## Une âme bondit hors du fleuve et retombe.
+func _soul(a: Vector2, b: Vector2, arc: float, fly: float) -> void:
+	sig.mover(FxArt.sprite("ghost", Color("7af0dc")), SpellSig.w3(a, 0.2), SpellSig.w3(b, 0.2), fly, {"scale": 1.25, "arc": arc,
+		"trail": [Color("e8fff8"), Color("5af0d8"), Color(0.1, 0.4, 0.5, 0.0)], "trail_n": 14, "trail_size": 0.1})
+	_drops(a, 5, 3.6, [Color(0.9, 2.0, 1.8), Color(0.3, 1.2, 1.2)], 0.1)
+
+
+func _b_royaume_morts(s: Dictionary, at: Vector2) -> void:
+	var d := (at - (s["pos"] as Vector2)).normalized()
+	_soul((s["pos"] as Vector2) + (d if d != Vector2.ZERO else Vector2.RIGHT) * float(s["r"]) * 0.77, at, 1.4, 0.35)
+	_ring_puffs(at, 0.15, 6, "givre", 0.5, 2.4, Color(0.6, 1.0, 0.85))
+
+
+func _u_jour_des_morts(s: Dictionary, t: float, delta: float) -> void:
+	_props(s, t, delta)
+	var pos: Vector2 = s["pos"]
+	var r := float(s["r"])
+	var left := float(s["dur"]) - t
+	var f := fx.feel
+	# Tout danse sur le même temps (deux par seconde).
+	var beat := absf(sin(t * TAU))
+	var skull := _held((s["skull"] as Dictionary)["node"])
+	if skull != null and t > 0.7 and left > 0.4:
+		skull.scale = Vector3(1.0 + 0.05 * beat, 1.06 - 0.1 * beat, 1.0)
+		_see_through(skull, pos + Vector2(0.0, r * 0.42), delta)
+	var dancers: Array = s["dancers"]
+	for i in range(dancers.size()):
+		var n := _held(dancers[i])
+		if n == null:
+			continue
+		var k := clampf((t - 0.45 - 0.07 * float(i)) / 0.25, 0.0, 1.0) * clampf(left / 0.3, 0.0, 1.0)
+		var a := TAU * float(i) / float(dancers.size()) + t * 0.75
+		n.visible = k > 0.0
+		n.scale = Vector3(1.0, maxf(0.01, k), 1.0)
+		n.position = SpellSig.w3(pos + Vector2(cos(a), sin(a)) * r * 0.8, 0.34 * absf(sin(t * TAU + float(i % 2) * PI * 0.5)))
+		n.texture = NecroArt.get_tex("dancer%d" % (int(t * 4.0 + float(i)) % 2))
+		n.flip_h = int(t * 2.0) % 2 == 0
+	if left < 0.5:
+		return
+	s["acc"] = float(s["acc"]) + delta * 24.0
+	while float(s["acc"]) >= 1.0:
+		# Pluie de pétales de souci.
+		s["acc"] = float(s["acc"]) - 1.0
+		f._spark(pos + Vector2.from_angle(_rng.randf() * TAU) * r * sqrt(_rng.randf()), _r(2.6, 4.2), Vector3(_r(-0.9, 0.9), _r(-2.2, -1.2), 0.0), [Color(1.7, 0.85, 0.15), Color(1.8, 1.3, 0.3), Color(1.7, 0.45, 0.95)][_rng.randi() % 3], _r(0.09, 0.15), 1.5, 0.0, 0.0)
+	if t > float(s["next"]):
+		s["next"] = t + _r(0.9, 1.4)
+		_firework(pos + Vector2(_r(-0.8, 0.8), _r(-0.1, 0.7)) * r, _r(3.4, 5.0), _rng.randi() % 3, 0.2)
+
+
+func _b_jour_des_morts(s: Dictionary, at: Vector2) -> void:
+	_firework(at, 2.6, _rng.randi() % 3, 0.1)
+	_ring_puffs(at, 0.2, 9, "feu", 0.6, 3.4)
+	fx.feel._shock_cam(0.25, 0.0, 0.2)
+
+
+func _u_malediction_mort(s: Dictionary, t: float, _delta: float) -> void:
+	_marks(s, t)
+	var pos: Vector2 = s["pos"]
+	var r := float(s["r"])
+	var f := fx.feel
+	var reaper := _held(s["reaper"])
+	if reaper != null:
+		var up := 1.0 - exp(-t * 26.0)
+		var out := clampf((1.7 - t) / 0.4, 0.0, 1.0)
+		reaper.scale = Vector3((0.75 + 0.25 * up) * (0.6 + 0.4 * out), maxf(0.02, up * out), 1.0)
+		reaper.position = SpellSig.w3(pos + Vector2(0.35 * sin(minf(t, 0.4) * 7.0), r * 0.42), 0.25 + 0.08 * sin(t * 3.0) + 1.2 * (1.0 - out))
+	var blade := _held(s["blade"])
+	var sweep := smoothstep(0.02, 0.26, t)
+	if blade != null:
+		# La faux rase le sol, manche au centre, d'un seul grand geste.
+		var a := 0.6 - 4.3 * sweep - 0.12 * minf(1.0, maxf(0.0, t - 0.26) * 5.0)
+		var x := Vector3(cos(a), 0.0, -sin(a))
+		var y := Vector3(sin(a), 0.0, cos(a)) * -1.0
+		blade.global_transform = Transform3D(Basis(x, -y, x.cross(-y)), SpellSig.w3(pos, 0.75))
+		blade.modulate = Color(1.0, 1.0, 1.0, 1.0)
+		blade.scale = Vector3.ONE * clampf((1.25 - t) / 0.2, 0.01, 1.0)
+		if sweep > 0.02 and sweep < 1.0:
+			for j in range(5):
+				var q := pos + Vector2(cos(a + 0.09 * float(j)), sin(a + 0.09 * float(j))) * r * _r(0.6, 1.0)
+				f._spark(q, _r(0.2, 0.9), Vector3(sin(a) * 6.0, _r(0.5, 4.0), cos(a) * 6.0) * _r(0.4, 1.1), [Color(2.2, 2.1, 2.4), Color(1.2, 0.7, 2.2)][j % 2], _r(0.07, 0.16), _r(0.3, 0.6), -7.0, 1.2)
+	if t > 0.26 and not s.has("cut"):
+		s["cut"] = true
+		f._shock_cam(0.7, -0.6, 0.8)
+		_jolt(pos, r, 1.1)
+		_ring_puffs(pos, r * 0.85, 22, "ombre", 0.8, 3.0)
+		Snd.sfx("malefice_boom", -2.0, 0.7, 0.2)
+	if t > 1.35 and not s.has("gone"):
+		s["gone"] = true
+		for i in range(16):
+			f._puff(pos + Vector2(_r(-1.4, 1.4), r * 0.42), _r(0.3, 3.4), Vector3(_r(-0.8, 0.8), _r(1.0, 3.0), 0.0), _r(0.6, 1.1), _r(0.5, 0.8), 0.18 * _rng.randf(), 0.1, "ombre")
+
+
+func _u_malediction_eternelle(s: Dictionary, t: float, delta: float) -> void:
+	_marks(s, t)
+	var pos: Vector2 = s["pos"]
+	var r := float(s["r"])
+	var f := fx.feel
+	var tight := smoothstep(2.25, 3.0, t)
+	var ring := r * 0.8 * lerpf(1.0, 0.3, tight)
+	var head := PI * 0.5 - TAU * smoothstep(0.0, 0.4, t) - maxf(0.0, t - 0.4) * 1.5 - pow(maxf(0.0, t - 0.4), 2.0) * 0.9
+	s["acc"] = float(s["acc"]) + delta * (150.0 if t < 0.4 else 45.0 + 60.0 * tight)
+	while float(s["acc"]) >= 1.0:
+		# Le serpent laboure la terre gelée.
+		s["acc"] = float(s["acc"]) - 1.0
+		var a := head + _rng.randf() * (0.35 if t < 0.4 else TAU)
+		var d := Vector2(cos(a), sin(a))
+		f._spark(pos + d * ring * _r(0.9, 1.12), 0.15, Vector3(sin(a) * 2.6, _r(1.0, 4.2), cos(a) * 2.6) + Vector3(d.x, 0.0, -d.y) * _r(0.0, 1.6), [Color(1.3, 1.8, 2.3), Color(1.1, 0.7, 2.0), Color(1.4, 1.35, 1.2)][_rng.randi() % 3], _r(0.06, 0.14), _r(0.35, 0.7), -9.0, 0.6)
+	if t > 0.4 and not s.has("bite"):
+		s["bite"] = true
+		f._shock_cam(0.6, 0.0, 0.6)
+		_jolt(pos, r, 0.8)
+		_ring_puffs(pos + Vector2(0.0, ring), 0.2, 12, "givre", 0.8, 4.0, Color(0.85, 0.8, 1.2))
+		Snd.sfx("malefice_hit", 0.0, 0.7, 0.15)
+	if t > 3.02 and not s.has("shut"):
+		s["shut"] = true
+		f._shock_cam(0.85, 0.0, 0.9)
+		f._boost = maxf(f._boost, 0.8)
+		f._gust(pos, 0.9)
+		_jolt(pos, r, 1.0)
+		sig.line("shock", {"pos": pos, "r": r * 1.1, "dur": 0.5, "color": Color("b8e8ff")})
+		_ring_puffs(pos, 0.4, 24, "givre", 1.1, 9.0, Color(0.85, 0.8, 1.25))
+		_drops(pos, 44, 8.5, [Color(1.4, 1.9, 2.4), Color(1.7, 1.65, 1.5), Color(1.1, 0.7, 2.0)], 0.17)
+		Snd.sfx("malefice_boom", 0.0, 0.6, 0.2)
+
+
+func _u_condamnation(s: Dictionary, t: float, _delta: float) -> void:
+	_marks(s, t)
+	var pos: Vector2 = s["pos"]
+	var r := float(s["r"])
+	var f := fx.feel
+	var out := clampf((1.7 - t) / 0.25, 0.0, 1.0)
+	for i in range(2):
+		var n := _held((s["posts"] as Array)[i])
+		if n != null:
+			n.scale = Vector3(1.0, maxf(0.01, (1.0 - exp(-t * 30.0)) * out), 1.0)
+			n.position = SpellSig.w3(pos + Vector2((-1.0 if i == 0 else 1.0) * 2.95, 0.05), 0.0) + Vector3(sin(t * 80.0) * 0.08 * maxf(0.0, 1.0 - absf(t - 0.25) * 5.0), 0.0, 0.0)
+	var blade := _held(s["blade"])
+	if blade != null:
+		var fall := clampf((t - 0.09) / 0.1, 0.0, 1.0)
+		var y := lerpf(5.2, 0.0, fall * fall) + 0.16 * maxf(0.0, sin((t - 0.19) * 26.0)) * exp(-maxf(0.0, t - 0.19) * 9.0) * float(fall >= 1.0)
+		blade.position = SpellSig.w3(pos, y - 0.25 * float(fall >= 1.0) - 3.0 * (1.0 - out))
+		blade.scale = Vector3(1.0, 1.0 + 0.5 * fall * float(fall < 1.0), 1.0)
+	if t > 0.19 and not s.has("cut"):
+		s["cut"] = true
+		f._shock_cam(1.0, 0.0, 1.0)
+		f._rumble_left = 0.6
+		f._boost = 1.0
+		f._flash_next = 0.28 * f._veil(Color("ff4a5a"))
+		f.flash_col = Color("ff9aa0")
+		f._gust(pos, 1.0)
+		_jolt(pos, r, 1.2)
+		for i in range(30):
+			# La poussière et le sang noir giclent tout le long de l'entaille.
+			var x := lerpf(-r * 0.95, r * 0.95, float(i) / 29.0)
+			var sd := -1.0 if i % 2 == 0 else 1.0
+			f._puff(pos + Vector2(x, 0.0), 0.05, Vector3(_r(-0.6, 0.6), _r(0.8, 4.0), sd * _r(1.8, 5.5)), _r(0.6, 1.15), _r(0.45, 0.8), 0.0, 0.0, "sang" if i % 3 == 0 else "physique", Color.WHITE if i % 3 == 0 else Color(0.6, 0.5, 0.56))
+			f._spark(pos + Vector2(x, 0.0), 0.2, Vector3(_r(-1.5, 1.5), _r(3.0, 9.0), sd * _r(0.5, 3.0)), [Color(2.2, 1.9, 1.7), Color(1.9, 0.3, 0.35)][i % 2], _r(0.07, 0.15), _r(0.5, 0.9), -14.0, 0.3)
+		Snd.sfx("terre_boom", 2.0, 0.5, 0.2)
+		Snd.sfx("justice_boom", -2.0, 0.6, 0.2)
+	if t > 1.45 and not s.has("gone"):
+		s["gone"] = true
+		for i in range(18):
+			f._puff(pos + Vector2(_r(-3.0, 3.0), 0.0), _r(0.2, 3.6), Vector3(_r(-0.8, 0.8), _r(0.4, 2.2), 0.0), _r(0.6, 1.1), _r(0.5, 0.8), 0.15 * _rng.randf(), 0.1, "ombre", Color(1.1, 0.75, 0.9))
+
+
 # ================================================================ dessin (MultiMesh des unités)
 
 func draw(mm: MultiMesh, n: int, cap: int) -> int:
 	for s in _scenes:
 		if str(s["id"]) == "nuee_mouches":
 			n = _draw_flies(mm, n, cap, s)
+		elif str(s["id"]) == "condamnation":
+			n = _draw_chains(mm, n, cap, s)
+	return n
+
+
+## Chaînes tendues entre le bord du sceau et chaque condamné : maillons clairs et sombres, puis elles cassent.
+func _draw_chains(mm: MultiMesh, n: int, cap: int, s: Dictionary) -> int:
+	var t := float(s["t"])
+	if t > 1.7:
+		return n
+	var px: Rect2 = SpriteAtlas.frame("px")["uv"]
+	var shot := clampf(t / 0.1, 0.0, 1.0)
+	var slack := maxf(0.0, t - 1.4) * 4.0
+	for c: Array in s["chained"]:
+		if c[0] != null and not (c[0] as Unit).alive and t > 0.4:
+			continue
+		var a := SpellSig.w3(c[1], 0.05)
+		var b: Vector3 = SpellSig.w3((c[0] as Unit).pos, 0.45) if c[0] != null else c[2]
+		var m := int(clampf(a.distance_to(b) / 0.17, 4.0, 34.0))
+		for j in range(int(float(m) * shot)):
+			if n >= cap:
+				return n
+			var k := float(j) / float(m)
+			var p := a.lerp(b, k)
+			p.y = maxf(0.05, p.y + 0.05 * sin(t * 60.0 + float(j)) * float(t < 0.7) - slack * sin(k * PI))
+			n = fx.feel._put(mm, n, px, p, 0.15 if j % 2 == 0 else 0.1, Color(1.25, 1.2, 1.35) if j % 2 == 0 else Color(0.32, 0.28, 0.4), 0)
 	return n
 
 

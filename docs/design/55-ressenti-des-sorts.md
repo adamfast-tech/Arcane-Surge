@@ -3,7 +3,7 @@
 > Code :
 > - `scripts/battle/battle_feel.gd` (`BattleFeel`), appelé par `arena_3d.gd` ;
 > - `BattleSim.spell_hits`, `spell_births` et `deaths` : coups des sorts, invocations et morts depuis la dernière image ;
-> - `scripts/battle/necro_sig.gd` (`NecroSig`) et `shaders/spell_ground.gdshader` : sorts du Nécromancien animés sur mesure ;
+> - `scripts/battle/necro_sig.gd` (`NecroSig`) et `shaders/spell_ground.gdshader` et `scripts/gfx/necro_art.gd` (`NecroArt`) : sorts du Nécromancien animés sur mesure ;
 > - `SpriteAtlas` : `bouffee` (volutes, une palette par élément, plus le rouge « sang ») et `roche` ;
 > - `shaders/billboard_atlas.gdshader` (rotation, dissolution), `shaders/foliage.gdshader` (souffle, pénombre).
 >
@@ -68,7 +68,16 @@ Une méthode `s_<id>` de `NecroSig` remplace la recette `vfx` du sort ; les scè
 | Fin des temps | Un cadran d'os s'inscrit dans la pourriture, ses aiguilles s'emballent ; le glas sonne de plus en plus vite, un crâne géant claque des dents à chaque coup. |
 | Abîme | Le sol s'ouvre sur un gouffre qui tournoie ; des mains s'agrippent au bord, un œil s'ouvre au fond et cherche. |
 | Néant absolu | Une sphère noire remonte la colonne, le monde se déchire derrière elle sur un vide étoilé, puis la faille claque. |
+| Cimetière | La pleine lune se lève derrière un arbre mort où tournent des corbeaux ; grille, stèles et fosses poussent une à une et tremblent quand un squelette sort. |
+| Nécropole | Un mausolée monte sur un dallage incrusté d'or, entre quatre obélisques à flamme violette ; la porte s'ouvre et l'âme de chaque archer file jusqu'à son lieu de réveil. |
+| Royaume des morts | Le fleuve des âmes encercle la zone, le passeur y mène sa barque, les âmes en bondissent pour devenir squelettes. |
+| Jour des morts | La fête : mandala de fleurs, crâne en sucre, bougies, farandole de squelettes, pluie de soucis et feux d'artifice, sur le même temps. |
+| Malédiction de mort | La Faucheuse se dresse, sa faux balaie toute la zone au ras du sol ; un crâne s'imprime sur chaque survivant. |
+| Malédiction éternelle | L'ouroboros, serpent d'os, se mord la queue autour du signe de l'infini, accélère, se resserre et éclate en givre. |
+| Condamnation | Un échafaud géant se dresse, le couperet tombe et fend le sceau en deux ; des chaînes tiennent les condamnés. |
 | Festin de sang | Un calice d'os surgit devant la Barrière et déborde ; un jet de sang part vers chaque invocation, qui bondit. |
+
+Les grands décors qui durent (lune, mausolée, crâne en sucre) s'estompent tant qu'un ennemi est caché derrière eux. Images et décor de sol des sorts équipés sont préparés au début du combat, pour éviter un à-coup au premier lancer.
 
 ## Coût
 
