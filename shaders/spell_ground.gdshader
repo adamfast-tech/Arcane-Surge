@@ -3,7 +3,8 @@
 // 6 dallage de la nécropole, 7 fleuve des âmes, 8 mandala du Jour des morts, 9 ouroboros, 10 coup de faux, 11 sceau fendu,
 // 12 cratère de lance, 13 ombre du dragon, 14 terre éventrée, 15 tourbillon d'âmes, 16 veines, 17 champ labouré, 18 texte du pacte,
 // 19 cristaux de sang, 20 pentacle du rituel, 21 charnier,
-// 22 fosse, 23 cible de feu vert, 24 griffures, 25 ondes de la cloche, 26 dalles soulevées, 27 cercle de runes, 28 grimoire ouvert, 29 chair.
+// 22 fosse, 23 cible de feu vert, 24 griffures, 25 ondes de la cloche, 26 dalles soulevées, 27 cercle de runes, 28 grimoire ouvert, 29 chair,
+// 30 sables mouvants, 31 entrelacs, 32 visages damnés, 33 culture, 34 pavés de la peste, 35 tache acide, 36 danger biologique, 37 étang des âmes.
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 
@@ -808,6 +809,193 @@ vec4 flesh(vec2 p, float rad) {
 	return vec4(col, fade);
 }
 
+vec4 quicksand(vec2 p, float rad) {
+	float r = length(p) / rad;
+	float a = atan(p.y, p.x);
+	float fade = fade_out(0.45);
+	float edge = min(1.0, t * 6.0) * (0.9 + 0.09 * noise(vec2(cos(a), sin(a)) * 3.0 + 5.0));
+	if (r > edge) return vec4(0.0);
+	if (r > edge - 0.04) return vec4(c2.rgb, fade);
+	// Dunes en spirale, avalées par le centre.
+	float lg = log(max(r, 0.05));
+	float dune = 0.5 + 0.5 * sin(lg * 13.0 + a * 3.0 + t * 11.0 + 1.6 * noise(p * 1.6));
+	vec3 col = mix(vec3(0.1, 0.04, 0.2), c1.rgb, cut(dune * 0.85 + 0.12 * noise(p * 6.0), 5.0) * (0.45 + 0.55 * r));
+	if (dune > 0.95) col = c2.rgb;
+	if (hash(vec2(floor(a * 14.0), floor(lg * 9.0 + t * 8.0))) > 0.93) col = mix(c2.rgb, vec3(1.0), 0.5);
+	if (r < 0.13) col = vec3(0.02, 0.0, 0.05);
+	return vec4(col, 0.95 * fade);
+}
+
+// Un brin d'entrelacs : 2 au cœur, 1 au bord, 0 dehors.
+float strand(float d, float w) {
+	return step(abs(d), w) + step(abs(d), w * 0.55);
+}
+
+vec4 knot(vec2 p, float rad) {
+	float r = length(p) / rad;
+	float a = atan(p.y, p.x);
+	float fade = fade_out(0.45);
+	if (r > min(1.0, t * 9.0)) return vec4(0.0);
+	vec4 res = vec4(mix(vec3(0.04, 0.01, 0.1), c1.rgb * 0.4, cut(noise(p * 2.0 + t * 0.6), 4.0)), 0.6 * fade);
+	for (int i = 0; i < 3; i++) {
+		// Trois tresses emboîtées, chacune tourne à contresens de sa voisine.
+		float n = i == 0 ? 9.0 : (i == 1 ? 6.0 : 3.0);
+		float mid = i == 0 ? 0.84 : (i == 1 ? 0.55 : 0.26);
+		float amp = i == 0 ? 0.075 : (i == 1 ? 0.1 : 0.12);
+		float w = i == 0 ? 0.034 : 0.036;
+		float b = a + t * (i == 1 ? -1.5 : 1.2);
+		float s1 = strand(r - mid - amp * sin(n * b), w);
+		float s2 = strand(r - mid + amp * sin(n * b), w);
+		// L'un passe dessus, puis dessous.
+		float top = cos(n * b) > 0.0 ? 1.0 : 0.0;
+		float over = mix(s2, s1, top);
+		float under = mix(s1, s2, top);
+		float s = over > 0.5 ? over : under;
+		float run = step(0.82, fract(b * n / 6.2831853 * 0.5 - t * 1.4));
+		if (s > 1.5) res = vec4(mix(c1.rgb * 1.2, c2.rgb, max(run, over > 0.5 ? 0.35 : 0.0)), fade);
+		else if (s > 0.5) res = vec4(0.05, 0.01, 0.12, fade);
+	}
+	if (abs(r - 0.97) < 0.018) res = vec4(c2.rgb, fade);
+	return res;
+}
+
+vec4 faces(vec2 p, float rad) {
+	float r = length(p) / rad;
+	float fade = fade_out(0.6);
+	float ragged = min(1.0, t * 4.5) - 0.1 * noise(p * 2.4 + 3.0);
+	if (r > ragged) return vec4(0.0);
+	vec4 res = vec4(mix(vec3(0.03, 0.02, 0.08), c1.rgb * 0.5, cut(noise(p * 1.8 + vec2(sin(t), t * 1.5)), 4.0)), 0.88 * fade);
+	vec2 q = p * 1.02;
+	q.x += 0.5 * mod(floor(q.y), 2.0);
+	vec2 id = floor(q);
+	vec2 l = fract(q) - 0.5;
+	float h = hash(id + 3.0);
+	l.x += 0.06 * sin(t * 7.0 + h * 20.0);
+	// Un visage par case ; le cri part du centre et gagne le bord.
+	float cry = 0.5 + 0.5 * sin(t * 8.0 - r * 9.0 + h * 1.5);
+	float head = length(vec2(l.x * (l.y < 0.0 ? 1.35 - 0.5 * l.y : 1.25), l.y - 0.02));
+	if (head < 0.45 && h > 0.12) {
+		vec3 col = mix(c1.rgb * 0.8, c2.rgb, cut(0.85 - l.x * 0.9 + l.y * 0.5 - head, 4.0));
+		if (head > 0.4) col = c1.rgb * 0.45;
+		if (length(vec2(abs(l.x) - 0.14, (l.y - 0.09) * 0.75)) < 0.085) col = vec3(0.02, 0.01, 0.05);
+		if (length(vec2(l.x * 1.4, (l.y + 0.19) / (0.35 + 1.1 * cry))) < 0.11) col = vec3(0.02, 0.01, 0.05);
+		res = vec4(col, fade);
+	}
+	if (r > ragged - 0.035) res = vec4(c2.rgb, fade);
+	return res;
+}
+
+vec4 culture(vec2 p, float rad) {
+	float r = length(p) / rad;
+	float fade = fade_out(0.45);
+	float gen = floor(clamp((t + 0.02) / 0.17, 0.0, 3.0)); // les cellules se divisent à chaque génération
+	float front = min(1.0, 0.45 + 0.19 * gen) * min(1.0, t * 12.0);
+	float wob = r + 0.05 * sin(atan(p.y, p.x) * 7.0 + t * 5.0);
+	if (wob > front) return vec4(0.0);
+	if (wob > front - 0.06) return vec4(wob > front - 0.025 ? c1.rgb * 0.5 : c2.rgb, fade);
+	vec4 v = voronoi(p * (0.8 + 0.6 * gen) + vec2(0.3 * sin(t * 3.0), 5.0 + 0.2 * cos(t * 4.0)));
+	float gap = v.y - v.x;
+	vec3 col = mix(c1.rgb * 0.35, c1.rgb * 0.95, cut(gap * 1.1 + 0.1, 4.0));
+	if (gap < 0.1) col = c2.rgb;
+	if (v.x < 0.2) col = v.x < 0.11 ? vec3(0.03, 0.07, 0.01) : c1.rgb * 0.45;
+	if (v.x < 0.05) col = c2.rgb;
+	return vec4(col, 0.92 * fade);
+}
+
+vec4 street(vec2 p, float rad) {
+	float r = length(p) / rad;
+	float a = atan(p.y, p.x);
+	float fade = fade_out(0.5);
+	if (r + 0.13 * noise(vec2(cos(a), sin(a)) * 4.0) > min(1.0, t * 3.0)) return vec4(0.0);
+	float beat = 0.5 + 0.5 * sin(t * 6.2831853 - r * 5.0);
+	// Bouche d'égout : une grille d'où remonte la lueur.
+	if (r < 0.2) {
+		if (r > 0.165) return vec4(0.3, 0.32, 0.34, fade);
+		bool bar = fract(p.x * 4.5) < 0.42 || abs(p.y) < 0.05;
+		return vec4(bar ? vec3(0.16, 0.17, 0.2) : mix(c1.rgb, c2.rgb, beat), fade);
+	}
+	vec4 v = voronoi(p * 2.3 + 20.0);
+	float gap = v.y - v.x;
+	float k = hash(floor(v.zw * 13.0));
+	float slime = noise(p * 1.1 + 9.0) + 0.16 * beat - 0.35 * r;
+	vec3 col = mix(vec3(0.1, 0.11, 0.13), vec3(0.4, 0.42, 0.4), cut(0.2 + 0.4 * k + 0.35 * gap + 0.25 * (noise(p * 8.0) - 0.5), 5.0));
+	if (gap < 0.12) col = mix(c1.rgb * 0.4, c1.rgb * 1.1, step(0.55, beat));
+	if (slime > 0.44) {
+		col = mix(c1.rgb * 0.4, c1.rgb, cut(slime * 1.4 - 0.2, 4.0));
+		if (slime < 0.47) col = c2.rgb;
+		vec2 b = floor(p * 5.0);
+		if (hash(b + floor(t * 3.0 + hash(b) * 3.0)) > 0.94 && length(fract(p * 5.0) - 0.5) < 0.42) col = c2.rgb;
+	}
+	return vec4(col, 0.92 * fade);
+}
+
+vec4 acid(vec2 p, float rad) {
+	float a = atan(p.y, p.x);
+	float r = length(p) / rad;
+	float fade = fade_out(0.5);
+	float spike = pow(abs(sin(a * 3.5 + power * 7.0)), 6.0) * 0.34 + 0.24 * noise(vec2(cos(a), sin(a)) * 3.5 + power * 9.0);
+	float edge = min(1.0, t * 12.0) * (0.42 + spike);
+	if (r > edge) return vec4(0.0);
+	if (r > edge - 0.07) return vec4(c2.rgb, fade);
+	float n = noise(p * 4.0 - vec2(0.0, t * 0.8));
+	vec3 col = mix(vec3(0.05, 0.08, 0.02), c1.rgb, cut(n, 4.0));
+	if (length(fract(p * 3.0 + n) - 0.5) < 0.17 * (0.5 + 0.5 * sin(t * 9.0 + n * 20.0))) col = c2.rgb;
+	return vec4(col, 0.95 * fade);
+}
+
+vec4 biohazard(vec2 p, float rad) {
+	float r = length(p) / rad;
+	float a = atan(p.y, p.x);
+	float fade = fade_out(0.5);
+	if (r > min(1.0, t * 8.0)) return vec4(0.0);
+	float pulse = 0.5 + 0.5 * sin(t * 13.0 - r * 4.0);
+	if (r > 0.86) {
+		// Bande de chantier, jaune et noire, qui défile.
+		if (r > 0.98 || r < 0.88) return vec4(0.04, 0.03, 0.02, fade);
+		return vec4(fract(a * 3.8197186 + r * 3.0 + t * 0.7) < 0.5 ? vec3(1.0, 0.82, 0.16) : vec3(0.06, 0.05, 0.04), fade);
+	}
+	vec4 res = vec4(mix(vec3(0.08, 0.01, 0.04), c1.rgb * 0.55, cut(noise(p * 2.6 + t * 0.5) * (1.1 - 0.5 * r), 4.0)), 0.9 * fade);
+	float turn = 0.5 * t;
+	vec2 q = vec2(cos(turn) * p.x + sin(turn) * p.y, cos(turn) * p.y - sin(turn) * p.x) / rad;
+	bool ink = false;
+	bool slit = false;
+	for (int i = 0; i < 3; i++) {
+		float b = 1.5707963 + 2.0943951 * float(i);
+		vec2 d = vec2(cos(b), sin(b));
+		float along = dot(q, d);
+		float side = abs(dot(q, vec2(-d.y, d.x)));
+		if (length(q - d * 0.36) < 0.37 && length(q - d * 0.47) > 0.285) ink = true;
+		if (along > 0.0 && along < 0.24 && side < 0.022) slit = true;
+		if (along > 0.6 && side < 0.09) slit = true;
+	}
+	float ring = abs(length(q) - 0.36);
+	if (ring < 0.075) ink = false;
+	if (ring < 0.04) ink = true;
+	if (length(q) < 0.085) slit = true;
+	if (ink && !slit) res = vec4(mix(c1.rgb * 1.1, c2.rgb, cut(pulse, 4.0)), fade);
+	return res;
+}
+
+vec4 pond(vec2 p, float rad) {
+	float r = length(p) / rad;
+	float a = atan(p.y, p.x);
+	float fade = fade_out(0.4);
+	float edge = min(1.0, t * 8.0) * (0.88 + 0.1 * noise(vec2(cos(a), sin(a)) * 2.6 + 8.0));
+	if (r > edge) return vec4(0.0);
+	if (r > edge - 0.045) return vec4(c1.rgb * 1.1, fade);
+	// Ronds dans l'eau, partis de quatre lignes.
+	float h = 0.0;
+	for (int i = 0; i < 4; i++) {
+		float b = float(i) * 2.4;
+		vec2 s = vec2(cos(b), sin(b)) * rad * (0.18 + 0.14 * float(i));
+		float d = length(p - s);
+		h += sin(d * 13.0 - t * 17.0) * exp(-d * 1.4);
+	}
+	vec3 col = mix(vec3(0.02, 0.02, 0.08), c1.rgb * 0.75, cut(0.42 + 0.34 * h + 0.18 * (noise(p * 3.0 + t) - 0.5), 5.0));
+	if (h > 0.62) col = c2.rgb;
+	return vec4(col, 0.92 * fade);
+}
+
 void fragment() {
 	vec2 p = (UV - 0.5) * vec2(size.x, -size.y);
 	p = (floor(p * TEXELS) + 0.5) / TEXELS;
@@ -841,7 +1029,15 @@ void fragment() {
 	else if (mode == 26) c = plates(p, size.x * 0.5);
 	else if (mode == 27) c = runes(p, size.x * 0.5);
 	else if (mode == 28) c = book(p, size);
-	else c = flesh(p, size.x * 0.5);
+	else if (mode == 29) c = flesh(p, size.x * 0.5);
+	else if (mode == 30) c = quicksand(p, size.x * 0.5);
+	else if (mode == 31) c = knot(p, size.x * 0.5);
+	else if (mode == 32) c = faces(p, size.x * 0.5);
+	else if (mode == 33) c = culture(p, size.x * 0.5);
+	else if (mode == 34) c = street(p, size.x * 0.5);
+	else if (mode == 35) c = acid(p, size.x * 0.5);
+	else if (mode == 36) c = biohazard(p, size.x * 0.5);
+	else c = pond(p, size.x * 0.5);
 	if (c.a < 0.01) discard;
 	ALBEDO = c.rgb;
 	ALPHA = c.a;

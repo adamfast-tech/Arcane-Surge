@@ -185,7 +185,8 @@ func before(e: Dictionary) -> bool:
 		"column":
 			_lane(e, col, w, elem, mine)
 		"lightning":
-			_arcs(e["pts"], col, w, elem, mine)
+			if not arena.spell_fx().sig.necro.has_method("s_" + sid): # sinon la scène montre elle-même le chemin
+				_arcs(e["pts"], col, w, elem, mine)
 		"quake":
 			_quake(e, col, w, mine)
 		"wall":

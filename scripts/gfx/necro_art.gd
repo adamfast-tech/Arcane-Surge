@@ -5,7 +5,7 @@ extends RefCounted
 
 const INK := Color("0e0a16")
 const PAL := {"S": "3a3550", "T": "5c5678", "U": "8a84a8", "V": "bcb6d6", "P": "5a24b0", "Q": "b070ff", "R": "ecd8ff", "b": "ece2c8", "B": "a89c80",
-	"w": "3a2a2a", "W": "5e4438", "y": "ffd060", "o": "ff9a2a", "r": "c8323a", "E": "6a0f20", "s": "7a1a34", "p": "ff5aa8", "t": "46e0cc", "f": "b86478", "F": "eab0b4", "g": "3cd07c", "G": "d4ffd8", "v": "17604a", "m": "d4dcea", "M": "7a8298", "n": "050308", "k": "0e0a16"}
+	"w": "3a2a2a", "W": "5e4438", "y": "ffd060", "o": "ff9a2a", "r": "c8323a", "E": "6a0f20", "s": "7a1a34", "p": "ff5aa8", "t": "46e0cc", "f": "b86478", "F": "eab0b4", "g": "3cd07c", "G": "d4ffd8", "v": "17604a", "a": "b4e03c", "A": "f0ffa8", "j": "6c9a2c", "J": "2e4a1c", "h": "8a7264", "H": "c8b098", "m": "d4dcea", "M": "7a8298", "n": "050308", "k": "0e0a16"}
 const ROWS := {
 	"tomb_cross": ["...UV...", "...TU...", "...TU...", "TUUUUUUV", "STTTTTTU", "...TU...", "...TU...", "...TU...", "...SU...", "...ST...", "..STTU..", ".SSTTTU."],
 	"tomb_slab": ["..UUUUUV..", ".TTTTTTTU.", "TTTTTTTTTU", "TTSSTSSSTU", "TTTTTTTTTU", "TTSSSSTSTU", "TTTTTTTTTU", "STTTTTTTTU", "STTTTTTTTU", "STTTTTTTTU", "SSTTTTTTTT", "SSSSTTTTTT"],
@@ -26,6 +26,10 @@ const ROWS := {
 		".SSkSSSSSSSkss.", ".SSkSSkSkSSkss.", "..SSSSkSkSSSss.", "..SSSSkSkSSSss.", "..SSSkSSSkSSss.", "..SSSkSSSkSSss.", ".SSSSkSSSkSSsss", ".SSSkSSSSSkSsss", ".SSSkSSSSSkSsss", "SSSkSSSSSSSkSss", "SSSkSSSkSSSkSss"],
 	"farrow": ["...g.....", ".g.G..g..", ".gGG.gg..", "..gGgGg..", ".gGGGGg..", "..gGRGg..", "...gRg...", "...bRb...", "..bbRbb..", "....R....", "...bRb...", "..bbRbb..", "....R....", "....b....", "....b....", "....b....", "....B....", "....b....", "....b....", "....B....", "....b....", "...gGg...",
 		"..gGRGg..", "..gGRGg..", "...GRG...", "...gRg...", "....G....", "....g...."],
+	"hook": ["...bb....", "..b..B...", "...bB....", "...bB....", "...bB....", "...bB....", "...bB....", "...bB...b", "...bB..bb", "b..bB...B", "bb.bB...B", ".b.bBB.BB", ".bbbbBBB.", "..bbBBB.."],
+	"censer": ["....MyM....", "....yyy....", "...yyyoo...", "..yynynoo..", ".yyyyyyyoo.", ".oaoaoaoao.", "yyyyyyyyooo", ".yyanyanoo.", ".yyAayAaoo.", ".yyaayaaoo.", "..yyyyooo..", "...yyooo...", "....yoo....", "...yyooo..."],
+	"rat0": ["...........h....", ".....hhhh.hhh...", "...hhHHhhhhhhh..", "..hhHhhhhhhhrhh.", ".hhhhhhhhhhhhhhF", "Fhhhhhhhhhhh.b..", "F..kk...kk......", ".F.k.....k......"],
+	"rat1": ["...........h....", ".....hhhh.hhh...", "...hhHHhhhhhhh..", "..hhHhhhhhhhrhh.", ".hhhhhhhhhhhhhhF", ".hhhhhhhhhhh.b..", "F..k.k.k.k......", "FF.....k........"],
 	"plate": ["....R....", "...RpE...", "...RprE..", "..RpprE..", "..RprrE..", ".RpprrrE.", ".RprrrEE.", ".RprrEE..", "..prrEE..", "..prEE...", "...rEE...", "...rE....", "....E...."],
 	"link": [".mmm.", "mM..m", "m...m", "M...m", "m...M", ".MMM."],
 }
@@ -71,6 +75,14 @@ static func image(name: String) -> Image:
 		"sword": img = _sword()
 		"hand0", "hand1", "hand2": img = _hand(int(name.right(1)))
 		"cocoon0", "cocoon1", "cocoon2": img = _cocoon(int(name.right(1)))
+		"glass0", "glass1", "glass2", "glass3": img = _glass(float(name.right(1)) / 3.0)
+		"bead": img = _bead()
+		"wail0", "wail1", "wail2": img = _wail(int(name.right(1)))
+		"jelly0", "jelly1": img = _jelly(name == "jelly1")
+		"doctor": img = _doctor()
+		"locust0", "locust1": img = _locust(name == "locust1")
+		"virus0", "virus1", "virus2": img = _virus(14.0, 12, float(name.right(1)) / 3.0)
+		"germ0", "germ1": img = _virus(5.0, 8, 0.5 * float(name.right(1)))
 		_: img = _rows(ROWS[name])
 	return _outline(img)
 
@@ -967,4 +979,269 @@ static func _cocoon(k: int) -> Image:
 		for i in range(2):
 			var p0 := Vector2(34.0 + sd * 24.0, 44.0 + float(i) * 8.0)
 			_seg(img, p0, p0 + Vector2(sd * 9.0, -5.0), 2.0, "b" if sd < 0.0 else "B")
+	return img
+
+
+# ---------------------------------------------------------------- lot 5 : âmes et fléaux
+
+static func _ball(img: Image, c: Vector2, r: float, dark: String, mid: String, lit: String) -> void:
+	for y in range(int(c.y - r) - 1, int(c.y + r) + 2):
+		for x in range(int(c.x - r) - 1, int(c.x + r) + 2):
+			var q := Vector2(float(x), float(y)) - c
+			if q.length() <= r:
+				var l := -(q.x * 0.6 + q.y * 0.8) / maxf(1.0, r)
+				_dot(img, x, y, lit if l > 0.45 else (mid if l > -0.3 else dark))
+
+
+static func _big_skull(img: Image, x0: int, y0: int, k: int, eye: String) -> void:
+	for i in range(7):
+		for j in range(7):
+			var s := str(ROWS["skullmark"][i])[j]
+			if s != ".":
+				_rect(img, x0 + j * k, y0 + i * k, k, k, eye if s == "Q" else ("B" if s == "b" and j > 4 else s))
+
+
+## Sablier d'os : 0 tout le sable en haut, 1 tout en bas.
+static func _glass(k: float) -> Image:
+	var img := _new(39, 58)
+	for y in range(8, 50):
+		var d := absf(float(y) - 28.5) / 20.5
+		var hw := 1.2 + 12.5 * smoothstep(0.0, 0.72, d)
+		for x in range(39):
+			var dx := float(x) - 19.0
+			if absf(dx) > hw:
+				continue
+			var ch := "S"
+			if absf(dx) > hw - 1.4:
+				ch = "V" if dx < 0.0 else "U"
+			elif dx < -hw + 4.0 and d > 0.35:
+				ch = "T"
+			var top := 28.0 - 18.0 * (1.0 - k) + absf(dx) * 0.0 + (2.5 - absf(dx) * 0.25) * float(k > 0.0)
+			var low := 49.0 - 19.0 * k + absf(dx) * 0.45
+			if absf(dx) <= hw - 1.4 and ((y < 29 and float(y) > top) or (y > 29 and float(y) > low)):
+				ch = "R" if (x * 5 + y * 3) % 7 == 0 else ("Q" if dx < 3.0 else "P")
+			if k > 0.0 and k < 1.0 and absf(dx) < 0.6 and y > 26:
+				ch = "R"
+			img.set_pixel(x, y, _c(ch))
+	for sd: float in [-1.0, 1.0]:
+		var x := 19.0 + sd * 16.0
+		_seg(img, Vector2(x, 7), Vector2(x, 50), 2.0, "b" if sd < 0.0 else "B")
+		for y in [16, 28, 40]:
+			_rect(img, int(x) - 2, y, 4, 2, "b")
+	for y0 in [2, 50]:
+		_rect(img, 0, y0, 39, 5, "b")
+		_rect(img, 0, y0 + 3, 39, 2, "B")
+		for x in range(3, 38, 5):
+			_rect(img, x, y0 + 1, 2, 2, "w")
+	_big_skull(img, 16, 0, 1, "Q")
+	_big_skull(img, 16, 50, 1, "Q")
+	return img
+
+
+## Grain du chapelet : un crâne d'âme coiffé d'une flamme.
+static func _bead() -> Image:
+	var img := _new(17, 23)
+	for y in range(11):
+		var hw := 0.8 + float(y) * 0.62 + 1.2 * sin(float(y) * 1.4)
+		for x in range(17):
+			if absf(float(x) - 8.0 - 1.4 * sin(float(y) * 0.8)) < hw:
+				img.set_pixel(x, y, _c("P" if absf(float(x) - 8.0) > hw * 0.5 else "Q"))
+	_ball(img, Vector2(8, 13), 7.2, "Q", "R", "R")
+	_rect(img, 4, 18, 9, 5, "R")
+	for x in [5, 8, 11]:
+		_rect(img, x, 20, 1, 3, "P")
+	for x in [3, 9]:
+		_rect(img, x, 11, 5, 4, "n")
+		_rect(img, x + 1, 12, 2, 2, "t")
+	_rect(img, 8, 16, 1, 2, "n")
+	return img
+
+
+## Visage géant qui hurle, mains sur les joues : 0 plaintif, 1 il ouvre la bouche, 2 le cri.
+static func _wail(k: int) -> Image:
+	var img := _new(75, 86)
+	var mouth := [Vector2(7.0, 4.0), Vector2(9.0, 11.0), Vector2(11.5, 19.0)][k] as Vector2
+	for y in range(86):
+		var fy := float(y)
+		var hw := 30.0 * sqrt(maxf(0.0, 1.0 - pow((30.0 - fy) / 30.0, 2.0))) if y < 30 else lerpf(30.0, 15.0, pow((fy - 30.0) / 55.0, 1.3))
+		for x in range(75):
+			var dx := float(x) - 37.0
+			var ax := absf(dx)
+			var ragged := hw + 1.6 * sin(fy * 0.55 + signf(dx)) + (4.0 * sin(float(x) * 0.9) - 5.0 if y > 78 else 0.0)
+			if ax > ragged or (y > 76 and fy > 80.0 + 5.0 * sin(float(x) * 0.7)):
+				continue
+			var tone := 0.72 - dx / 60.0 - absf(fy - 26.0) / 130.0
+			tone -= 0.32 * exp(-pow((ax - 21.0) / 5.0, 2.0) - pow((fy - 52.0) / 13.0, 2.0)) # joues creuses
+			tone += 0.05 * sin(float(x) * 1.1 + 2.0 * sin(fy * 0.17))
+			var ch := "R" if tone > 0.72 else ("V" if tone > 0.55 else ("U" if tone > 0.38 else "T"))
+			var ey := Vector2((ax - 12.5) / (6.5 + float(k)), (fy - 29.0 - 0.16 * ax) / (8.0 + 1.5 * float(k)))
+			if ey.length() < 1.25:
+				ch = "T"
+			if ey.length() < 1.0:
+				ch = "n" if ey.length() > 0.3 else "t"
+			elif ax > 9.0 and ax < 14.0 and fy > 37.0 and fy < 60.0 and int(ax) % 2 == 0:
+				ch = "U" # larmes
+			elif absf(fy - 16.0 - ax * 0.35 + 3.0) < 1.2 and ax > 5.0 and ax < 20.0:
+				ch = "T"
+			var m := Vector2(dx / mouth.x, (fy - 57.0 - 2.0 * float(k)) / mouth.y)
+			if m.length() < 1.22:
+				ch = "S"
+			if m.length() < 1.0:
+				ch = "n" if m.length() < 0.72 else "P"
+			if ax < 2.5 and absf(fy - 43.0) < 2.5 and ax > 0.8:
+				ch = "S"
+			img.set_pixel(x, y, _c(ch))
+	for sd: float in [-1.0, 1.0]:
+		var palm := Vector2(37.0 + sd * 29.0, 68)
+		_seg(img, palm + Vector2(sd * 5.0, 18.0), palm, 6.0, "V" if sd < 0.0 else "U")
+		for i in range(4):
+			var q := palm + Vector2(-sd * (1.0 + 3.4 * float(i)), -13.0 - 3.0 * sin(float(i) * 1.1 + 0.6))
+			_seg(img, palm + Vector2(-sd * (2.0 * float(i) + 1.6), 1.0), q + Vector2(-sd * 1.6, 0.0), 3.0, "S")
+			_seg(img, palm + Vector2(-sd * 2.0 * float(i), 1.0), q, 2.0, "R" if sd < 0.0 else "V")
+			_dot(img, int(q.x), int(q.y) + 5, "S")
+	return img
+
+
+## Goutte infecte, un crâne dans la gelée : entière, ou en train de se couper en deux.
+static func _jelly(split: bool) -> Image:
+	var w := 41 if split else 27
+	var img := _new(w, 27)
+	for y in range(27):
+		for x in range(w):
+			var p := Vector2(float(x) - float(w - 1) * 0.5, float(y) - 15.0)
+			var d := p.length() / 11.5
+			if split:
+				d = minf((p - Vector2(-9.5, 0)).length(), (p - Vector2(9.5, 0)).length()) / 10.0
+				if absf(p.x) < 9.0 and absf(p.y) < 2.5 + absf(p.x) * 0.5:
+					d = minf(d, 0.85)
+			elif p.y < 0.0:
+				d = maxf(d if p.y > -7.0 else 9.0, 0.0) if absf(p.x) > (15.0 + p.y) * 0.62 else minf(d, 0.8)
+			if d > 1.0:
+				continue
+			var ch := "a" if d > 0.86 else ("J" if d < 0.62 else "j")
+			if d > 0.72 and p.x * 0.6 + p.y * 0.8 < -4.0:
+				ch = "A"
+			img.set_pixel(x, y, _c(ch))
+	if split:
+		_big_skull(img, 7, 12, 1, "A")
+		_big_skull(img, 27, 12, 1, "A")
+	else:
+		_big_skull(img, 6, 9, 2, "A")
+	_rect(img, 5 if not split else 6, 10, 2, 3, "R")
+	return img
+
+
+## Médecin de peste : bec d'os, chapeau, long manteau, un bras tendu pour l'encensoir.
+static func _doctor() -> Image:
+	var img := _new(45, 64)
+	for y in range(24, 64):
+		var hw := lerpf(8.0, 16.0, pow(float(y - 24) / 39.0, 0.8)) + (1.5 * sin(float(y)) if y > 60 else 0.0)
+		for x in range(45):
+			var dx := float(x) - 19.0
+			if absf(dx) <= hw:
+				var ch := "T" if dx < -hw + 2.0 else ("k" if absf(sin(dx * 0.62 + float(y) * 0.03)) < 0.22 else "S")
+				img.set_pixel(x, y, _c(ch))
+	for y in range(30, 60, 5):
+		_rect(img, 19, y, 2, 2, "y")
+	# Bras tendu et gant, canne au crâne.
+	_seg(img, Vector2(25, 27), Vector2(38, 25), 6.0, "S")
+	_seg(img, Vector2(25, 25), Vector2(37, 23), 1.0, "U")
+	_rect(img, 37, 22, 5, 6, "W")
+	_seg(img, Vector2(4, 30), Vector2(3, 63), 2.0, "W")
+	_big_skull(img, 0, 23, 1, "a")
+	_seg(img, Vector2(13, 28), Vector2(6, 37), 5.0, "S")
+	_rect(img, 2, 35, 5, 4, "W")
+	for y in range(19, 32):
+		var hw := 5.0 + float(y - 19) * 0.72
+		for x in range(45):
+			var dx := float(x) - 19.0
+			if absf(dx) <= hw:
+				img.set_pixel(x, y, _c("U" if y == 31 or dx < -hw + 1.5 else ("T" if (x + y) % 6 != 0 else "S")))
+	_ball(img, Vector2(18, 15), 7.0, "k", "S", "T")
+	for i in range(18):
+		var c := Vector2(20.0 + float(i), 13.5 + float(i * i) * 0.036)
+		var hw := 4.6 * (1.0 - float(i) / 19.0)
+		for y in range(int(c.y - hw), int(c.y + hw) + 1):
+			_dot(img, int(c.x), y, "B" if float(y) > c.y + hw * 0.3 else "b")
+		if i % 3 == 1:
+			_dot(img, int(c.x), int(c.y), "w")
+	_ball(img, Vector2(21, 13), 3.4, "o", "y", "y")
+	_ball(img, Vector2(21, 13), 2.0, "r", "a", "A")
+	_rect(img, 5, 8, 31, 2, "k")
+	_rect(img, 5, 8, 31, 1, "T")
+	_rect(img, 11, 0, 16, 8, "S")
+	_rect(img, 11, 0, 2, 8, "T")
+	_rect(img, 11, 5, 16, 2, "r")
+	_rect(img, 17, 4, 4, 4, "y")
+	return img
+
+
+## Criquet d'os géant, tête de mort : ramassé, ou ailes ouvertes.
+static func _locust(fly: bool) -> Image:
+	var img := _new(63, 46)
+	if fly:
+		for y in range(46):
+			for x in range(63):
+				var q := Vector2(float(x) - 36.0, float(y) - 22.0)
+				var a := rad_to_deg(q.angle())
+				if q.y < 0.0 and a > -168.0 and a < -92.0 and q.length() < 33.0 - 9.0 * absf(sin(deg_to_rad(a * 4.5))) and x > 0:
+					var vein := absf(fposmod(a, 11.0) - 5.5) < 1.1 or int(q.length()) % 9 == 0
+					img.set_pixel(x, y, _c("J" if vein else ("A" if q.length() > 20.0 else "a")))
+	for i in range(12):
+		var c := Vector2(6, 33).lerp(Vector2(32, 27), float(i) / 11.0)
+		_ball(img, c, lerpf(2.4, 6.4, float(i) / 11.0), "J", "j" if i % 2 == 0 else "B", "a" if i % 2 == 0 else "b")
+	_ball(img, Vector2(37, 26), 8.0, "J", "j", "a")
+	for i in range(3):
+		_seg(img, Vector2(31 + i * 4, 19 + i % 2), Vector2(33 + i * 4, 32), 1.0, "J")
+	if not fly:
+		_seg(img, Vector2(38, 18), Vector2(5, 28), 5.0, "j")
+		_seg(img, Vector2(38, 17), Vector2(6, 26), 1.0, "A")
+	# Pattes : la grande, pliée ou tendue, hérissée.
+	var knee := Vector2(17, 8) if not fly else Vector2(14, 34)
+	var foot := Vector2(9, 44) if not fly else Vector2(0, 44)
+	_seg(img, Vector2(30, 28), knee, 5.0, "a")
+	_seg(img, Vector2(30, 29), knee + Vector2(1, 1), 2.0, "j")
+	_seg(img, knee, foot, 2.0, "b")
+	for i in range(1, 6):
+		var q := knee.lerp(foot, float(i) / 6.0)
+		_seg(img, q, q + Vector2(-3, 1), 1.0, "B")
+	for x in [35, 41]:
+		_seg(img, Vector2(x, 32), Vector2(float(x) + (3.0 if not fly else -6.0), 38), 2.0, "j")
+		_seg(img, Vector2(float(x) + (3.0 if not fly else -6.0), 38), Vector2(float(x) + (1.0 if not fly else -3.0), 44), 1.0, "b")
+	_ball(img, Vector2(48, 25), 7.2, "B", "b", "b")
+	_rect(img, 47, 30, 7, 5, "b")
+	for x in [49, 51, 53]:
+		_rect(img, x, 32, 1, 4, "w")
+	_ball(img, Vector2(50, 24), 3.6, "n", "n", "n")
+	_ball(img, Vector2(51, 24), 2.0, "r", "r", "y")
+	_seg(img, Vector2(54, 32), Vector2(58, 34), 2.0, "B")
+	_seg(img, Vector2(58, 34), Vector2(55, 38), 1.0, "b")
+	_seg(img, Vector2(50, 18), Vector2(56, 9), 1.0, "a")
+	_seg(img, Vector2(56, 9), Vector2(62, 6), 1.0, "a")
+	_seg(img, Vector2(47, 18), Vector2(49, 7), 1.0, "a")
+	_seg(img, Vector2(49, 7), Vector2(54, 1), 1.0, "a")
+	return img
+
+
+## Virus couronné : « turn » fait tourner ses pointes ; un crâne au centre s'il est assez grand.
+static func _virus(r: float, spikes: int, turn: float) -> Image:
+	var long := r * 0.55
+	var half := int(ceil(r + long + 2.0))
+	var img := _new(half * 2 + 1, half * 2 + 1)
+	var c := Vector2(half, half)
+	for i in range(spikes):
+		var d := Vector2.from_angle(TAU * (float(i) + turn) / float(spikes))
+		_seg(img, c + d * (r - 1.0), c + d * (r + long - 1.0), 2.0 if r > 8.0 else 1.0, "j")
+		_ball(img, c + d * (r + long - 1.0), 2.6 if r > 8.0 else 1.1, "j", "a", "A")
+	_ball(img, c, r, "E", "r", "p")
+	if r > 8.0:
+		for i in range(9):
+			var q := c + Vector2.from_angle(TAU * (float(i) + turn * 1.5) / 9.0) * r * 0.82
+			_ball(img, q, 1.7, "s", "j", "a")
+		_big_skull(img, half - 10, half - 9, 3, "a")
+	else:
+		_rect(img, half - 3, half - 1, 2, 3, "n")
+		_rect(img, half + 1, half - 1, 2, 3, "n")
+		_dot(img, half - 2, half, "A")
+		_dot(img, half + 2, half, "A")
 	return img

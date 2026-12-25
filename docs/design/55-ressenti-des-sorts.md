@@ -68,6 +68,14 @@ Une méthode `s_<id>` de `NecroSig` remplace la recette `vfx` du sort ; les scè
 | Fin des temps | Un cadran d'os s'inscrit dans la pourriture, ses aiguilles s'emballent ; le glas sonne de plus en plus vite, un crâne géant claque des dents à chaque coup. |
 | Abîme | Le sol s'ouvre sur un gouffre qui tournoie ; des mains s'agrippent au bord, un œil s'ouvre au fond et cherche. |
 | Néant absolu | Une sphère noire remonte la colonne, le monde se déchire derrière elle sur un vide étoilé, puis la faille claque. |
+| Siphon d'âme | Des hameçons d'os ferrent les ennemis ; leur âme, à leur silhouette, résiste, cède, et la ligne la ramène au héros. |
+| Drain d'âme | Un sablier géant boit la vie grain à grain, se retourne, se brise ; le sable file à la Barrière. |
+| Chaîne d'âmes | Un chapelet de crânes s'abat, tourne comme un fléau, s'embrase grain par grain et se referme. |
+| Âmes damnées | Un visage immense hurle au fond de l'arène ; les damnés jaillissent de sa bouche en torrent. |
+| Contagion | Une goutte à tête de mort se divise en deux, quatre, huit ; chacune saute sur un ennemi et crève. |
+| Peste | Un médecin au bec d'os balance son encensoir, un nuage à chaque bout de course ; les rats sortent des égouts. |
+| Pestilence | Un criquet géant bondit de proie en proie, mord et marque chacune. |
+| Pandémie | Un virus couronné surgit, l'infection court d'ennemi en ennemi, tout le réseau bat, puis tout éclate. |
 | Relever les morts | Un cercueil debout crève le sol, son couvercle saute vers nous, le squelette en sort. |
 | Archers squelettes | Un arc géant fait d'une échine se bande devant la Barrière ; un archer se lève où tombe chaque flèche de feu vert. |
 | Goules | Deux monticules foncent sous terre depuis les bords, le sol se déchire sous les griffes, elles bondissent. |
