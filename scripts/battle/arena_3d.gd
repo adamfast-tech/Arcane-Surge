@@ -77,6 +77,7 @@ var _bolt_k := 0.0
 var _kick: Array[float] = [] ## recul de chaque lanceur quand il tire (1 → 0)
 var _dt := 0.0
 var feel: BattleFeel ## le monde réagit aux sorts (arrêt sur image, secousses, débris, morts…)
+var undead: UndeadView ## morts-vivants qui se battent à leur manière
 var _foliage_mat: ShaderMaterial
 ## Hauteur de vol des tirs de classe (au-dessus du sol).
 const SHOT_LIFT := {"fleche": 0.3, "onde": 0.05, "lumiere": 0.75, "bouclier": 0.22, "hache": 0.24}
@@ -115,6 +116,7 @@ func setup(s: BattleSim, f: Font, forest_healed: bool = false) -> void:
 	_spell_fx = SpellFx.new()
 	add_child(_spell_fx)
 	feel = BattleFeel.new(self)
+	undead = UndeadView.new(self)
 	_spell_fx.feel = feel
 	_terrain_view = TerrainView.new()
 	add_child(_terrain_view)
@@ -2502,7 +2504,7 @@ func _build_fx() -> void:
 
 func consume_events(events: Array[Dictionary]) -> void:
 	for e in events:
-		if feel.before(e):
+		if undead.handle(e) or feel.before(e):
 			continue
 		match str(e["t"]):
 			"barrier":
@@ -2625,6 +2627,7 @@ func _process(delta: float) -> void:
 	shake = maxf(0.0, shake - delta)
 	flash = maxf(0.0, flash - delta)
 	feel.update(delta)
+	undead.update(delta)
 	cam.transform = feel.camera(_cam_base)
 	cam.fov = FOV + feel.fov()
 	if shake > 0.0:
@@ -2769,6 +2772,7 @@ func _update_units() -> void:
 	var cam_back := cam.global_transform.basis.z
 	var n := 0
 	var sn := 0
+	undead.begin()
 	for u in sim.allies:
 		if n >= MAX_SPRITES - 3:
 			break
@@ -2796,6 +2800,7 @@ func _update_units() -> void:
 		var tw: Dictionary = tn["data"]
 		if tw["alive"] and float(tw["hp"]) < float(tw["max"]) and n < MAX_SPRITES - 2:
 			n = _put_bar(w3(tw["pos"], 2.75), float(tw["hp"]) / float(tw["max"]), Color("ff6b8a"), n, cam_right, cam_back)
+	n = undead.draw(_units_mm, n, MAX_SPRITES - 2)
 	n = feel.draw_sprites(_units_mm, n, MAX_SPRITES - 2)
 	_units_mm.visible_instance_count = n
 	_shadow_mm.visible_instance_count = sn
@@ -2810,8 +2815,13 @@ func _put_unit(u: Unit, n: int, cam_right: Vector3, cam_back: Vector3) -> int:
 	var moving := not u.engaged and u.speed_factor() > 0.0 and u.rise_t <= 0.0
 	var fr := SpriteAtlas.frame(u.sprite, u.element, int(u.anim * 6.0) if moving else 0)
 	var h := SpriteAtlas.height_m(u.sprite) * u.scale
+	if u.brain != "":
+		fr = undead.frame(u)
+		h = undead.height(u, fr) * u.scale
 	var w := h * float(fr["w"]) / float(fr["h"])
-	var bob := absf(sin(u.anim * 9.0)) * 0.035 if moving else 0.0
+	var bob := absf(sin(u.anim * 9.0)) * 0.035 if moving and u.brain == "" else 0.0
+	if u.brain == "liche":
+		bob = 0.12 + 0.07 * sin(u.anim * 2.6)
 	if u.sprite == "luciole":
 		# Luciole : elle vole, ailes battantes, et sa lueur pulse.
 		fr = SpriteAtlas.frame(u.sprite, u.element, int(u.anim * 14.0))
@@ -2829,17 +2839,31 @@ func _put_unit(u: Unit, n: int, cam_right: Vector3, cam_back: Vector3) -> int:
 		w *= feel.sx
 		h *= feel.sy
 	var pos := w3(lp, bob)
-	_units_mm.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3(w, h, 1.0)), pos))
 	var tint := _tint(u)
+	if u.brain != "" and u.life_t > 0.0 and u.life_t < 1.0:
+		# Sa dernière seconde : il tremble et pâlit avant de s'écrouler.
+		pos += cam_right * sin(t * 75.0) * 0.045 * (1.0 - u.life_t)
+		var pale := 1.0 + (1.0 - u.life_t) * (0.5 + 0.5 * sin(t * 24.0))
+		tint = Color(tint.r * pale, tint.g * pale, tint.b * pale, tint.a)
+	if undead.held.has(u.id):
+		# Dans la gueule de l'Abomination.
+		var hd: Array = undead.held[u.id]
+		pos = hd[0]
+		w *= float(hd[1])
+		h *= float(hd[1])
+		tint.a = 2.0 * float(posmod(int(hd[2]), 32)) + 1.0
+	if u.brain != "" or undead.held.has(u.id):
+		tint.a += UndeadView.STANDING
+	_units_mm.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3(w, h, 1.0)), pos))
 	if feel.unit_light != 1.0:
-		tint = Color(tint.r * feel.unit_light, tint.g * feel.unit_light, tint.b * feel.unit_light)
+		tint = Color(tint.r * feel.unit_light, tint.g * feel.unit_light, tint.b * feel.unit_light, tint.a)
 	_units_mm.set_instance_color(n, tint)
 	var uv: Rect2 = fr["uv"]
 	_units_mm.set_instance_custom_data(n, Color(uv.position.x, uv.position.y, uv.size.x, uv.size.y))
 	n += 1
 	var big := ((u.team == 1 and u.max_hp >= 25.0) or u.role == "champion" or u.role == "elite") and not u.fogged
 	if big and u.hp < u.max_hp:
-		n = _put_bar(pos + Vector3(0.0, h + 0.12, 0.0), clampf(u.hp / u.max_hp, 0.0, 1.0), Color("ff6b8a") if u.team == 1 else Color("6fe39a"), n, cam_right, cam_back)
+		n = _put_bar(pos + (Vector3(0.0, h + 0.12, 0.0) if u.brain == "" else cam.global_transform.basis.y * (SpriteAtlas.height_m(u.sprite) * u.scale + 0.1)), clampf(u.hp / u.max_hp, 0.0, 1.0), Color("ff6b8a") if u.team == 1 else Color("6fe39a"), n, cam_right, cam_back)
 	if u.role == "soigneur":
 		var cr := SpriteAtlas.frame("cross")
 		var cuv: Rect2 = cr["uv"]
@@ -3156,6 +3180,7 @@ func _draw_fx(delta: float) -> void:
 		_ring(lines, aim_pos, aim_radius * 0.15, Color(aim_color, 0.95), 0.07)
 	_shot_trails(lines, points)
 	feel.collect(lines, points)
+	undead.collect(lines, points)
 	if _spell_fx != null:
 		_spell_fx.collect(lines, points)
 	if not lines.is_empty():

@@ -233,7 +233,10 @@ func after() -> void:
 	var hits: Array = []
 	var by_unit: Dictionary = {}
 	for h in sim.spell_hits:
-		if owns(str(h["sid"])):
+		if bool(h.get("mini", false)):
+			# Sort miniature de la Liche : ses cibles sursautent à peine.
+			_react[(h["u"] as Unit).id] = [_away(h, h["u"]), 0.35 if (h["u"] as Unit).role != "boss" else 0.12, 0.0, false]
+		elif owns(str(h["sid"])):
 			hits.append(h)
 			by_unit[(h["u"] as Unit).id] = h
 	var link := 0
@@ -900,6 +903,8 @@ func react(u: Unit) -> bool:
 
 
 func _die(u: Unit, dir: Vector2, w: float) -> void:
+	if u.eaten:
+		return # avalé par l'Abomination
 	if _corpses.size() >= MAX_CORPSES:
 		_corpses.remove_at(0)
 	var fr := SpriteAtlas.frame(u.sprite, u.element, 0)

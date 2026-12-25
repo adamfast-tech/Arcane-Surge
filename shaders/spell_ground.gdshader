@@ -4,7 +4,7 @@
 // 12 cratère de lance, 13 ombre du dragon, 14 terre éventrée, 15 tourbillon d'âmes, 16 veines, 17 champ labouré, 18 texte du pacte,
 // 19 cristaux de sang, 20 pentacle du rituel, 21 charnier,
 // 22 fosse, 23 cible de feu vert, 24 griffures, 25 ondes de la cloche, 26 dalles soulevées, 27 cercle de runes, 28 grimoire ouvert, 29 chair,
-// 30 sables mouvants, 31 entrelacs, 32 visages damnés, 33 culture, 34 pavés de la peste, 35 tache acide, 36 danger biologique, 37 étang des âmes.
+// 30 sables mouvants, 31 entrelacs, 32 visages damnés, 33 culture, 34 pavés de la peste, 35 tache acide, 36 danger biologique, 37 étang des âmes, 38 coup d'épée.
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 
@@ -996,6 +996,28 @@ vec4 pond(vec2 p, float rad) {
 	return vec4(col, 0.92 * fade);
 }
 
+// Coup d'épée du Chevalier de la mort : croissant balayé devant lui. power : -1 revers, 1 coup droit, 2 coup de bourreau.
+vec4 slash(vec2 p, float rad) {
+	p.x *= sign(power);
+	float r = length(p) / rad;
+	float a = atan(p.x, p.y);
+	float span = power > 1.5 ? 0.62 : 1.45;
+	float head = mix(-span, span, clamp(t / 0.09, 0.0, 1.0));
+	if (a > head || a < -span || r > 0.96) return vec4(0.0);
+	float lens = sqrt(max(0.0, 1.0 - a * a / (span * span)));
+	float inner = 0.95 - (power > 1.5 ? 0.78 : 0.5) * lens;
+	if (r < inner) return vec4(0.0);
+	float v = (r - inner) / max(0.001, 0.95 - inner);
+	float old = clamp((t - 0.05) / (dur - 0.05), 0.0, 1.0);
+	float grain = noise(vec2(a * 2.2 + 5.0, r * 17.0));
+	float left = v * 0.75 + grain * 0.45 - old * 1.25 - 0.18 * (head - a) / span;
+	if (left < 0.05) return vec4(0.0);
+	float tone = cut(left * 1.15, 5.0);
+	vec3 col = mix(c1.rgb * 0.8, c2.rgb, tone);
+	if (v > 0.86 && old < 0.55) col = vec3(1.0);
+	return vec4(col * 1.5, 0.35 + 0.6 * tone);
+}
+
 void fragment() {
 	vec2 p = (UV - 0.5) * vec2(size.x, -size.y);
 	p = (floor(p * TEXELS) + 0.5) / TEXELS;
@@ -1037,7 +1059,8 @@ void fragment() {
 	else if (mode == 34) c = street(p, size.x * 0.5);
 	else if (mode == 35) c = acid(p, size.x * 0.5);
 	else if (mode == 36) c = biohazard(p, size.x * 0.5);
-	else c = pond(p, size.x * 0.5);
+	else if (mode == 37) c = pond(p, size.x * 0.5);
+	else c = slash(p, size.x * 0.5);
 	if (c.a < 0.01) discard;
 	ALBEDO = c.rgb;
 	ALPHA = c.a;

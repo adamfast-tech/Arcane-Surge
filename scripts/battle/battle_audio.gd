@@ -72,7 +72,9 @@ func on_events(events: Array[Dictionary]) -> void:
 func _event(e: Dictionary) -> void:
 	var t := str(e["t"])
 	if e.has("sid") and str(e["sid"]) != "":
+		Snd.soft = MiniFx.HUSH if e.has("mini") else 0.0
 		_spell(str(e["sid"]), t, e)
+		Snd.soft = 0.0
 		return
 	match t:
 		"barrier":

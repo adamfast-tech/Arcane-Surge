@@ -84,6 +84,21 @@ var hit_ids: Dictionary = {} ## ennemis déjà touchés : un tir ne frappe jamai
 var scale := 1.0 ## taille d'affichage (squelettes du Nécromancien : 1,1 ; portail GÉANT : ×1,3)
 var rise_t := 0.0 ## > 0 : sort de terre (squelettes du Nécromancien) et n'avance pas encore
 
+# Morts-vivants qui se battent à leur manière (scripts/battle/undead.gd)
+var brain := "" ## chevalier, liche, archer, abomination ; "" : invocation ordinaire
+var wake_t := 0.0 ## entrée en scène : elle n'agit pas encore
+var act := "" ## geste en cours, depuis act_t secondes ; act_n : numéro du coup ou de la bouchée
+var act_t := 0.0
+var act_n := 0
+var act_done := false
+var aim := Vector2(0.0, 1.0) ## direction du coup, ou point visé
+var reach := 0.0 ## portée de la lame ou de la langue
+var brew := 0.0 ## Liche : temps avant la prochaine incantation
+var book: Array = [] ## Liche : sorts qu'il lui reste à lancer
+var prey: Unit = null ## ennemi visé ou attrapé
+var held_t := 0.0 ## ennemi pris par une langue : ni marche ni attaque
+var eaten := false ## avalé : pas de dépouille
+
 # Rendu
 var flash_t := 0.0
 var anim := 0.0

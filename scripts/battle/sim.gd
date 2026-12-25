@@ -282,6 +282,8 @@ var _legion_count := 0 ## Légion : squelettes invoqués depuis le dernier Colos
 var _last_crit := false
 var _sid_owner := -1 ## lanceur du sort en cours (0 : le joueur)
 var _sid := "" ## sort en cours de résolution : chaque évènement émis porte son identifiant (animations propres)
+var _mini: Dictionary = {} ## sort miniature de la Liche en cours : {"n": numéro, "at": centre}
+var bolts: Array[Dictionary] = [] ## flèches et âmes en vol (Undead)
 var frenzy_until := 0.0 ## fin de la dernière frénésie lancée (Rage de sang : la Barrière paie)
 var sacrificed := 0 ## invocations sacrifiées (Moisson d'âmes)
 ## Sorts à impact différé (projectile, météore) et zones actives (pluie, racines, vortex).
@@ -937,6 +939,7 @@ func step() -> void:
 	terrain.update()
 	_resolve_contacts()
 	_ranged_attacks()
+	Undead.step(self)
 	_towers_attack()
 	_enemy_abilities()
 	_update_boss()
@@ -1087,6 +1090,8 @@ func _move_units() -> void:
 			ClassFire.move(self, u)
 			continue
 		u.anim += TICK
+		if u.wake_t > 0.0:
+			continue
 		if u.rise_t > 0.0:
 			# Squelette qui sort de terre : il n'avance qu'une fois debout.
 			u.rise_t -= TICK
@@ -1101,6 +1106,8 @@ func _move_units() -> void:
 		if sf <= 0.0:
 			continue
 		sf *= _slide(u) * _water(u)
+		if u.act == "swing":
+			sf *= 0.35 # il plante ses appuis pour frapper
 		if u.grave_rally_until > time:
 			u.pos = u.pos.move_toward(u.grave_rally_target, u.speed * sf * TICK)
 			u.edge_t = 0.0
@@ -1127,7 +1134,7 @@ func _move_units() -> void:
 		if not e.alive:
 			continue
 		e.anim += TICK
-		if e.engaged:
+		if e.engaged or e.held_t > 0.0:
 			continue
 		if e.hold_y > 0.0 and e.pos.y <= e.hold_y:
 			continue
@@ -1349,6 +1356,8 @@ func _make_unit(kind: String, team: int, p: Vector2) -> Unit:
 	u.lifesteal = float(d.get("lifesteal", 0.0))
 	u.reflect = float(d.get("reflect", 0.0))
 	u.anim = rng.randf() * 10.0
+	if team == 0 and d.has("brain"):
+		Undead.born(u, d)
 	return u
 
 
@@ -1446,6 +1455,10 @@ func _clone(u: Unit, off: Vector2) -> Unit:
 	c.crossed = u.crossed.duplicate()
 	c.anim = rng.randf() * 10.0
 	c.scale = u.scale
+	if u.brain != "":
+		c.brain = u.brain
+		c.reach = u.reach
+		c.life_t = u.life_t
 	if u.shot != "":
 		# Un tir dédoublé par un portail garde sa course : mêmes ennemis déjà touchés, même portée.
 		c.shot = u.shot
@@ -1546,12 +1559,12 @@ func _tick_status() -> void:
 				u.buff_aspd = 0.0
 				u.buff_steal = 0.0
 				u.buff_thorns = 0.0
-		if u.life_t > 0.0:
+		if u.life_t > 0.0 and u.wake_t <= 0.0:
 			u.life_t -= TICK
 			if u.life_t <= 0.0:
-				# Invocation temporaire (Baliste, bêtes) : elle s'efface.
+				# Invocation temporaire (Baliste, bêtes, archers squelettes, Liche) : elle s'efface.
 				u.alive = false
-				_event({"t": "puff", "pos": u.pos, "color": "C8F5A0"})
+				_event({"t": "puff", "pos": u.pos, "color": "C8F5A0"} if u.brain == "" else {"t": "undead", "k": "end", "u": u, "pos": u.pos})
 				continue
 		u.frenzy_t = maxf(0.0, u.frenzy_t - TICK)
 		if last_stand:
@@ -1651,7 +1664,7 @@ func _resolve_contacts() -> void:
 		for yy in range(maxi(0, cy - 1), mini(GRID_H - 1, cy + 1) + 1):
 			for xx in range(maxi(0, cx - 1), mini(GRID_W - 1, cx + 1) + 1):
 				for e in _grid_e[yy * GRID_W + xx]:
-					if not e.alive or (e.role == "rune" and e.element != a.element) or (traitor_broken and e == traitor_unit):
+					if not e.alive or e.held_t > 0.0 or (e.role == "rune" and e.element != a.element) or (traitor_broken and e == traitor_unit):
 						continue
 					var rr: float = a.radius + e.radius
 					var d2: float = a.pos.distance_squared_to(e.pos)
@@ -1669,11 +1682,11 @@ func _resolve_contacts() -> void:
 			_hit(a, best)
 			a.alive = false
 			continue
-		a.engaged = true
+		a.engaged = a.brain != "abomination" or best.weight > 3.0 # elle avance à travers les petits
 		best.engaged = true
 		var a_can := a.atk_cd <= 0.0
 		var e_can := best.atk_cd <= 0.0
-		if a_can:
+		if a_can and a.brain == "": # les autres frappent à leur manière (Undead)
 			a.atk_cd = a.atk_interval
 			_hit(a, best)
 		if e_can:
@@ -1683,7 +1696,7 @@ func _resolve_contacts() -> void:
 
 func _ranged_attacks() -> void:
 	for a in allies:
-		if not a.alive or a.attack_range <= 0.0 or a.engaged or a.atk_cd > 0.0:
+		if not a.alive or a.attack_range <= 0.0 or a.engaged or a.atk_cd > 0.0 or a.brain != "":
 			continue
 		var t := _nearest(_grid_e, a.pos, a.attack_range)
 		if t != null and t.role == "rune" and t.element != a.element:
@@ -1693,7 +1706,7 @@ func _ranged_attacks() -> void:
 			_event({"t": "beam", "a": a.pos, "b": t.pos, "color": "C8F5A0", "dur": 0.08})
 			_hit(a, t)
 	for e in enemies:
-		if not e.alive or e.attack_range <= 0.0 or e.engaged or e.atk_cd > 0.0:
+		if not e.alive or e.attack_range <= 0.0 or e.engaged or e.atk_cd > 0.0 or e.held_t > 0.0:
 			continue
 		var t := _nearest(_grid_a, e.pos, e.attack_range)
 		if t != null:
@@ -1869,6 +1882,8 @@ func _reach_checks() -> void:
 				if a.atk_cd > 0.0:
 					break
 				a.atk_cd = a.atk_interval
+				if a.brain == "chevalier":
+					Undead.swing(self, a, false)
 			else:
 				a.alive = false
 			t["hp"] = float(t["hp"]) - a.atk * (1.5 if rng.randf() < a.crit else 1.0)
@@ -1893,6 +1908,8 @@ func _reach_checks() -> void:
 				if a.atk_cd > 0.0:
 					break
 				a.atk_cd = a.atk_interval
+				if a.brain == "chevalier":
+					Undead.swing(self, a, false)
 			else:
 				a.alive = false
 			if shielded:
@@ -2757,7 +2774,7 @@ func _kill(u: Unit) -> void:
 			_player_unit_mods(s)
 			_add_ally(s)
 	else:
-		_event({"t": "puff", "pos": u.pos, "color": "4FE3D2"})
+		_event({"t": "puff", "pos": u.pos, "color": "4FE3D2"} if u.brain == "" else {"t": "undead", "k": "fall", "u": u, "pos": u.pos})
 		if u.owner_idx == 0 and u.role in ["familier", "elite", "champion"]:
 			_fallen.append({"kind": u.kind, "element": u.element, "atk": u.atk, "hp": u.max_hp})
 			if _fallen.size() > 14:
@@ -3129,7 +3146,8 @@ func _apply_spell(c: Caster, sp: Dictionary, at: Vector2) -> bool:
 				var p := at + Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * ar
 				p = Vector2(clampf(p.x, 0.4, W - 0.4), clampf(p.y, BARRIER_Y + 0.6, H - 1.0))
 				var sk := _make_unit(str(kinds[k % kinds.size()]) if not kinds.is_empty() else str(sp.get("kind", "skeleton")), 0, p)
-				sk.life_t = float(sp.get("life", 0.0))
+				if sp.has("life"):
+					sk.life_t = float(sp["life"])
 				sk.owner_idx = c.idx
 				sk.atk *= c.atk_mult
 				sk.hp *= c.hp_mult
@@ -3358,7 +3376,7 @@ func _strike(c: Caster, sp: Dictionary, e: Unit, dmg: float, elem: String, origi
 		d *= 1.0 + float(sp["marked_bonus"])
 	d = _calc(d, elem, c.crit + float(sp.get("crit_add", 0.0)), e, false)
 	if spell_hits.size() < 64:
-		spell_hits.append({"u": e, "pos": e.pos, "from": origin, "dmg": d, "crit": _last_crit, "el": elem, "sid": str(sp.get("id", ""))})
+		spell_hits.append({"u": e, "pos": e.pos, "from": origin, "dmg": d, "crit": _last_crit, "el": elem, "sid": str(sp.get("id", "")), "mini": sp.has("mini")})
 	_damage(e, d, elem)
 	if not e.alive:
 		return
@@ -3442,16 +3460,20 @@ func _update_impacts() -> void:
 			# Barrage : l'animation de chute part juste avant l'impact.
 			var sp: Dictionary = p["sp"]
 			_sid = str(sp.get("id", ""))
+			_mini = sp.get("mini", {})
 			_event({"t": str(p["fx"]), "from": p["from"], "to": p["at"], "pos": p["at"], "dur": maxf(0.05, float(p["t"])),
 				"r": float(sp.get("radius", 1.0)), "color": str(sp.get("color", "FFFFFF")), "tint": bool(sp.get("tint", false)), "by": int(p["c"])})
 			p.erase("lead")
 			_sid = ""
+			_mini = {}
 		if float(p["t"]) <= 0.0:
 			pending_impacts.remove_at(i)
 			_sid = str((p["sp"] as Dictionary).get("id", ""))
 			_sid_owner = int(p["c"])
+			_mini = (p["sp"] as Dictionary).get("mini", {})
 			_resolve_aoe(casters[int(p["c"])], p["sp"], p["at"])
 			_sid = ""
+			_mini = {}
 		else:
 			i += 1
 
@@ -4010,7 +4032,9 @@ func _raise_unit(kind: String, ci: int, p: Vector2, life: float) -> void:
 		_player_unit_mods(u)
 	u.max_hp = u.hp
 	u.crit = c.crit
-	u.life_t = life
+	if life > 0.0:
+		u.life_t = life
+	u.wake_t = minf(u.wake_t, 0.45)
 	summoned += 1
 	_add_ally(u)
 	if spell_births.size() < 64:
@@ -4237,6 +4261,8 @@ func _event(e: Dictionary) -> void:
 		e["sid"] = _sid
 		if not e.has("by"):
 			e["by"] = _sid_owner
+		if not _mini.is_empty():
+			e["mini"] = _mini
 	if events.size() < 400:
 		events.append(e)
 

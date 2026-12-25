@@ -1,0 +1,23 @@
+# 56 — Morts-vivants qui se battent à leur manière
+
+Quatre invocations du Nécromancien ont leur propre comportement (`brain` dans `data/units.json`, `scripts/battle/undead.gd`).
+Il vaut partout où elles apparaissent : Légion des morts, Nécropole, Jour des morts.
+
+| Unité | Déplacement | Durée | Attaque |
+|---|---|---|---|
+| Chevalier de la mort | 1,1 (moitié d'un squelette), 35 % pendant un coup | sans limite | coup d'épée toutes les 1,1 s : ×1,7 à tous les ennemis à moins de 1,6 m, ±80° devant lui ; trois gestes en boucle |
+| Liche | immobile | 10 s | toutes les 1,7 s, un sort du Nécromancien à 40 % (taille, rayon, dégâts, durée) sur le groupe le plus serré à moins de 6,5 m ; âmes entre deux |
+| Archer squelette | immobile | 5 s | une flèche toutes les 0,8 s environ, portée 5,5 m, dégâts à l'arrivée ; ils se répartissent les cibles |
+| Abomination | 1,1, à travers les petits ennemis | sans limite | langue de 3,2 m (20 % du terrain) : ramène un seul ennemi, le mâche (6 bouchées à ×0,7), l'avale ou le recrache |
+
+- L'Abomination regagne 2,5 % de ses PV par bouchée et 6 % par proie avalée. Boss, runes et cibles fixes sont mordus à distance sans être déplacés.
+- Chevalier et Abomination restent en place contre un boss, une tour ou le Nexus (`siege`) au lieu de se dissiper au premier coup.
+- `wake` : entrée en scène, pendant laquelle l'unité n'agit pas ; `life` ne compte qu'ensuite. La dernière seconde, elle tremble et pâlit.
+- Un ennemi pris (`held_t`) ne marche pas, n'attaque pas, ne lance rien.
+
+## Rendu
+
+- `billboard_atlas.gdshader` : ces corps, plus hauts, écrivent la profondeur d'un corps debout (code + 100) ; sinon leur tête passe derrière un portail situé dans leur dos.
+- `scripts/battle/undead_view.gd` : image d'après `act` / `act_t`, croissant de lame (mode 38 de `spell_ground.gdshader`), langue, flèches, fin de vie.
+- `scripts/battle/mini_fx.gd` : un sort de la Liche rejoue la scène du Nécromancien dans un repère à 40 %, sans caméra, pénombre ni voile de lumière. Répertoire : `Undead.BOOK` (scènes qui ne dépendent pas de la position des ennemis).
+- Sprites : `tools/undead/` modèle chaque créature en volume et la rend en pixels. `cd tools/undead && python3 build.py [chevalier liche archer abomination]` écrit `assets/sprites/undead/*.png` ; `SpriteAtlas` les découpe (`sheet` : largeur d'une image).

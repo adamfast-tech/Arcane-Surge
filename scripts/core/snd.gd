@@ -4,6 +4,9 @@ extends RefCounted
 ## (scripts/core/audio.gd) s'il existe, ne fait rien sinon (outils en ligne de commande).
 
 
+static var soft := 0.0 ## sons mis en retrait (dB) : sorts miniatures de la Liche
+
+
 static func _a() -> Node:
 	var ml := Engine.get_main_loop()
 	if ml is SceneTree:
@@ -14,13 +17,13 @@ static func _a() -> Node:
 static func sfx(name: String, vol_db: float = 0.0, pitch: float = 1.0, gap: float = 0.0) -> void:
 	var a := _a()
 	if a != null:
-		a.call("sfx", name, vol_db, pitch, gap)
+		a.call("sfx", name, vol_db + soft, pitch, gap)
 
 
 static func loop_for(name: String, dur: float, vol_db: float = 0.0, pitch: float = 1.0) -> void:
 	var a := _a()
 	if a != null:
-		a.call("loop_for", name, dur, vol_db, pitch)
+		a.call("loop_for", name, dur, vol_db + soft, pitch)
 
 
 static func music(name: String, fade: float = 1.6, vol_db: float = 0.0) -> void:
