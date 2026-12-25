@@ -75,6 +75,16 @@ Une méthode `s_<id>` de `NecroSig` remplace la recette `vfx` du sort ; les scè
 | Malédiction de mort | La Faucheuse se dresse, sa faux balaie toute la zone au ras du sol ; un crâne s'imprime sur chaque survivant. |
 | Malédiction éternelle | L'ouroboros, serpent d'os, se mord la queue autour du signe de l'infini, accélère, se resserre et éclate en givre. |
 | Condamnation | Un échafaud géant se dresse, le couperet tombe et fend le sceau en deux ; des chaînes tiennent les condamnés. |
+| Lances d'os | Cinq lances géantes à fanion rouge se plantent en vibrant ; un pentacle de lumière les relie, puis elles éclatent une à une. |
+| Pluie d'os | Un dragon d'os traverse le ciel, son ombre glisse au sol, et il crache ses volées en passant. |
+| Ossuaire infini | La terre devient un charnier, une montagne de crânes s'y élève à chaque volée, puis s'écroule jusqu'au Nexus. |
+| Colonne vertébrale | L'échine d'un dragon enterré éventre la colonne ; ses côtes se referment en cages, son crâne rugit devant la Barrière. |
+| Récolte d'âmes | Une lanterne géante aspire les âmes offertes, déborde de lumière, puis s'envole avec elles. |
+| Moisson sanglante | Un cœur géant boit le sang des sacrifiés par ses artères, bat de plus en plus vite et explose (rendu en rouge : `TINT`). |
+| Grande moisson | Un champ de blé des morts lève d'un coup ; une faux colossale le fauche en deux passages, les âmes filent à la Barrière. |
+| Pacte de sang | Un contrat se déroule, se signe en sang, le sceau tombe ; un fil rouge et un sceau marquent chaque invocation. |
+| Armure de sang | Un écu cristallise, éclate, et ses éclats tournent autour de chaque invocation avant de se refermer sur elle. |
+| Rituel de sang | Cinq cultistes chantent autour d'un pentacle ; la dague tombe, le sang jaillit et gagne les invocations. |
 | Festin de sang | Un calice d'os surgit devant la Barrière et déborde ; un jet de sang part vers chaque invocation, qui bondit. |
 
 Les grands décors qui durent (lune, mausolée, crâne en sucre) s'estompent tant qu'un ennemi est caché derrière eux. Images et décor de sol des sorts équipés sont préparés au début du combat, pour éviter un à-coup au premier lancer.

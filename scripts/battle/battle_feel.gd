@@ -148,6 +148,8 @@ func before(e: Dictionary) -> bool:
 	var type := str(sp["type"])
 	var mine := int(e.get("by", 0)) == 0
 	var w := weight(sid) * (1.0 if mine else 0.55)
+	if NecroSig.TINT.has(sid):
+		e["color"] = NecroSig.TINT[sid]
 	var col := Color(str(e.get("color", "FFFFFF")))
 	var elem := str(sp.get("element", ""))
 	if not ELEM_COL.has(elem):
