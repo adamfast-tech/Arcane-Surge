@@ -7,8 +7,15 @@ extends RefCounted
 ## calculé d'après les données du sort (rang, dégâts, rayon) ; « feel » dans spells.json l'impose à la main.
 ## Débris et dépouilles passent par le MultiMesh des unités : aucun nœud ni matériau de plus (iPhone).
 
-## Prototype : sorts concernés pour l'instant.
-const PROTO := ["boule_de_feu", "meteore", "machoire_sepulcre", "ralliement_tombes"]
+## Rendus validés tels quels par le joueur : leur souffle reste en couronne.
+const SIGNED := ["boule_de_feu", "meteore", "machoire_sepulcre", "ralliement_tombes"]
+## Cercle tracé aux pieds du héros, selon le grimoire, sinon l'école ; à défaut : runes.
+const CIRCLES := {"archer": "target", "epeiste": "star", "clerc": "cross", "chevalier": "hexa", "berserker": "fang",
+	"givre": "snow", "foudre": "tri", "nature": "web", "ombre": "eye", "lumiere": "sun", "arcane": "clock"}
+## Forme du souffle à l'impact, d'après la recette du sort (« vfx ») : premier genre de couche reconnu.
+const GESTURES := {"slash": "slash", "crescent": "slash", "sweep": "slash", "streak": "slash", "swirl": "spiral", "orbit": "spiral", "accretion": "spiral",
+	"pillar": "rise", "pillars": "rise", "rise": "rise", "rays": "star", "glyph": "star", "hglyph": "star", "cracks": "fountain", "dust": "fountain", "fling": "fountain", "tide": "fan"}
+const HOLD_MIN := 0.45 ## poids à partir duquel un coup arrête l'image
 const RANK_W := {"novice": 0.15, "intermediaire": 0.3, "apprenti": 0.4, "mage": 0.5, "maitre": 0.7, "archimage": 0.85, "interdit": 1.0}
 const ELEM_COL := {"feu": Color(1.9, 0.85, 0.3), "givre": Color(0.8, 1.35, 1.9), "foudre": Color(1.9, 1.8, 0.8), "nature": Color(0.8, 1.6, 0.6),
 	"ombre": Color(1.1, 0.6, 1.8), "lumiere": Color(1.9, 1.75, 1.1), "arcane": Color(1.3, 0.85, 1.9), "terre": Color(1.3, 1.0, 0.7), "physique": Color(1.4, 1.3, 1.2)}
@@ -54,6 +61,14 @@ var _debris: Array[Dictionary] = []
 var _omens: Array[Dictionary] = [] ## impacts à venir : pierres qui lévitent, grondement, roche qui tombe
 var _fires: Array[Dictionary] = [] ## foyers qui brûlent encore après une explosion
 var _beats: Array[Dictionary] = [] ## étendards plantés : battement
+var _zones: Array[Dictionary] = [] ## zones durables : elles respirent
+var _born: Dictionary = {} ## id d'invocation -> temps depuis sa sortie de terre
+var _cheer_t := 99.0 ## élan donné aux invocations (renforts, frénésie)
+var _cheer_pos := Vector2.ZERO
+var _rumble_left := 0.0 ## grondement qui dure (séismes)
+var _dim_left := 0.0 ## pénombre imposée au lancement d'un Ultime
+var _hold_gap := 1.0
+var _later: Array[Dictionary] = [] ## secousses à retardement
 var _beat_t := 99.0
 var _beat_pos := Vector2.ZERO
 var _cast: Dictionary = {} ## préparation en cours à l'arme du héros
@@ -73,20 +88,50 @@ func _init(a: Arena3D) -> void:
 
 
 static func owns(sid: String) -> bool:
-	return sid in PROTO
+	return sid != "" and GameData.spells().has(sid)
+
+
+static var _weights: Dictionary = {}
+static var _gestures: Dictionary = {}
 
 
 ## Poids d'un sort, de 0 (à peine un souffle) à 1 (Ultime).
 static func weight(sid: String) -> float:
-	var sp: Dictionary = GameData.spells().get(sid, {})
+	if not _weights.has(sid):
+		_weights[sid] = _weigh(GameData.spells().get(sid, {}))
+	return _weights[sid]
+
+
+static func _weigh(sp: Dictionary) -> float:
 	if sp.is_empty():
 		return 0.0
 	if sp.has("feel"):
 		return clampf(float(sp["feel"]), 0.0, 1.0)
 	if not sp.has("rank") and float(sp.get("mana", 0.0)) <= 0.0:
 		return 1.0 # Ultime
-	return clampf(0.12 + 0.45 * float(RANK_W.get(str(sp.get("rank", "")), 0.3)) + 0.35 * minf(1.0, float(sp.get("damage", 0.0)) / 160.0)
+	var dmg := maxf(float(sp.get("damage", 0.0)), maxf(float(sp.get("blast", 0.0)), float(sp.get("dps", 0.0)) * float(sp.get("dur", 0.0)) * 0.5))
+	return clampf(0.12 + 0.45 * float(RANK_W.get(str(sp.get("rank", "")), 0.3)) + 0.35 * minf(1.0, dmg / 160.0)
 		+ 0.2 * minf(1.0, float(sp.get("radius", 1.0)) / 3.0), 0.0, 1.0)
+
+
+## Forme du souffle d'un sort et nombre de branches : lues dans sa recette, sinon tirées de son nom (toujours les mêmes).
+static func gesture(sid: String) -> Array:
+	if _gestures.has(sid):
+		return _gestures[sid]
+	var style := "crown"
+	if sid not in SIGNED:
+		var v: Dictionary = (GameData.spells()[sid] as Dictionary).get("vfx", {})
+		style = ""
+		for key in ["hit", "trap", "col", "zone"]:
+			for layer in v.get(key, []):
+				if style == "":
+					style = str(GESTURES.get(str(layer).split(":")[0], ""))
+		if style in ["", "star", "fountain"] and v.has("shot"):
+			style = {"sky": "crown", "oblique": "fan", "lob": "fountain"}.get(str((v["shot"] as Dictionary).get("from", "caster")), "fan")
+		if style == "":
+			style = ["crown", "fan", "fountain", "spiral", "star", "rise", "slash"][absi(sid.hash()) % 7]
+	_gestures[sid] = [style, 4 + absi(sid.hash() / 7) % 5]
+	return _gestures[sid]
 
 
 # ---------------------------------------------------------------- évènements
@@ -96,33 +141,80 @@ func before(e: Dictionary) -> bool:
 	var sid := str(e.get("sid", ""))
 	if not owns(sid):
 		return false
+	var sp: Dictionary = GameData.spells()[sid]
+	var type := str(sp["type"])
 	var mine := int(e.get("by", 0)) == 0
 	var w := weight(sid) * (1.0 if mine else 0.55)
 	var col := Color(str(e.get("color", "FFFFFF")))
-	var elem := str((GameData.spells()[sid] as Dictionary).get("element", ""))
+	var elem := str(sp.get("element", ""))
+	if not ELEM_COL.has(elem):
+		elem = "physique"
+	var t := str(e["t"])
+	# Pluies d'impacts : chacun est plus léger que le sort entier.
+	var part := 0.5 if type == "barrage" or t == "explosion" and type == "quake" else 1.0
 	e["w"] = w
-	match str(e["t"]):
+	match t:
 		"flash", "shake":
 			return true # réglés par le poids du sort
+		"text":
+			return false
 		"spell":
 			if mine:
-				_begin_cast(e, col, w)
-		"fireball":
-			if mine:
-				e["hold"] = float(_cast.get("dur", 0.0))
-				e["tip"] = arena.staff_tip()
-				e["puffs"] = trail
-		"meteor":
-			_omens.append({"pos": e["to"], "r": float(e["r"]), "t": 0.0, "dur": float(e["dur"]), "col": col, "w": w, "acc": 0.0, "rock": elem == "feu", "puff": 0.0, "shards": 5 if w >= 0.7 else 0})
-			if w >= 0.7:
-				_dim_to = 1.0
+				_begin_cast(e, sp, col, w)
+		"fireball", "meteor", "shot", "bolt":
+			_launch(e, t, type, elem, col, w * part, mine)
 		"ground":
-			_omens.append({"pos": e["pos"], "r": float(e["r"]) * 0.8, "t": 0.0, "dur": float(e["dur"]), "col": Color("d8cfb8"), "w": w * 0.6, "acc": 0.0})
-		"explosion":
-			_impact(e["pos"], float(e["r"]), col, w, elem)
-			_want_hold = maxf(_want_hold, w if mine else 0.0)
+			if e.has("dur"):
+				_omens.append({"pos": e["pos"], "r": float(e["r"]) * 0.8, "t": 0.0, "dur": float(e["dur"]), "col": Color("d8cfb8"), "w": w * 0.6, "acc": 0.0})
+			elif float(sp.get("damage", 0.0)) > 0.0 and mine:
+				_strike(e["pos"], float(e["r"]), col, w, elem, sid, mine)
+			else:
+				_settle(e["pos"], float(e["r"]), w, col)
+		"explosion", "trap", "wave":
+			if elem == "feu":
+				e["core"] = true
+			_strike(e["pos"], float(e["r"]), col, w * part, elem, sid, mine, 2.5 if part < 1.0 else 1.0)
+		"column":
+			_lane(e, col, w, elem, mine)
+		"lightning":
+			_arcs(e["pts"], col, w, elem, mine)
+		"quake":
+			_quake(e, col, w, mine)
+		"wall":
+			_rise_wall(e, col, w)
+		"rally":
+			_cheer(e.get("from", e["pos"]), col, w, e.get("pts", []))
+		"ring":
+			match type:
+				"army":
+					_settle(e["pos"], float(e["r"]), w, col)
+				"frenzy":
+					_cheer(e["pos"], col, w, [])
+					_shock_cam(0.2 + 0.4 * w, 0.0, w * 0.7)
+				"harvest":
+					_implode(e["pos"], float(e["r"]), col, w)
+				"mirror":
+					_mirror(e["pos"], float(e["r"]), col, w)
+		"puff":
+			if type == "harvest":
+				# L'invocation sacrifiée se défait : une volute, une âme qui s'arrache.
+				for i in range(3):
+					_puff(e["pos"], 0.1, Vector3(_rng.randf_range(-0.8, 0.8), _rng.randf_range(0.6, 2.2), 0.0), _rng.randf_range(0.5, 0.8), 0.5, 0.05 * float(i), 0.0, "ombre", Color.WHITE.lerp(_bright(col), 0.45))
+			for i in range(4 + int(4.0 * w)):
+				var a := _rng.randf() * TAU
+				_spark(e["pos"], 0.05, Vector3(cos(a), 0.0, sin(a)) * _rng.randf_range(0.4, 1.6) + Vector3(0.0, _rng.randf_range(1.8, 4.2), 0.0), _bright(col) if i % 2 == 0 else Color(0.34, 0.28, 0.28),
+					_rng.randf_range(0.06, 0.13), _rng.randf_range(0.4, 0.7), -12.0 if type == "army" else 1.0, 0.5)
+		"shield":
+			_barrier_glow(col, w)
+		"pillar":
+			_boost = maxf(_boost, 0.3 + 0.4 * w)
+			_gust(e["pos"], 0.4)
+			_rising(e["pos"], 1.2, col, 18 + int(14.0 * w))
 		"grave_rally":
 			_plant_banner(e, col, w)
+		_:
+			if type == "zone" and e.has("dur") and e.has("r"):
+				_open_zone(e, sp, col, w, elem, mine)
 	return false
 
 
@@ -135,13 +227,23 @@ func after() -> void:
 		if owns(str(h["sid"])):
 			hits.append(h)
 			by_unit[(h["u"] as Unit).id] = h
+	var link := 0
+	var most := 2
 	for h in hits:
 		var u: Unit = h["u"]
+		var sp: Dictionary = GameData.spells()[str(h["sid"])]
+		var late := 0.0
+		if str(sp["type"]) == "chain":
+			# Les ricochets se voient l'un après l'autre.
+			late = -0.045 * float(link)
+			link += 1
+		if str(sp["type"]) != "barrage":
+			most = 4
 		if not u.alive:
 			continue
-		var w := weight(str(h["sid"]))
+		var w := weight(str(h["sid"])) * (1.0 if str(sp["type"]) != "barrage" else 0.7)
 		var heavy := 0.22 if u.role == "boss" else clampf(1.15 - 0.28 * SpriteAtlas.height_m(u.sprite) * u.scale, 0.4, 1.0)
-		_react[u.id] = [_away(h, u), (0.45 + 0.75 * w) * heavy, 0.0, str(h["sid"]) == "machoire_sepulcre"]
+		_react[u.id] = [_away(h, u), (0.45 + 0.75 * w) * heavy, late, str(h["sid"]) == "machoire_sepulcre"]
 	for d in sim.deaths:
 		var u: Unit = d
 		var h: Dictionary = by_unit.get(u.id, {})
@@ -150,15 +252,19 @@ func after() -> void:
 		hits.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["dmg"]) > float(b["dmg"]))
 		var shown: Array[Vector2] = []
 		for hh in hits:
-			if shown.size() >= 4:
+			if shown.size() >= most:
 				break
 			if shown.any(func(q: Vector2) -> bool: return q.distance_to(hh["pos"]) < 0.9):
 				continue
 			shown.append(hh["pos"])
 			arena.pop_number(hh["pos"], int(hh["dmg"]), bool(hh["crit"]), ELEM_COL.get(str(hh["el"]), Color.WHITE))
 		if _want_hold > 0.0:
-			_freeze(_want_hold)
+			_freeze(_want_hold, _hold_gap)
 	_want_hold = 0.0
+	for b in sim.spell_births:
+		# Les invocations sortent de terre l'une après l'autre.
+		_born[(b as Unit).id] = -0.22 * _rng.randf()
+	sim.spell_births.clear()
 	sim.spell_hits.clear()
 	sim.deaths.clear()
 
@@ -172,12 +278,51 @@ func _away(h: Dictionary, u: Unit) -> Vector2:
 
 # ---------------------------------------------------------------- lancement
 
-func _begin_cast(e: Dictionary, col: Color, w: float) -> void:
-	var delay := float((GameData.spells()[str(e["sid"])] as Dictionary).get("delay", 0.0))
-	_cast = {"t": 0.0, "dur": clampf(delay * 0.36, 0.09, 0.16), "col": col, "w": w, "done": false}
-	var fx := arena.spell_fx()
-	fx.sig.line("glyph", {"pos": Vector2(arena.sim.player().x, BattleSim.CASTER_Y), "r": 0.55 + 0.55 * w, "shape": "runes", "spin": 3.0,
+func _begin_cast(e: Dictionary, sp: Dictionary, col: Color, w: float) -> void:
+	var delay := float(sp.get("delay", 0.0))
+	var ult := bool(e.get("ult", false))
+	# Un sort instantané part aussitôt : la préparation ne doit jamais retarder ce que l'on voit.
+	var prep := clampf(delay * 0.36, 0.09, 0.16) if delay > 0.0 else (0.12 if str(sp["type"]) == "barrage" else 0.02)
+	if str(e["sid"]) not in SIGNED and arena.spell_fx().sig.has_method("s_" + str(e["sid"])):
+		prep = 0.02 # sort signé : son animation démarre sur le geste
+	_cast = {"t": 0.0, "dur": prep, "col": col, "w": w, "done": false}
+	var shape := "runes"
+	if str(e["sid"]) not in SIGNED:
+		shape = str(CIRCLES.get(str(sp.get("grimoire", "")), CIRCLES.get(str(sp.get("element", "")), "runes")))
+	arena.spell_fx().sig.line("glyph", {"pos": Vector2(arena.sim.player().x, BattleSim.CASTER_Y), "r": 0.55 + 0.55 * w, "shape": shape, "spin": 3.0,
 		"dur": 0.45 + 0.35 * w, "color": col, "grow": 0.12})
+	if ult and delay <= 0.0:
+		# Ultime sans chute : la lumière du monde est aspirée un instant, puis rendue d'un coup.
+		_dim = 1.0
+		_dim_to = 1.0
+		_dim_left = 0.22
+		_shock_cam(0.55, 0.0, 0.8)
+		flash_col = col.lerp(Color.WHITE, 0.4)
+		Snd.sfx("terre_boom", -4.0, 0.55, 0.3)
+
+
+## Le sort est en l'air : il part de l'arme, l'air vibre à son point de chute.
+func _launch(e: Dictionary, t: String, type: String, elem: String, col: Color, w: float, mine: bool) -> void:
+	var to: Vector2 = e.get("to", e["pos"])
+	if mine and t != "meteor":
+		if not _cast.is_empty() and not bool(_cast["done"]):
+			e["hold"] = minf(float(_cast["dur"]), float(e["dur"]) * 0.4)
+		e["tip"] = arena.staff_tip()
+		e["puffs"] = trail.bind(_palette(elem))
+	if t != "meteor" and (type == "barrage" or w < 0.4):
+		return
+	_omens.append({"e": e, "pos": to, "r": float(e["r"]), "t": 0.0, "dur": float(e["dur"]), "col": col, "w": w, "acc": 0.0, "rock": t == "meteor" and elem == "feu", "puff": 0.0, "shards": 5 if w >= 0.7 else 0})
+	if w >= 0.7 and mine:
+		_dim_to = 1.0
+
+
+## Palette des volutes : l'atlas en a une par élément, l'arcane emprunte celle de l'ombre.
+static func _palette(elem: String) -> String:
+	return elem if SpriteAtlas.ELEM.has(elem) else ("ombre" if elem == "arcane" else "physique")
+
+
+static func _bright(c: Color) -> Color:
+	return Color(c.r * 1.45, c.g * 1.45, c.b * 1.45)
 
 
 func _release() -> void:
@@ -217,16 +362,44 @@ func caster_scale() -> Vector3:
 
 # ---------------------------------------------------------------- impact
 
-func _impact(pos: Vector2, r: float, col: Color, w: float, elem: String) -> void:
-	var side := clampf((pos.x - 4.5) / 4.5, -1.0, 1.0)
-	_trauma = minf(1.0, maxf(_trauma, 0.2 + 0.75 * w))
+## Secousse, recul et zoom ; les sorts des compagnons bougent à peine l'image.
+func _shock_cam(trauma: float, side: float, w: float) -> void:
+	_trauma = minf(1.0, maxf(_trauma, trauma))
 	_kv += Vector3(side * 3.5, -5.5, 8.5) * w * _shake_k()
 	_fv -= 34.0 * w * _shake_k()
-	_flash_next = 0.34 * w * w * [0.0, 0.6, 1.0][level]
+
+
+## Force du voile de couleur : une teinte pâle grisaille l'image au lieu de l'éclairer, elle passe donc par la lumière.
+func _veil(c: Color) -> float:
+	return clampf(c.s * 2.4, 0.2, 1.0) * [0.0, 0.6, 1.0][level]
+
+
+## Nuage de poussière de SpellFx, en volutes (boîte en coordonnées 3D).
+func dust(p: Vector3, ext: Vector3, col: Color, amount: int) -> void:
+	var cold := col.b > col.r
+	for i in range(clampi(amount / 5, 4, 30)):
+		var q := Vector2(p.x + ext.x * _rng.randf_range(-1.0, 1.0), -p.z + ext.z * _rng.randf_range(-1.0, 1.0))
+		_puff(q, maxf(0.0, p.y - 0.2), Vector3(_rng.randf_range(-1.1, 1.1), _rng.randf_range(0.5, 1.8), _rng.randf_range(-0.6, 0.6)), _rng.randf_range(0.4, 0.85), _rng.randf_range(0.5, 0.95), 0.12 * _rng.randf(), 0.2,
+			"givre" if cold else "physique", Color.WHITE if cold else Color(1.12, 0.95, 0.76))
+
+
+## Coup au sol : tout ce qui se passe à l'impact, et l'arrêt sur image s'il touche quelqu'un.
+func _strike(pos: Vector2, r: float, col: Color, w: float, elem: String, sid: String, mine: bool, gap: float = 1.0) -> void:
+	_impact(pos, r, col, w, elem, gesture(sid), mine, sid in SIGNED)
+	if mine:
+		_want_hold = maxf(_want_hold, w)
+		_hold_gap = gap
+
+
+func _impact(pos: Vector2, r: float, col: Color, w: float, elem: String, how: Array, mine: bool, signed: bool) -> void:
+	var cam := 1.0 if mine else 0.4
+	_shock_cam((0.2 + 0.75 * w) * cam, clampf((pos.x - 4.5) / 4.5, -1.0, 1.0), w * cam)
+	_flash_next = 0.34 * w * w * _veil(col)
 	flash_col = col.lerp(Color.WHITE, 0.4)
-	_boost = 0.9 * w
-	_dim_to = 0.0
-	if w >= 0.9 and level > 0:
+	_boost = maxf(_boost, 0.9 * w)
+	if _dim_left <= 0.0:
+		_dim_to = 0.0
+	if w >= 0.9 and level > 0 and _dim > 0.3:
 		_sil = 0.07 # le monde en ombres chinoises devant l'éclair, puis le voile de couleur
 	_gust(pos, w)
 	# Les pierres qui lévitaient partent avec le souffle.
@@ -241,32 +414,294 @@ func _impact(pos: Vector2, r: float, col: Color, w: float, elem: String) -> void
 	for i in range(_omens.size() - 1, -1, -1):
 		if (_omens[i]["pos"] as Vector2).distance_to(pos) < 0.6:
 			_omens.remove_at(i)
+	var style := str(how[0])
+	var dir := (pos - Vector2(arena.sim.player().x, BattleSim.CASTER_Y)).normalized()
 	if elem == "feu":
 		_blast(pos, r, w, "feu", col)
-	elif elem == "physique":
-		# Choc sec : poussière d'os et de terre chassée au ras du sol.
-		for i in range(8 + int(12.0 * w)):
-			var dir := Vector2.from_angle(TAU * (float(i) + _rng.randf() * 0.6) / (8.0 + 12.0 * w))
-			_puff(pos + dir * r * 0.45, 0.0, Vector3(dir.x, 0.0, -dir.y) * r * _rng.randf_range(2.6, 4.4) + Vector3(0.0, _rng.randf_range(0.2, 1.0), 0.0), r * _rng.randf_range(0.26, 0.46), _rng.randf_range(0.4, 0.65), 0.0, 0.12, "physique", Color(1.15, 1.0, 0.8))
 	else:
-		_blast(pos, r, w * 0.6, elem, col)
-	# Couronne de poussière au ras du sol, puis éclats de l'élément.
+		# Volutes de l'élément, teintées par le sort, dans la forme de son geste.
+		var pal := _palette(elem)
+		var tint := Color(1.15, 1.0, 0.8) if signed else (Color(1.15, 1.0, 0.8).lerp(_bright(col), 0.35) if pal == "physique" else Color.WHITE.lerp(_bright(col), 0.4))
+		var np := (8 if signed else 6) + int((12.0 if signed else 9.0) * w)
+		for i in range(np):
+			var m := _throw(style, i, np, r, dir, int(how[1]))
+			_puff(pos + (m[0] as Vector2), 0.0, m[1], r * _rng.randf_range(0.26, 0.46), _rng.randf_range(0.4, 0.65), float(m[2]), 0.12, pal, tint)
+	# Poussière au ras du sol, puis éclats de l'élément.
 	var n := 12 + int(22.0 * w)
 	for i in range(n):
-		var dir := Vector2.from_angle(TAU * (float(i) + _rng.randf()) / float(n))
-		_spark(pos + dir * r * 0.35, 0.08, Vector3(dir.x, 0.12, -dir.y) * r * _rng.randf_range(2.6, 4.2), Color(0.5, 0.45, 0.42), _rng.randf_range(0.1, 0.2), _rng.randf_range(0.35, 0.6), 0.0, 5.0)
+		var m := _throw(style, i, n, r, dir, int(how[1]))
+		_spark(pos + (m[0] as Vector2) * 0.8, 0.08, (m[1] as Vector3) * 0.95, Color(0.5, 0.45, 0.42), _rng.randf_range(0.1, 0.2), _rng.randf_range(0.35, 0.6), 0.0, 5.0, float(m[2]))
 	var hot: Color = ELEM_COL.get(elem, Color.WHITE)
 	if elem == "physique":
 		hot = Color(1.25, 1.18, 1.0)
 	for i in range(10 + int(26.0 * w)):
-		var dir := Vector2.from_angle(_rng.randf() * TAU)
-		_spark(pos + dir * 0.2, 0.3, Vector3(dir.x, 0.0, -dir.y) * _rng.randf_range(1.2, 3.8) * (0.6 + w) + Vector3(0.0, _rng.randf_range(3.0, 7.0) * (0.6 + 0.5 * w), 0.0),
+		var d := Vector2.from_angle(_rng.randf() * TAU)
+		if style == "fan":
+			d = dir.rotated(_rng.randf_range(-0.8, 0.8))
+		_spark(pos + d * 0.2, 0.3, Vector3(d.x, 0.0, -d.y) * _rng.randf_range(1.2, 3.8) * (0.6 + w) + Vector3(0.0, _rng.randf_range(3.0, 7.0) * (0.6 + 0.5 * w), 0.0),
 			hot.lerp(Color(col.r * 1.4, col.g * 1.4, col.b * 1.4), _rng.randf()), _rng.randf_range(0.06, 0.13), _rng.randf_range(0.5, 1.0), -14.0, 0.4)
 	var fx := arena.spell_fx()
 	if elem == "feu":
 		fx.fire_blast(pos, r, col, w)
 	if w >= 0.4:
 		Snd.sfx("terre_boom", -9.0 + 7.0 * w, 0.62, 0.15)
+
+
+## Une particule du souffle : [décalage au sol, vitesse, retard], selon la forme du geste.
+func _throw(style: String, i: int, n: int, r: float, dir: Vector2, arms: int) -> Array:
+	var a := TAU * (float(i) + _rng.randf() * 0.7) / float(n)
+	var d := Vector2.from_angle(a)
+	var sp := r * _rng.randf_range(2.6, 4.4)
+	var up := _rng.randf_range(0.2, 1.0)
+	match style:
+		"fan": # dans l'élan du projectile
+			d = dir.rotated(_rng.randf_range(-0.75, 0.75))
+			return [d * r * 0.2, Vector3(d.x, 0.0, -d.y) * sp * 1.35 + Vector3(0.0, up * 1.6, 0.0), 0.0]
+		"fountain": # gerbe vers le haut
+			return [d * r * 0.3, Vector3(d.x, 0.0, -d.y) * sp * 0.4 + Vector3(0.0, _rng.randf_range(4.0, 9.0), 0.0), 0.0]
+		"slash": # balafre en travers du coup
+			var side := dir.orthogonal() * (2.0 * float(i) / float(maxi(1, n - 1)) - 1.0)
+			return [side * r * 0.9 + dir * r * 0.3 * (1.0 - side.length_squared()), Vector3(side.x, 0.0, -side.y) * sp * 0.6 + Vector3(dir.x, 0.0, -dir.y) * 1.6 + Vector3(0.0, up, 0.0), 0.09 * float(i) / float(n)]
+		"spiral": # tourbillon
+			var t := d.orthogonal() * 0.9 + d * 0.45
+			return [d * r * 0.55, Vector3(t.x, 0.0, -t.y) * sp * 1.1 + Vector3(0.0, up * 1.4, 0.0), 0.12 * float(i) / float(n)]
+		"star": # branches nettes
+			d = Vector2.from_angle(TAU * float(i % arms) / float(arms) + 0.3)
+			return [d * r * 0.2, Vector3(d.x, 0.0, -d.y) * r * (1.6 + 4.2 * float(i / arms + 1) / float(n / arms + 1)) + Vector3(0.0, up * 0.6, 0.0), 0.0]
+		"rise": # colonne qui monte du cercle
+			return [d * r * 0.6, Vector3(d.x, 0.0, -d.y) * sp * 0.12 + Vector3(0.0, _rng.randf_range(3.0, 7.5), 0.0), 0.1 * _rng.randf()]
+	return [d * r * 0.45, Vector3(d.x, 0.0, -d.y) * sp + Vector3(0.0, up, 0.0), 0.0]
+
+
+## Colonne : le coup file jusqu'au fond de l'arène.
+func _lane(e: Dictionary, col: Color, w: float, elem: String, mine: bool) -> void:
+	var x := float(e["x"])
+	var y0 := float(e["y0"])
+	var y1 := float(e["y1"])
+	var half := maxf(0.3, float(e.get("w", 0.8)) * 0.5)
+	_shock_cam((0.2 + 0.6 * w) * (1.0 if mine else 0.4), clampf((x - 4.5) / 4.5, -1.0, 1.0), w * (0.8 if mine else 0.3))
+	_boost = maxf(_boost, 0.6 * w)
+	_gust(Vector2(x, lerpf(y0, y1, 0.4)), 0.5 + 0.4 * w)
+	if mine:
+		_want_hold = maxf(_want_hold, w)
+		_hold_gap = 1.0
+	var pal := _palette(elem)
+	var tint := Color.WHITE.lerp(_bright(col), 0.4)
+	var hot := (ELEM_COL[elem] as Color).lerp(_bright(col), 0.5)
+	var n := 12 + int(18.0 * w)
+	for i in range(n):
+		var k := float(i) / float(n)
+		var sd := -1.0 if i % 2 == 0 else 1.0
+		var p := Vector2(x + sd * half * 0.7, lerpf(y0 + 0.4, y1, k))
+		_spark(p, 0.1, Vector3(sd * _rng.randf_range(1.4, 4.0), _rng.randf_range(1.5, 4.5), -_rng.randf_range(0.5, 3.0)), hot, _rng.randf_range(0.07, 0.14), _rng.randf_range(0.4, 0.8), -12.0, 0.4, 0.16 * k)
+		if i % 2 == 0:
+			_puff(p, 0.0, Vector3(sd * _rng.randf_range(1.8, 4.2), _rng.randf_range(0.2, 1.2), -1.5), _rng.randf_range(0.4, 0.75) * (0.7 + 0.5 * w), _rng.randf_range(0.35, 0.6), 0.16 * k, 0.1, pal, tint)
+	if w >= 0.4 and mine:
+		Snd.sfx("terre_boom", -10.0 + 6.0 * w, 0.75, 0.2)
+
+
+## Ricochets : une gerbe à chaque cible, l'une après l'autre, et la lumière vacille.
+func _arcs(pts: Array, col: Color, w: float, elem: String, mine: bool) -> void:
+	var hot := (ELEM_COL[elem] as Color).lerp(_bright(col), 0.5)
+	# L'arc lui-même : une ligne brisée, gaine colorée et cœur blanc, qui court de cible en cible.
+	var total := 0.1
+	for i in range(1, pts.size()):
+		total += (pts[i] as Vector2).distance_to(pts[i - 1])
+	var step := maxf(0.13, total / (45.0 + 35.0 * w))
+	for i in range(1, pts.size()):
+		var a0: Vector2 = pts[i - 1]
+		var b0: Vector2 = pts[i]
+		var n := maxi(2, int(a0.distance_to(b0) / step))
+		var side := (b0 - a0).normalized().orthogonal()
+		var from := 0.0
+		var to := _rng.randf_range(-0.3, 0.3)
+		for j in range(n):
+			if j % 5 == 0:
+				from = to
+				to = _rng.randf_range(-0.32, 0.32) if j + 5 < n else 0.0
+			var p := a0.lerp(b0, float(j) / float(n)) + side * lerpf(from, to, float(j % 5) / 5.0)
+			var late := 0.045 * (float(i - 1) + float(j) / float(n))
+			_spark(p, 0.55, Vector3.ZERO, hot, 0.2 + 0.1 * w, 0.2 + 0.1 * w, 0.0, 0.0, late)
+			_spark(p, 0.56, Vector3.ZERO, Color(2.4, 2.4, 2.4), 0.1 + 0.06 * w, 0.14 + 0.08 * w, 0.0, 0.0, late)
+	for i in range(1, pts.size()):
+		arena.spell_fx()._flash(arena.w3(pts[i], 0.5), 1.1 + 1.2 * w, hot, 0.16 + 0.03 * float(i))
+		for j in range(5 + int(5.0 * w)):
+			var a := _rng.randf() * TAU
+			_spark(pts[i], 0.35, Vector3(cos(a), 0.0, sin(a)) * _rng.randf_range(1.5, 4.0) + Vector3(0.0, _rng.randf_range(1.0, 4.5), 0.0), hot if j % 3 != 0 else Color(2.0, 2.0, 2.0), _rng.randf_range(0.05, 0.11), _rng.randf_range(0.25, 0.5), -11.0, 0.5, 0.045 * float(i - 1))
+	_boost = maxf(_boost, 0.35 + 0.4 * w)
+	_shock_cam((0.15 + 0.4 * w) * (1.0 if mine else 0.4), 0.0, 0.4 * w * (1.0 if mine else 0.3))
+	if mine and w >= 0.6:
+		_want_hold = maxf(_want_hold, w * 0.8)
+		_hold_gap = 1.0
+
+
+## Séisme : le grondement dure, la terre saute sur toute la largeur.
+func _quake(e: Dictionary, col: Color, w: float, mine: bool) -> void:
+	var y := (e["pos"] as Vector2).y
+	var band := minf(float(e["band"]), 5.0)
+	_shock_cam((0.5 + 0.5 * w) * (1.0 if mine else 0.4), 0.0, w * (1.0 if mine else 0.3))
+	_rumble_left = maxf(_rumble_left, (0.5 + 0.8 * w) * (1.0 if mine else 0.3))
+	_gust(Vector2(4.5, y), 0.9)
+	for i in range(26 + int(34.0 * w)):
+		var p := Vector2(_rng.randf_range(0.3, 8.7), y + _rng.randf_range(-band, band) * 0.8)
+		var late := absf(p.x - 4.5) * 0.05
+		_spark(p, 0.05, Vector3(_rng.randf_range(-0.8, 0.8), _rng.randf_range(2.5, 6.5) * (0.6 + 0.5 * w), 0.0), [Color(0.42, 0.36, 0.34), Color(0.28, 0.24, 0.26), _bright(col)][i % 3], _rng.randf_range(0.08, 0.2), _rng.randf_range(0.6, 1.1), -14.0, 0.3, late)
+		if i % 4 == 0:
+			_puff(p, 0.0, Vector3(_rng.randf_range(-1.0, 1.0), _rng.randf_range(0.6, 2.0), 0.0), _rng.randf_range(0.6, 1.1), _rng.randf_range(0.5, 0.8), late, 0.25, "physique", Color(1.0, 0.86, 0.7))
+	if mine:
+		_want_hold = maxf(_want_hold, w)
+		_hold_gap = 1.0
+	Snd.sfx("terre_boom", -8.0 + 6.0 * w, 0.5, 0.3)
+
+
+## Mur qui sort de terre.
+func _rise_wall(e: Dictionary, col: Color, w: float) -> void:
+	var c: Vector2 = e["pos"]
+	var hw := float(e["hw"])
+	_shock_cam(0.42 + 0.3 * w, 0.0, 0.3)
+	_kv += Vector3(0.0, 5.0, 3.0) * (0.4 + w) * _shake_k()
+	_gust(c, 0.4)
+	for i in range(34 + int(20.0 * w)):
+		var p := c + Vector2(_rng.randf_range(-hw, hw), _rng.randf_range(-0.85, -0.4))
+		_spark(p, 0.05, Vector3(_rng.randf_range(-2.2, 2.2), _rng.randf_range(2.5, 6.5), _rng.randf_range(0.0, 2.2)), Color(0.4, 0.35, 0.34) if i % 3 != 0 else _bright(col), _rng.randf_range(0.09, 0.22), _rng.randf_range(0.6, 1.0), -13.0, 0.3)
+		if i % 2 == 0:
+			_puff(p, 0.0, Vector3(signf(p.x - c.x) * _rng.randf_range(0.8, 3.2), _rng.randf_range(0.2, 1.2), _rng.randf_range(1.0, 3.0)), _rng.randf_range(0.55, 1.05), _rng.randf_range(0.5, 0.8), 0.1 * _rng.randf(), 0.1, "physique", Color(1.1, 0.95, 0.78))
+	Snd.sfx("terre_hit", -6.0, 0.6, 0.2)
+
+
+## Sort qui se pose sans frapper (piège, armée qui se lève) : le sol accuse le coup.
+func _settle(pos: Vector2, r: float, w: float, col: Color) -> void:
+	_shock_cam(0.12 + 0.35 * w, 0.0, 0.25 * w)
+	_gust(pos, 0.2 + 0.4 * w)
+	for i in range(8 + int(12.0 * w)):
+		var d := Vector2.from_angle(TAU * (float(i) + _rng.randf()) / (8.0 + 12.0 * w))
+		_spark(pos + d * r * 0.5, 0.06, Vector3(d.x, _rng.randf_range(0.1, 0.5), -d.y) * r * _rng.randf_range(1.4, 2.6), Color(0.46, 0.4, 0.4) if i % 3 != 0 else _bright(col), _rng.randf_range(0.08, 0.15), _rng.randf_range(0.35, 0.6), 0.0, 4.0)
+
+
+## Points de lumière qui montent.
+func _rising(pos: Vector2, r: float, col: Color, n: int) -> void:
+	for i in range(n):
+		_spark(pos + Vector2.from_angle(_rng.randf() * TAU) * r * sqrt(_rng.randf()), 0.05, Vector3(_rng.randf_range(-0.3, 0.3), _rng.randf_range(1.6, 4.4), 0.0), _bright(col) if i % 3 != 0 else Color(1.9, 1.85, 1.7), _rng.randf_range(0.05, 0.11), _rng.randf_range(0.6, 1.2), 0.0, 1.2, 0.35 * _rng.randf())
+
+
+## Âmes aspirées vers le centre.
+func _implode(pos: Vector2, r: float, col: Color, w: float) -> void:
+	_shock_cam(0.25 + 0.4 * w, 0.0, -0.5 * w)
+	_boost = maxf(_boost, 0.5 * w)
+	for i in range(18 + int(20.0 * w)):
+		var d := Vector2.from_angle(_rng.randf() * TAU)
+		_spark(pos + d * r * 1.3, _rng.randf_range(0.2, 1.4), Vector3(-d.x, 0.0, d.y) * r * 2.9, _bright(col), _rng.randf_range(0.08, 0.17), 0.45, 0.0, 0.0, 0.15 * _rng.randf())
+	# Puis tout ce qui a été pris rejaillit.
+	for i in range(14 + int(8.0 * w)):
+		var d := Vector2.from_angle(TAU * (float(i) + _rng.randf() * 0.5) / (14.0 + 8.0 * w))
+		_puff(pos + d * 0.2, 0.05, Vector3(d.x, 0.0, -d.y) * r * _rng.randf_range(2.6, 4.2) + Vector3(0.0, _rng.randf_range(0.5, 2.5), 0.0), _rng.randf_range(0.6, 1.1), _rng.randf_range(0.45, 0.7), 0.42, 0.0, "ombre", Color.WHITE.lerp(_bright(col), 0.45))
+	_later.append({"t": 0.42, "trauma": 0.45 + 0.35 * w, "kick": w, "boost": 0.7 * w})
+
+
+## Miroir : un éclat de verre éclate entre chaque double et son modèle.
+func _mirror(pos: Vector2, r: float, col: Color, w: float) -> void:
+	_cheer(pos, col, w, [])
+	_shock_cam(0.35 + 0.25 * w, 0.0, 0.45 * w)
+	arena.spell_fx()._flash(arena.w3(pos, 0.8), r * 2.6, Color.WHITE.lerp(col, 0.3), 0.22)
+	for i in range(44):
+		var d := Vector2.from_angle(TAU * (float(i) + _rng.randf()) / 44.0)
+		_spark(pos + d * r * _rng.randf_range(0.2, 1.0), 0.5, Vector3(d.x, 0.0, -d.y) * _rng.randf_range(1.5, 4.5) + Vector3(0.0, _rng.randf_range(1.5, 5.0), 0.0), Color(2.0, 2.1, 2.3) if i % 3 == 0 else _bright(col), _rng.randf_range(0.08, 0.18), _rng.randf_range(0.5, 0.9), -9.0, 0.6)
+
+
+## La Barrière répond : étincelles sur toute sa longueur.
+func _barrier_glow(col: Color, w: float) -> void:
+	_boost = maxf(_boost, 0.2 + 0.25 * w)
+	_kv += Vector3(0.0, 1.4, 0.0) * (0.4 + w) * _shake_k()
+	var n := 46 + int(34.0 * w)
+	for i in range(n):
+		# Une vague de lumière part du héros et court vers les deux bords.
+		var x := 0.2 + 8.6 * (float(i) + _rng.randf()) / float(n)
+		_spark(Vector2(x, BattleSim.BARRIER_Y), 0.05, Vector3(0.0, _rng.randf_range(1.8, 4.6) * (0.8 + 0.5 * w), 0.0), _bright(col) if i % 3 != 0 else Color(2.0, 2.0, 1.9), _rng.randf_range(0.07, 0.17), _rng.randf_range(0.45, 0.85), 0.0, 1.4, absf(x - arena.sim.player().x) * 0.07)
+
+
+## Renfort, frénésie : l'élan part du lanceur et soulève les invocations une à une.
+func _cheer(from: Vector2, col: Color, w: float, pts: Array) -> void:
+	_cheer_t = 0.0
+	_cheer_pos = from
+	_boost = maxf(_boost, 0.25 + 0.35 * w)
+	_kv += Vector3(0.0, 2.2, 0.0) * (0.3 + w) * _shake_k()
+	_trauma = maxf(_trauma, 0.15 + 0.2 * w)
+	_gust(from, 0.3 + 0.3 * w)
+	for i in range(mini(16, pts.size())):
+		var p: Vector2 = pts[i]
+		for j in range(3):
+			_spark(p + Vector2(_rng.randf_range(-0.2, 0.2), 0.0), 0.05, Vector3(_rng.randf_range(-0.3, 0.3), _rng.randf_range(1.6, 3.6), 0.0), _bright(col), _rng.randf_range(0.05, 0.1), 0.55, 0.0, 1.5, p.distance_to(from) * 0.045)
+
+
+## Zone durable : elle s'ouvre d'un coup, puis respire jusqu'à la fin.
+func _open_zone(e: Dictionary, sp: Dictionary, col: Color, w: float, elem: String, mine: bool) -> void:
+	_settle(e["pos"], float(e["r"]), w * (0.9 if mine else 0.4), col)
+	_boost = maxf(_boost, 0.5 * w)
+	if _zones.size() >= 6:
+		_zones.remove_at(0)
+	_zones.append({"pos": e["pos"], "r": float(e["r"]), "t": 0.0, "dur": float(e["dur"]), "col": col, "w": w, "elem": elem, "pull": float(sp.get("pull", 0.0)) > 0.0, "acc": 0.0})
+
+
+func _update_zones(delta: float) -> void:
+	for i in range(_zones.size() - 1, -1, -1):
+		var z := _zones[i]
+		z["t"] = float(z["t"]) + delta
+		if float(z["t"]) >= float(z["dur"]):
+			_zones.remove_at(i)
+			continue
+		# Une respiration : l'effet enfle et retombe.
+		var breath := 0.55 + 0.45 * sin(float(z["t"]) * 3.4)
+		z["acc"] = minf(6.0, float(z["acc"]) + delta * (9.0 + 15.0 * float(z["w"])) * breath)
+		while float(z["acc"]) >= 1.0:
+			z["acc"] = float(z["acc"]) - 1.0
+			if _debris.size() < 130:
+				_breathe(z)
+
+
+## Brume : des volutes basses, tant que dure la zone (ou d'un coup, à l'impact).
+func mist(pos: Vector2, r: float, col: Color, lasting: bool) -> void:
+	if lasting and not _zones.is_empty():
+		_zones.back()["mist"] = true
+		return
+	for i in range(12):
+		_haze(pos, r, col, "ombre")
+
+
+func _haze(pos: Vector2, r: float, col: Color, pal: String) -> void:
+	var p := pos + Vector2.from_angle(_rng.randf() * TAU) * r * sqrt(_rng.randf()) * 0.9
+	_puff(p, 0.0, Vector3(_rng.randf_range(-0.9, 0.9), _rng.randf_range(0.2, 0.9), 0.0), _rng.randf_range(0.45, 0.9), _rng.randf_range(0.7, 1.2), 0.1 * _rng.randf(), 0.3, pal, Color.WHITE.lerp(_bright(col), 0.75))
+
+
+## Un souffle de zone, selon l'élément.
+func _breathe(z: Dictionary) -> void:
+	var r := float(z["r"])
+	var d := Vector2.from_angle(_rng.randf() * TAU)
+	var p := (z["pos"] as Vector2) + d * r * sqrt(_rng.randf())
+	var col := (ELEM_COL[str(z["elem"])] as Color).lerp(_bright(z["col"]), 0.6)
+	var s := _rng.randf_range(0.05, 0.11)
+	if bool(z["pull"]):
+		var turn := d.orthogonal() * 1.1 - d * 1.2
+		_spark((z["pos"] as Vector2) + d * r, _rng.randf_range(0.05, 0.5), Vector3(turn.x, 0.15, -turn.y) * r, col, s, 0.75, 0.0, 0.0)
+		return
+	if bool(z.get("mist", false)) and _rng.randf() < 0.6:
+		_haze(z["pos"], r, z["col"], _palette(str(z["elem"])))
+		return
+	match str(z["elem"]):
+		"feu":
+			_puff(p, 0.0, Vector3(_rng.randf_range(-0.2, 0.2), _rng.randf_range(2.0, 3.8), 0.0), _rng.randf_range(0.22, 0.42), 0.45, 0.0, 0.16)
+		"givre":
+			_spark(p, _rng.randf_range(1.6, 2.6), Vector3(_rng.randf_range(-0.5, 0.5), -1.5, 0.0), col, s, 1.3, 0.0, 0.0)
+		"foudre":
+			for j in range(3):
+				_spark(p, 0.1, Vector3(_rng.randf_range(-2.5, 2.5), _rng.randf_range(1.0, 4.0), _rng.randf_range(-2.0, 2.0)), col, s, 0.3, -10.0, 0.5)
+			if _rng.randf() < 0.08:
+				_boost = maxf(_boost, 0.25)
+		"ombre", "arcane":
+			_puff(p, 0.0, Vector3(_rng.randf_range(-0.3, 0.3), _rng.randf_range(0.8, 2.0), 0.0), _rng.randf_range(0.2, 0.38), 0.6, 0.0, 0.35, "ombre", Color.WHITE.lerp(_bright(z["col"]), 0.4))
+		"nature":
+			_spark(p, 0.1, Vector3(_rng.randf_range(-0.9, 0.9), _rng.randf_range(1.2, 2.4), 0.0), col, s * 1.2, 1.2, -2.0, 0.6)
+		_:
+			_spark(p, 0.05, Vector3(_rng.randf_range(-0.2, 0.2), _rng.randf_range(0.8, 2.0), 0.0), col, s, 1.0, 0.0, 0.5)
 
 
 ## Boule de feu en volutes : cœur blanc, panaches qui s'ouvrent en refroidissant, fumée, puis des foyers qui brûlent encore.
@@ -287,7 +722,7 @@ func _blast(pos: Vector2, r: float, w: float, elem: String, col: Color) -> void:
 		for i in range(14):
 			_puff(pos + Vector2(_rng.randf_range(-0.35, 0.35), 0.0), 0.2, Vector3(_rng.randf_range(-0.7, 0.7), _rng.randf_range(4.0, 8.5), 0.0), _rng.randf_range(1.2, 2.0), _rng.randf_range(0.8, 1.35), 0.05 + 0.022 * float(i), 0.0, mix if i % 3 == 0 else elem)
 			_debris.back()["drag"] = 1.5 + 0.14 * float(i)
-	if elem != "feu":
+	if elem != "feu" or _fires.size() > 20:
 		return
 	for i in range(3 + int(6.0 * w)):
 		_fires.append({"pos": pos + Vector2.from_angle(_rng.randf() * TAU) * r * sqrt(_rng.randf()) * 0.85, "t": -0.3 - 0.2 * _rng.randf(), "dur": _rng.randf_range(0.7, 1.2) + 1.7 * w, "acc": _rng.randf(), "s": _rng.randf_range(0.22, 0.4) * (0.8 + 0.6 * w)})
@@ -295,13 +730,18 @@ func _blast(pos: Vector2, r: float, w: float, elem: String, col: Color) -> void:
 
 func _puff(pos: Vector2, y: float, v: Vector3, size: float, life: float, delay: float, heat: float = 0.0, pal: String = "feu", tint: Color = Color.WHITE) -> void:
 	if _debris.size() >= MAX_DEBRIS:
-		return
+		return # plafond partagé : au-delà, l'effet de base du sort suffit
 	_debris.append({"p": Vector3(pos.x, y, -pos.y), "v": v, "c": tint, "pal": pal, "s": size, "age": -delay, "life": life, "g": 0.7, "drag": 5.0, "puff": heat, "roll": _rng.randi() % int(ROLL)})
 
 
 ## Traînée d'une boule en vol (SpellFx).
-func trail(p: Vector3, size: float) -> void:
-	_puff(Vector2(p.x, -p.z) + Vector2(_rng.randf_range(-0.1, 0.1), _rng.randf_range(-0.1, 0.1)), p.y, Vector3(0.0, 0.4, 0.0), size * _rng.randf_range(0.7, 1.2), 0.26, 0.0, 0.2)
+func trail(p: Vector3, size: float, pal: String) -> void:
+	_puff(Vector2(p.x, -p.z) + Vector2(_rng.randf_range(-0.1, 0.1), _rng.randf_range(-0.1, 0.1)), p.y, Vector3(0.0, 0.4, 0.0), size * _rng.randf_range(0.7, 1.2), 0.26, 0.0, 0.2, pal)
+
+
+## Roche en fusion : seulement quand SpellFx joue la chute générique (un sort signé dessine la sienne).
+static func _rocky(o: Dictionary) -> bool:
+	return bool(o.get("rock", false)) and bool((o["e"] as Dictionary).get("generic", false))
 
 
 ## Chute de la roche : même trajet que celle de SpellFx, qui porte la lumière et la traînée.
@@ -316,13 +756,13 @@ func _gust(pos: Vector2, w: float) -> void:
 	arena.foliage_param("blast", Vector4(pos.x, -pos.y, w * 0.9, 0.0))
 
 
-func _freeze(w: float) -> void:
-	if level == 0 or _hold_cd > 0.0 or w < 0.4 or _holding:
+func _freeze(w: float, gap: float) -> void:
+	if level == 0 or (_hold_cd > 0.0 and w < 0.85) or w < HOLD_MIN or _holding:
 		return
 	_hold = lerpf(0.045, 0.11, clampf((w - 0.4) / 0.6, 0.0, 1.0)) * (1.0 if level == 2 else 0.6)
 	_ramp_len = 0.22 if w >= 0.9 else 0.06
 	_ramp = _ramp_len
-	_hold_cd = 0.5
+	_hold_cd = gap
 	_base_scale = Engine.time_scale
 	_holding = true
 	Engine.time_scale = _base_scale * 0.04
@@ -390,7 +830,7 @@ func react(u: Unit) -> bool:
 	sx = 1.0
 	sy = 1.0
 	var any := false
-	if _react.has(u.id):
+	if _react.has(u.id) and float(_react[u.id][2]) >= 0.0:
 		any = true
 		var r: Array = _react[u.id]
 		var a := float(r[1])
@@ -410,6 +850,22 @@ func react(u: Unit) -> bool:
 		if _holding:
 			# Pendant l'arrêt sur image, la cible vibre sur place.
 			off.x += 0.07 * a * signf(sin(_real * 150.0))
+	if _born.has(u.id):
+		# Sort de terre d'un élan, dépasse sa taille, se tasse.
+		var bt := float(_born[u.id])
+		any = true
+		sy = maxf(0.03, 1.0 - exp(-8.0 * bt) * cos(bt * 17.0)) if bt > 0.0 else 0.03
+		sx = 2.0 - sy if sy > 0.5 else 1.3
+	if u.team == 1 and u.zone_slow > 0.0:
+		any = true
+		off.x += 0.014 * sin(_t * 31.0 + float(u.id) * 2.3)
+	if _cheer_t < 1.0 and u.team == 0 and (u.buff_t > 0.0 or u.frenzy_t > 0.0):
+		var ct := _cheer_t - u.pos.distance_to(_cheer_pos) * 0.045
+		if ct > 0.0 and ct < 0.36:
+			any = true
+			lift += 0.32 * sin(PI * ct / 0.36)
+			sy *= 1.0 + 0.18 * sin(TAU * ct / 0.36)
+			sx *= 1.0 - 0.1 * sin(TAU * ct / 0.36)
 	if u.rooted_t > 0.0 and u.team == 1:
 		any = true
 		off.x += 0.022 * sin(_t * 48.0 + float(u.id) * 1.7)
@@ -484,6 +940,24 @@ func update(delta: float) -> void:
 		_gust_t += delta
 		arena.foliage_param("blast_t", _gust_t)
 	_beat_t += delta
+	_cheer_t += delta
+	for id in _born.keys():
+		_born[id] = float(_born[id]) + delta
+		if float(_born[id]) > 0.7:
+			_born.erase(id)
+	_update_zones(delta)
+	for i in range(_later.size() - 1, -1, -1):
+		_later[i]["t"] = float(_later[i]["t"]) - delta
+		if float(_later[i]["t"]) <= 0.0:
+			_shock_cam(float(_later[i]["trauma"]), 0.0, float(_later[i]["kick"]))
+			_boost = maxf(_boost, float(_later[i]["boost"]))
+			_later.remove_at(i)
+	if _dim_left > 0.0:
+		_dim_left -= real
+		if _dim_left <= 0.0:
+			_dim_to = 0.0
+			_boost = maxf(_boost, 0.8)
+			_flash_next = maxf(_flash_next, 0.22 * _veil(flash_col))
 	if not _cast.is_empty():
 		_cast["t"] = float(_cast["t"]) + delta
 		if not bool(_cast["done"]) and float(_cast["t"]) >= float(_cast["dur"]):
@@ -559,7 +1033,8 @@ func _update_light(real: float) -> void:
 
 
 func _update_omens(delta: float) -> void:
-	_rumble = maxf(0.0, _rumble - delta * 2.0)
+	_rumble_left = maxf(0.0, _rumble_left - delta)
+	_rumble = maxf(maxf(0.0, _rumble - delta * 2.0), minf(0.6, _rumble_left))
 	for i in range(_omens.size() - 1, -1, -1):
 		var o := _omens[i]
 		o["t"] = float(o["t"]) + delta
@@ -575,7 +1050,7 @@ func _update_omens(delta: float) -> void:
 				var c := (Color(0.3, 0.27, 0.34) if _rng.randf() < 0.6 else Color((o["col"] as Color) * 1.3, 1.0))
 				_spark(p, 0.03, Vector3(0.0, _rng.randf_range(0.7, 1.9), 0.0), c, _rng.randf_range(0.06, 0.15), float(o["dur"]) + 0.6, 0.0, 0.9)
 				_debris.back()["lev"] = true
-		if bool(o.get("rock", false)) and k < 1.0:
+		if _rocky(o) and k < 1.0:
 			var rp := _rock_at(o)
 			o["puff"] = float(o["puff"]) + delta * 95.0
 			while float(o["puff"]) >= 1.0:
@@ -591,6 +1066,8 @@ func _update_omens(delta: float) -> void:
 				_debris.append({"p": src, "v": (tgt - src) / fall, "c": Color(1.5, 1.2, 1.1), "s": _rng.randf_range(0.4, 0.62), "age": 0.0, "life": 2.0, "g": 0.0, "drag": 0.0, "shard": true, "roll": _rng.randi() % int(ROLL), "acc": 0.0})
 		if k >= 1.0 and float(o["t"]) > float(o["dur"]) + 0.12:
 			_omens.remove_at(i)
+			if _omens.is_empty() and _dim_left <= 0.0:
+				_dim_to = 0.0
 	for i in range(_fires.size() - 1, -1, -1):
 		var f := _fires[i]
 		f["t"] = float(f["t"]) + delta
@@ -703,7 +1180,7 @@ func draw_sprites(mm: MultiMesh, n: int, cap: int) -> int:
 		mm.set_instance_custom_data(n, Color(uv.position.x, uv.position.y, uv.size.x, uv.size.y))
 		n += 1
 	for o in _omens:
-		if bool(o.get("rock", false)) and n < cap:
+		if _rocky(o) and n < cap:
 			var s := lerpf(1.3, 2.7, clampf(float(o["t"]) / float(o["dur"]), 0.0, 1.0))
 			n = _put(mm, n, SpriteAtlas.frame("roche")["uv"], _rock_at(o) - arena.cam.global_transform.basis.y * s * 0.5, s, Color(1.25, 1.2, 1.2), int(_t * 14.0))
 	if _debris.is_empty():

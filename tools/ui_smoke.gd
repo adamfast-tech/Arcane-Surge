@@ -208,7 +208,7 @@ func _feel_ok() -> bool:
 		var w := BattleFeel.weight(str(id))
 		if w < 0.0 or w > 1.0:
 			errs.append("%s : poids %s" % [id, w])
-	for id in BattleFeel.PROTO:
+	for id in BattleFeel.SIGNED:
 		if not GameData.spells().has(id):
 			errs.append("sort inconnu %s" % id)
 	var lv0 := Profile.feel_level()

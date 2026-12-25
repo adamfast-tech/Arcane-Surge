@@ -115,6 +115,7 @@ func setup(s: BattleSim, f: Font, forest_healed: bool = false) -> void:
 	_spell_fx = SpellFx.new()
 	add_child(_spell_fx)
 	feel = BattleFeel.new(self)
+	_spell_fx.feel = feel
 	_terrain_view = TerrainView.new()
 	add_child(_terrain_view)
 	var pm := _pillar_mats()

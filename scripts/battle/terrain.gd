@@ -243,7 +243,7 @@ func cast(c: BattleSim.Caster, sp: Dictionary, at: Vector2) -> bool:
 			var stun := float(sp.get("stun", 1.0))
 			for e in sim.enemies:
 				if e.alive and absf(e.pos.y - at.y) <= band:
-					sim._damage(e, sim._calc(dmg, "physique", c.crit, e, false), "physique")
+					sim.spell_damage(e, sim._calc(dmg, "physique", c.crit, e, false), "physique", Vector2(e.pos.x, at.y - 1.0))
 					if e.alive and e.role != "boss":
 						e.rooted_t = maxf(e.rooted_t, stun)
 			for t in sim.towers:
@@ -291,7 +291,7 @@ func cast(c: BattleSim.Caster, sp: Dictionary, at: Vector2) -> bool:
 				var elem := str(sp.get("element", ""))
 				for e in sim._query(sim._grid_e, at, r + 0.3):
 					if e.alive:
-						sim._damage(e, sim._calc(dmg, elem, c.crit, e, false), elem)
+						sim.spell_damage(e, sim._calc(dmg, elem, c.crit, e, false), elem, at)
 			sim._event({"t": "ground", "pos": at, "r": r, "kind": kind, "color": col})
 			return true
 	return false
@@ -341,7 +341,7 @@ func _spring_trap(s: Dictionary) -> void:
 			sim._apply_status(e, elem)
 			if sp.has("root") and e.role != "boss":
 				e.rooted_t = maxf(e.rooted_t, float(sp["root"]))
-	sim._event({"t": "trap", "pos": pos, "r": r, "color": str(s.get("color", "C8F5A0")), "dur": 0.7})
+	sim._event({"t": "trap", "pos": pos, "r": r, "color": str(s.get("color", "C8F5A0")), "dur": 0.7, "by": c.idx})
 	sim._sid = prev
 	s["gone"] = true
 

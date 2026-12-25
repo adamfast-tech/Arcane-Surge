@@ -1,12 +1,12 @@
-# Ressenti des sorts (prototype)
+# Ressenti des sorts
 
 > Code :
 > - `scripts/battle/battle_feel.gd` (`BattleFeel`), appelé par `arena_3d.gd` ;
-> - `BattleSim.spell_hits` et `BattleSim.deaths` : coups des sorts et morts depuis la dernière image ;
+> - `BattleSim.spell_hits`, `spell_births` et `deaths` : coups des sorts, invocations et morts depuis la dernière image ;
 > - `SpriteAtlas` : `bouffee` (volutes, une palette par élément) et `roche` ;
 > - `shaders/billboard_atlas.gdshader` (rotation, dissolution), `shaders/foliage.gdshader` (souffle, pénombre).
 >
-> Prototype : seuls les sorts de `BattleFeel.PROTO` sont concernés (Boule de feu, Météore, Mâchoire du sépulcre, Ralliement des tombes).
+> Les 449 sorts sont concernés. `BattleFeel.SIGNED` liste les quatre rendus validés tels quels (Boule de feu, Météore, Mâchoire du sépulcre, Ralliement des tombes) : leur souffle ne change pas.
 
 **Le monde réagit à la puissance du sort.** Uniquement du rendu : dégâts, durées et équilibrage ne changent pas.
 
@@ -24,6 +24,27 @@
 | **Après** | Herbe couchée par le souffle, volutes qui refroidissent, foyers, fissures de lave, débris qui rebondissent. |
 
 **Gros coups (poids de 0,7 et plus) :** la lumière baisse pendant la chute, des pierres lévitent. À l'impact d'un Ultime, le monde passe un instant en ombres chinoises.
+
+## Par famille
+
+Le ressenti s'ajoute à l'animation propre du sort (recette `vfx` ou fonction signée `s_<id>`), il ne la remplace pas.
+
+| Famille | Ce qui s'ajoute |
+|---|---|
+| Zone d'impact, onde, piège | Les quatre temps complets. |
+| Pluie d'impacts | Chaque impact pèse la moitié du sort ; un arrêt sur image toutes les 2,5 s au plus (poids de 0,85 et plus : toujours permis). |
+| Colonne | Le souffle file le long de la colonne, gerbes des deux côtés. |
+| Chaîne | Arc épais à cœur blanc qui court de cible en cible ; les cibles sautent l'une après l'autre. |
+| Séisme | Grondement qui dure, mottes et poussière sur toute la largeur. |
+| Zone durable | S'ouvre d'un coup, puis respire : flammes, neige, étincelles, brume ou lucioles selon l'élément. |
+| Armée | Terre soulevée, les invocations surgissent l'une après l'autre. |
+| Renfort, frénésie, miroir | L'élan part du lanceur, les invocations bondissent une à une. |
+| Bouclier, soin | Une vague de lumière court sur la Barrière. |
+| Mur | Mottes et poussière au pied, coup sourd. |
+| Moisson | Les âmes sont aspirées, puis tout rejaillit. |
+| Purification | Points de lumière qui montent dans le pilier. |
+
+**Pour que deux sorts ne se ressemblent pas**, `BattleFeel.gesture(id)` choisit la forme du souffle d'après la recette (éventail, gerbe, balafre, spirale, étoile, colonne, couronne), avec les couleurs du sort. Le cercle aux pieds du héros dépend du grimoire (cible, étoile, croix, hexagone, crocs) ou de l'école.
 
 ## Morts selon l'élément
 

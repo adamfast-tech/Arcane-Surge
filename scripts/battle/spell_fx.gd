@@ -9,6 +9,7 @@ extends Node3D
 const TEXEL := 0.058
 const MAX_LIGHTS := 10 ## lueurs d'effets allumées en même temps, au plus
 
+var feel: BattleFeel ## volutes de poussière (Arena3D)
 var t := 0.0
 var _nodes: Array[Dictionary] = []
 var _line_fx: Array[Dictionary] = []
@@ -122,6 +123,7 @@ func handle(e: Dictionary) -> bool:
 # ---------------------------------------------------------------- sorts
 
 func _projectile(e: Dictionary) -> void:
+	e["generic"] = true
 	var meteor := str(e["t"]) == "meteor"
 	var to: Vector2 = e["to"]
 	var tint := bool(e.get("tint", false))
@@ -166,7 +168,7 @@ func _projectile(e: Dictionary) -> void:
 		"dur": float(e["dur"]) + trail.lifetime + 0.05, "from": from, "to": w3(to, 0.35), "arc": 0.0 if meteor else 1.7,
 		"ease": 1.0 if not e.has("w") else (1.9 if meteor else 1.35), "size": Vector2(0.55, 1.3) if meteor and e.has("w") else Vector2.ONE, "light": null})
 	if e.has("w"):
-		if meteor:
+		if meteor and str((GameData.spells().get(str(e.get("sid", "")), {}) as Dictionary).get("element", "")) == "feu":
 			spr.modulate.a = 0.0 # la roche et ses volutes sont dessinées par BattleFeel ; ici, la lumière
 			trail.emitting = false
 		# La boule éclaire le sol sur son passage.
@@ -188,7 +190,7 @@ func _explosion(e: Dictionary, col: Color) -> void:
 	var hot := Color("ffffff") if big else Color("fff3b0")
 	var sec := Color("ff9b4a") if big else col.darkened(0.25)
 	_flash(p + Vector3(0, 0.35, 0), r * 2.7, hot.lerp(col, 0.3), 0.42)
-	if not e.has("w"): # sinon : volutes et éclats de BattleFeel
+	if not e.has("core"): # sinon : volutes et éclats de BattleFeel
 		_burst(p, 30 + int(r * 10.0) + (60 if big else 0), [hot, col, sec, Color(sec.darkened(0.5), 0.0)],
 			3.4 + r * 1.7, 0.18 if big else 0.13, 0.85, -6.0, 75.0)
 		_burst(p, 14 + (24 if big else 0), [Color(0.32, 0.26, 0.3, 0.75), Color(0.18, 0.16, 0.2, 0.0)], 1.0 + r * 0.5, 0.24, 1.1, 0.9, 95.0)
@@ -402,9 +404,11 @@ func dust(p: Vector3, ext: Vector3, col: Color, amount: int) -> void:
 	b.damping_max = 1.4
 	b.scale_amount_min = 0.8
 	b.scale_amount_max = 1.8
-	b.mesh = _pm(0.2)
+	b.mesh = _pm(0.08)
 	b.color_ramp = _ramp([Color(col, 0.8), Color(col.darkened(0.15), 0.5), Color(col, 0.0)])
 	b.position = p
+	if feel != null:
+		feel.dust(p, ext, col, amount)
 	add_child(b)
 	b.emitting = true
 	_nodes.append({"kind": "free", "node": b, "age": 0.0, "dur": 1.3})

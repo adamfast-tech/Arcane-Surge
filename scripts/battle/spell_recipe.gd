@@ -104,6 +104,8 @@ func _shot(s: Dictionary, e: Dictionary, col: Color, c2: Color) -> void:
 	var n := int(s.get("n", 1))
 	var spr := str(s.get("sp", "arrow"))
 	var tint := Color(str(s.get("tint", col.to_html(false))))
+	# Le projectile du héros quitte son arme après une brève préparation ; l'instant de l'impact ne bouge pas.
+	var hold := float(e.get("hold", 0.0))
 	var q := int(s.get("q", 0 if mode == "sky" or mode == "oblique" else 2))
 	for i in range(n):
 		var off := Vector2((float(i) - float(n - 1) * 0.5) * 0.4, 0.0)
@@ -118,11 +120,11 @@ func _shot(s: Dictionary, e: Dictionary, col: Color, c2: Color) -> void:
 				a3 = SpellSig.w3(to + off + Vector2(-1.4, -2.2), 5.0)
 				arc = 0.0
 			"lob":
-				a3 = SpellSig.w3(from + off, 1.0)
+				a3 = e["tip"] if e.has("tip") else SpellSig.w3(from + off, 1.0)
 				arc = maxf(arc, 2.6)
 			_:
-				a3 = SpellSig.w3(from + off, 1.0)
-		var o := {"scale": float(s.get("sc", 1.8)), "arc": arc, "delay": float(i) * 0.05, "linger": 0.05, "grow": float(s.get("grow", 1.0))}
+				a3 = (e["tip"] as Vector3) + Vector3(off.x, 0.0, 0.0) if e.has("tip") else SpellSig.w3(from + off, 1.0)
+		var o := {"scale": float(s.get("sc", 1.8)), "arc": arc, "delay": hold + float(i) * 0.05, "linger": 0.05, "grow": float(s.get("grow", 1.0))}
 		if bool(s.get("spin", false)):
 			o["frames"] = sig.spin_frames(spr, tint)
 			o["spin"] = 0.05
@@ -135,7 +137,7 @@ func _shot(s: Dictionary, e: Dictionary, col: Color, c2: Color) -> void:
 			o["wiggle"] = float(s["wig"])
 		if s.has("sway"):
 			o["sway"] = float(s["sway"])
-		sig.mover(FxArt.sprite(spr, tint, q), a3, b3, dur, o)
+		sig.mover(FxArt.sprite(spr, tint, q), a3, b3, dur - hold, o)
 		if s.has("orb") and i == 0:
 			sig.sphere(a3, b3, float(s["orb"]), Color(col, 0.75), dur, true)
 
@@ -292,8 +294,10 @@ func _layer(spec: String, ctx: Dictionary) -> void:
 		"zone":
 			sig.zone_ring(pos, r, col, dur)
 		"mist":
-			sig.emit(SpellSig.w3(pos, 0.15), Vector3(r * 0.7, 0.05, r * 0.7), maxi(20, int(r * r * 14.0)), 1.6, Vector3.UP, 60.0, Vector2(0.05, 0.3), 0.1, 0.32,
-				[Color(c2, 0.0), Color(col, 0.45), Color(col, 0.0)], dur if zone else 0.8)
+			sig.emit(SpellSig.w3(pos, 0.15), Vector3(r * 0.7, 0.05, r * 0.7), maxi(20, int(r * r * 14.0)), 1.6, Vector3.UP, 60.0, Vector2(0.05, 0.3), 0.1, 0.1,
+				[Color(c2, 0.0), Color(col, 0.6), Color(col, 0.0)], dur if zone else 0.8)
+			if fx.feel != null:
+				fx.feel.mist(pos, r, col, zone)
 		"embers":
 			sig.emit(SpellSig.w3(pos, 0.1), Vector3(r * 0.7, 0.05, r * 0.7), maxi(16, n * 4), 1.2, Vector3.UP, 25.0, Vector2(0.6, 1.6), 1.0, 0.07,
 				[Color.WHITE, c2, col, Color(col, 0.0)], dur if zone else 0.7)

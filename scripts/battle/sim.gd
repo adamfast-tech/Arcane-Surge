@@ -287,6 +287,7 @@ var sacrificed := 0 ## invocations sacrifiées (Moisson d'âmes)
 ## Sorts à impact différé (projectile, météore) et zones actives (pluie, racines, vortex).
 var pending_impacts: Array[Dictionary] = []
 var spell_hits: Array[Dictionary] = [] ## coups des sorts depuis la dernière image (rendu : BattleFeel les lit et les vide)
+var spell_births: Array[Unit] = [] ## invocations levées par un sort depuis la dernière image (idem)
 var deaths: Array[Unit] = [] ## ennemis tombés depuis la dernière image (idem)
 var class_spawns: Array[Dictionary] = [] ## troupes de classe qui vont apparaître (décalées de quelques centièmes)
 var _champ_acc := 0.0 ## charge du Champion : au rythme de l'ancien Flux (4 par seconde), quelle que soit la classe
@@ -3138,6 +3139,8 @@ func _apply_spell(c: Caster, sp: Dictionary, at: Vector2) -> bool:
 				sk.crit = c.crit
 				summoned += 1
 				_add_ally(sk)
+				if spell_births.size() < 64:
+					spell_births.append(sk)
 				_event({"t": "puff", "pos": p, "color": col})
 			_event({"t": "ring", "pos": at, "r": ar, "color": col, "dur": 0.6})
 			return true
@@ -3147,7 +3150,10 @@ func _apply_spell(c: Caster, sp: Dictionary, at: Vector2) -> bool:
 			var n := 0
 			for a: Unit in _query(_grid_a, at, mr):
 				if a.alive and a.owner_idx == c.idx and a.role in ["familier", "elite"]:
-					_add_ally(_clone(a, Vector2(rng.randf_range(-0.3, 0.3), 0.1)))
+					var twin := _clone(a, Vector2(rng.randf_range(-0.3, 0.3), 0.1))
+					_add_ally(twin)
+					if spell_births.size() < 64:
+						spell_births.append(twin)
 					n += 1
 					if n >= int(sp.get("count", 10)):
 						break
@@ -3166,7 +3172,7 @@ func _apply_spell(c: Caster, sp: Dictionary, at: Vector2) -> bool:
 				n2 += 1
 				var bd := (float(sp.get("damage", 25)) + a.atk * 2.0) * _elem_mult(c, sp)
 				for e: Unit in _query(_grid_e, a.pos, 0.9):
-					_damage(e, _calc(bd, "ombre", c.crit, e, false), "ombre")
+					spell_damage(e, _calc(bd, "ombre", c.crit, e, false), "ombre", a.pos)
 					_apply_status(e, "ombre")
 				_event({"t": "puff", "pos": a.pos, "color": col})
 				if n2 >= int(sp.get("count", 20)):
@@ -3333,6 +3339,13 @@ func _resolve_aoe(c: Caster, sp: Dictionary, at: Vector2) -> void:
 		_event({"t": "shake"})
 
 
+## Dégâts d'un sort, notés pour le rendu (BattleFeel).
+func spell_damage(e: Unit, d: float, elem: String, from: Vector2) -> void:
+	if spell_hits.size() < 64:
+		spell_hits.append({"u": e, "pos": e.pos, "from": from, "dmg": d, "crit": _last_crit, "el": elem, "sid": _sid})
+	_damage(e, d, elem)
+
+
 ## Coup d'un sort sur un ennemi, avec les effets du grimoire de classe : exécution (cible affaiblie),
 ## gros gibier (élites et boss), proie marquée, critique en plus ; puis marque, givre, recul, statuts.
 func _strike(c: Caster, sp: Dictionary, e: Unit, dmg: float, elem: String, origin: Vector2) -> void:
@@ -3430,7 +3443,7 @@ func _update_impacts() -> void:
 			var sp: Dictionary = p["sp"]
 			_sid = str(sp.get("id", ""))
 			_event({"t": str(p["fx"]), "from": p["from"], "to": p["at"], "pos": p["at"], "dur": maxf(0.05, float(p["t"])),
-				"r": float(sp.get("radius", 1.0)), "color": str(sp.get("color", "FFFFFF")), "tint": bool(sp.get("tint", false))})
+				"r": float(sp.get("radius", 1.0)), "color": str(sp.get("color", "FFFFFF")), "tint": bool(sp.get("tint", false)), "by": int(p["c"])})
 			p.erase("lead")
 			_sid = ""
 		if float(p["t"]) <= 0.0:
@@ -3556,7 +3569,7 @@ func _wave(c: Caster, sp: Dictionary, at: Vector2) -> void:
 	for e in _query(_grid_e, at, r + 0.3):
 		if not e.alive:
 			continue
-		_damage(e, _calc(dmg, elem, c.crit, e, false), elem)
+		spell_damage(e, _calc(dmg, elem, c.crit, e, false), elem, at)
 		if not e.alive or e.role in ["boss", "tete", "banniere"] or e.hold_y > 0.0:
 			continue
 		var k := 1.0 - 0.5 * clampf(e.pos.distance_to(at) / r, 0.0, 1.0)
@@ -3730,12 +3743,12 @@ func cast_ultimate(at: Vector2) -> bool:
 	_sid_owner = 0
 	_event({"t": "spell", "pos": at, "from": Vector2(casters[0].x, CASTER_Y + 0.3), "r": float(sp["radius"]), "color": str(sp.get("color", "FFFFFF")), "ult": true})
 	_apply_spell(casters[0], sp, at)
+	if not bool(sp.get("impact_flash", false)):
+		_event({"t": "flash"})
 	_sid = ""
 	# Toute Ultime cautérise les moignons de l'hydre pendant 6 s dans sa zone (comme les braises du Météore).
 	ult_wards.append({"pos": at, "r": maxf(float(sp["radius"]), float(sp.get("spread", 0.0)) + 0.5), "t": 6.0})
 	surge = 0.0
-	if not bool(sp.get("impact_flash", false)):
-		_event({"t": "flash"})
 	_log("ULTIME : %s" % str(sp["name"]))
 	return true
 
@@ -4000,6 +4013,8 @@ func _raise_unit(kind: String, ci: int, p: Vector2, life: float) -> void:
 	u.life_t = life
 	summoned += 1
 	_add_ally(u)
+	if spell_births.size() < 64:
+		spell_births.append(u)
 	_event({"t": "puff", "pos": p, "color": "B07CFF"})
 
 
@@ -4220,7 +4235,8 @@ func riddle_text() -> String:
 func _event(e: Dictionary) -> void:
 	if _sid != "" and not e.has("sid"):
 		e["sid"] = _sid
-		e["by"] = _sid_owner
+		if not e.has("by"):
+			e["by"] = _sid_owner
 	if events.size() < 400:
 		events.append(e)
 
