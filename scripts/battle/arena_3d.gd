@@ -2813,15 +2813,15 @@ func _put_unit(u: Unit, n: int, cam_right: Vector3, cam_back: Vector3) -> int:
 		return _put_shot(u, n)
 	var lp := u.prev_pos.lerp(u.pos, alpha)
 	var moving := not u.engaged and u.speed_factor() > 0.0 and u.rise_t <= 0.0
-	var fr := SpriteAtlas.frame(u.sprite, u.element, int(u.anim * 6.0) if moving else 0)
+	var bones := undead.draws(u)
+	var fr := undead.frame(u) if bones else SpriteAtlas.frame(u.sprite, u.element, int(u.anim * 6.0) if moving else 0)
 	var h := SpriteAtlas.height_m(u.sprite) * u.scale
-	if u.brain != "":
-		fr = undead.frame(u)
+	if bones:
 		h = undead.height(u, fr) * u.scale
 	var w := h * float(fr["w"]) / float(fr["h"])
-	var bob := absf(sin(u.anim * 9.0)) * 0.035 if moving and u.brain == "" else 0.0
-	if u.brain == "liche":
-		bob = 0.12 + 0.07 * sin(u.anim * 2.6)
+	var bob := absf(sin(u.anim * 9.0)) * 0.035 if moving and not bones else 0.0
+	if u.brain == "liche" or u.sprite == "wraith":
+		bob = 0.12 + 0.07 * sin(u.anim * 2.6 + float(u.id))
 	if u.sprite == "luciole":
 		# Luciole : elle vole, ailes battantes, et sa lueur pulse.
 		fr = SpriteAtlas.frame(u.sprite, u.element, int(u.anim * 14.0))
@@ -2852,7 +2852,7 @@ func _put_unit(u: Unit, n: int, cam_right: Vector3, cam_back: Vector3) -> int:
 		w *= float(hd[1])
 		h *= float(hd[1])
 		tint.a = 2.0 * float(posmod(int(hd[2]), 32)) + 1.0
-	if u.brain != "" or undead.held.has(u.id):
+	if u.brain != "" or u.sprite in ["bone_golem", "champion_bone"] or undead.held.has(u.id):
 		tint.a += UndeadView.STANDING
 	_units_mm.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3(w, h, 1.0)), pos))
 	if feel.unit_light != 1.0:
@@ -2863,7 +2863,7 @@ func _put_unit(u: Unit, n: int, cam_right: Vector3, cam_back: Vector3) -> int:
 	n += 1
 	var big := ((u.team == 1 and u.max_hp >= 25.0) or u.role == "champion" or u.role == "elite") and not u.fogged
 	if big and u.hp < u.max_hp:
-		n = _put_bar(pos + (Vector3(0.0, h + 0.12, 0.0) if u.brain == "" else cam.global_transform.basis.y * (SpriteAtlas.height_m(u.sprite) * u.scale + 0.1)), clampf(u.hp / u.max_hp, 0.0, 1.0), Color("ff6b8a") if u.team == 1 else Color("6fe39a"), n, cam_right, cam_back)
+		n = _put_bar(pos + (Vector3(0.0, h + 0.12, 0.0) if not bones else cam.global_transform.basis.y * (SpriteAtlas.height_m(u.sprite) * u.scale + 0.1)), clampf(u.hp / u.max_hp, 0.0, 1.0), Color("ff6b8a") if u.team == 1 else Color("6fe39a"), n, cam_right, cam_back)
 	if u.role == "soigneur":
 		var cr := SpriteAtlas.frame("cross")
 		var cuv: Rect2 = cr["uv"]

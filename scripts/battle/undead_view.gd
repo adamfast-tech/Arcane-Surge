@@ -1,6 +1,7 @@
 class_name UndeadView
 extends RefCounted
-## Rendu des morts-vivants qui se battent à leur manière (scripts/battle/undead.gd) : choix de l'image d'après le
+## Rendu des morts-vivants du Nécromancien, dessinés sous tous leurs angles. Les uns se battent à leur manière
+## (scripts/battle/undead.gd), les autres (SOLDIERS) suivent les règles communes : choix de l'image d'après le
 ## geste en cours, traînée de la lame, langue de l'Abomination et proie dans sa gueule, flèches et âmes en vol,
 ## sorts miniatures de la Liche. Sprites : tools/undead (modèles en volume rendus en pixels).
 
@@ -12,11 +13,16 @@ const STANDING := 100.0 ## code de billboard_atlas.gdshader : profondeur d'un co
 const MAW := 41.0 ## bord de la mâchoire du bas, en pixels du sprite
 const ROWS := {"chevalier": 5, "liche": 8, "archer": 8, "abomination": 8} ## angles dessinés : une ligne de la planche chacun
 const TURN := 0.05 ## secondes par cran quand il pivote
+## Troupe : dix poses (garde, six de marche, élan, coup, retour) sous huit angles ; images par seconde de sa marche.
+const SOLDIERS := {"skeleton": 11.0, "ghoul": 15.0, "wraith": 7.0, "bone_golem": 7.0, "champion_bone": 7.0}
 
 var arena: Arena3D
 var held: Dictionary = {} ## proie -> [place, taille, cran de rotation]
 var _minis: Dictionary = {} ## numéro du sort miniature -> MiniFx
 var _steps: Dictionary = {}
+var _pics: Dictionary = {} ## sprite -> toutes ses images
+var _metre: Dictionary = {} ## sprite -> mètres par pixel
+var _turnstile := 0 ## la troupe se relaie : un tiers s'oriente à chaque image
 var _face: Dictionary = {} ## identifiant -> {row : angle affiché, t : attente avant le cran suivant, dir : là où il regarde}
 var _souls: Array[Dictionary] = [] ## âmes de la Liche en route vers la Barrière
 var _rng := RandomNumberGenerator.new()
@@ -39,6 +45,28 @@ static func _at(t: float, marks: Array) -> int:
 
 
 # ================================================================ images
+
+## Vrai si cette unité a ses propres angles.
+func draws(u: Unit) -> bool:
+	return u.brain != "" or SOLDIERS.has(u.sprite)
+
+
+## Son coup part quand son attente repart de zéro : l'élan précède, le retour suit.
+func _soldier(u: Unit) -> int:
+	if u.rise_t > 0.0:
+		return 0
+	var q := u.atk_interval
+	var since := q - u.atk_cd
+	if since < q * 0.22:
+		return 8
+	if since < q * 0.45:
+		return 9
+	if u.atk_cd > 0.0 and u.atk_cd < q * 0.36 and (u.engaged or u.attack_range > 0.0):
+		return 7
+	if u.engaged or (u.speed_factor() <= 0.0 and u.sprite != "wraith"):
+		return 0
+	return 1 + int(u.anim * float(SOLDIERS[u.sprite]) + float(u.id) * 1.7) % 6
+
 
 func index(u: Unit) -> int:
 	var beat := int(u.anim * 6.0)
@@ -78,18 +106,41 @@ func index(u: Unit) -> int:
 
 ## Image de la pose du moment, sous l'angle où il est tourné.
 func frame(u: Unit) -> Dictionary:
+	var all := _all(u)
+	if u.brain == "":
+		return all[_row(u) * 10 + _soldier(u)]
 	var row := _row(u)
-	var cols := SpriteAtlas.frame_count(u.sprite) / int(ROWS[u.brain])
-	var fr := SpriteAtlas.frame(u.sprite, "", row * cols + index(u))
-	if float(fr["w"]) > 2.0:
+	var cols := all.size() / int(ROWS.get(u.brain, 8))
+	var fr: Dictionary = all[row * cols + index(u)]
+	if int(fr["w"]) > 2:
 		return fr
 	# Pose absente sous cet angle, le temps de pivoter : gueule ouverte, ou garde.
 	var rest := (8 if u.act == "chew" else 0) if u.brain == "abomination" else (3 if row > 1 else 2 * row)
-	return SpriteAtlas.frame(u.sprite, "", row * cols + rest)
+	return all[row * cols + rest]
+
+
+func _all(u: Unit) -> Array:
+	var got: Variant = _pics.get(u.sprite)
+	if got != null:
+		return got
+	var out: Array = []
+	for i in range(SpriteAtlas.frame_count(u.sprite)):
+		out.append(SpriteAtlas.frame(u.sprite, "", i))
+	_pics[u.sprite] = out
+	_metre[u.sprite] = SpriteAtlas.height_m(u.sprite) / float(out[0]["h"])
+	return out
 
 
 func _row(u: Unit) -> int:
-	return int((_face[u.id] as Dictionary)["row"]) if _face.has(u.id) else 0
+	var f: Variant = _face.get(u.id)
+	return int(f["row"]) if f != null else _first(u)
+
+
+## Il naît face au joueur ; dédoublé par un portail, il est déjà en route.
+func _first(u: Unit) -> int:
+	if u.wake_t > 0.0 or u.rise_t > 0.0:
+		return 0
+	return 2 if u.brain == "chevalier" else 3 + u.id % 2
 
 
 ## Vu de dos : ce qui sort de sa gueule passe derrière lui.
@@ -108,8 +159,15 @@ func _wanted(u: Unit, f: Dictionary) -> int:
 		if absf(x) > 0.12:
 			return 2 if x > 0.0 else 4
 		return row if row in [2, 4] else 2
-	if u.wake_t > 0.0:
+	if u.wake_t > 0.0 or u.rise_t > 0.0:
 		return 0
+	if u.brain == "":
+		# Il regarde qui il frappe, sinon où il marche ; vers le fond, la moitié de la troupe penche à gauche, l'autre à droite.
+		var go := u.pos - u.prev_pos
+		if u.engaged or u.atk_interval - u.atk_cd < 0.3:
+			f["dir"] = u.aim
+		elif go.length_squared() > 0.00001:
+			f["dir"] = go.normalized() + Vector2(0.06 if u.id % 2 == 0 else -0.06, 0.0)
 	match u.act:
 		"chant", "lash", "reel", "suck":
 			if u.aim.distance_to(u.pos) > 0.5:
@@ -135,14 +193,16 @@ func _wanted(u: Unit, f: Dictionary) -> int:
 
 func _turn(u: Unit, delta: float) -> void:
 	if not _face.has(u.id):
-		_face[u.id] = {"row": 0, "t": 0.0, "dir": Vector2(0.0, 1.0)}
+		_face[u.id] = {"row": _first(u), "t": 0.0, "dir": Vector2(0.0, 1.0), "cd": 0.0}
 	var f: Dictionary = _face[u.id]
 	f["t"] = float(f["t"]) - delta
-	var row := int(f["row"])
-	var to := _wanted(u, f)
-	if to == row or float(f["t"]) > 0.0:
+	if float(f["t"]) > 0.0:
 		return
 	f["t"] = TURN
+	var row := int(f["row"])
+	var to := _wanted(u, f)
+	if to == row:
+		return
 	if u.brain == "chevalier":
 		f["row"] = row + signi(to - row)
 	else:
@@ -151,12 +211,13 @@ func _turn(u: Unit, delta: float) -> void:
 
 ## Hauteur de l'image du moment : toutes ont la même échelle que la première.
 func height(u: Unit, fr: Dictionary) -> float:
-	return SpriteAtlas.height_m(u.sprite) * float(fr["h"]) / float(SpriteAtlas.frame(u.sprite, "", 0)["h"])
+	return float(fr["h"]) * float(_metre[u.sprite])
 
 
 ## Mètres par pixel de son image.
 func _px(u: Unit) -> float:
-	return SpriteAtlas.height_m(u.sprite) * u.scale / float(SpriteAtlas.frame(u.sprite, "", 0)["h"])
+	_all(u)
+	return float(_metre[u.sprite]) * u.scale
 
 
 func _lp(u: Unit) -> Vector2:
@@ -316,8 +377,20 @@ func update(delta: float) -> void:
 		var p := _soul_at(o, float(o["age"]) / Undead.MEND_FLY)
 		for j in range(2):
 			arena.feel._spark(Vector2(p.x, -p.z) + Vector2(_r(-0.08, 0.08), 0.0), p.y, Vector3(_r(-0.4, 0.4), _r(0.1, 0.7), 0.0), SOUL, _r(0.07, 0.13), 0.4, 0.0, 1.0)
+	_turnstile += 1
+	if _face.size() > arena.sim.allies.size() * 2 + 16:
+		var here: Dictionary = {}
+		for a in arena.sim.allies:
+			if _face.has(a.id):
+				here[a.id] = _face[a.id]
+		_face = here
 	for a in arena.sim.allies:
-		if a.brain == "" or not a.alive:
+		if not a.alive or not draws(a):
+			continue
+		if a.brain == "":
+			if (a.id + _turnstile) % 3 == 0:
+				_turn(a, delta * 3.0)
+				_blow(a)
 			continue
 		_turn(a, delta)
 		if a.wake_t > 0.0:
@@ -337,6 +410,38 @@ func update(delta: float) -> void:
 		if m.idle > 0.4:
 			m.queue_free()
 			_minis.erase(key)
+
+
+## Poids des coups et des pas de la troupe : poussière du Golem et du Colosse, sang de la Goule, âme du Spectre.
+func _blow(a: Unit) -> void:
+	var f: Dictionary = _face[a.id]
+	var hit := a.atk_cd > float(f["cd"]) + 0.05
+	f["cd"] = a.atk_cd
+	var heavy := a.sprite == "bone_golem" or a.sprite == "champion_bone"
+	if heavy and not a.engaged and a.speed_factor() > 0.0:
+		var foot := int(a.anim * float(SOLDIERS[a.sprite])) / 3
+		if int(_steps.get(a.id, -1)) != foot:
+			_steps[a.id] = foot
+			for i in range(2):
+				arena.feel._puff(a.pos + Vector2(_r(-0.25, 0.25), -0.05), 0.02, Vector3(_r(-0.6, 0.6), _r(0.2, 0.5), 0.0), _r(0.2, 0.32), 0.4, 0.0, 0.2, "physique", Color(0.72, 0.66, 0.62))
+	if not hit:
+		return
+	var d := a.aim.normalized()
+	var at := a.pos + d * (a.radius + 0.25)
+	match a.sprite:
+		"bone_golem", "champion_bone":
+			var soul := Color(0.5, 1.3, 2.2) if a.sprite == "bone_golem" else Color(2.2, 1.0, 0.35)
+			for i in range(6):
+				var o := Vector2.from_angle(TAU * float(i) / 6.0)
+				arena.feel._puff(at + o * 0.15, 0.02, Vector3(o.x, 0.3, -o.y) * 1.8, _r(0.26, 0.4), 0.38, 0.0, 0.1, "physique", Color(0.78, 0.72, 0.66))
+			for i in range(8):
+				arena.feel._spark(at, 0.12, Vector3(_r(-2.0, 2.0), _r(1.4, 3.6), _r(-0.6, 0.6)), soul if i % 2 else BONE[0], _r(0.06, 0.12), 0.42, -11.0, 0.3)
+		"ghoul":
+			for i in range(3):
+				arena.feel._spark(at, 0.4, Vector3(_r(-1.4, 1.4), _r(0.6, 2.2), 0.0), GORE[i], _r(0.05, 0.1), 0.35, -11.0, 0.4)
+		"wraith":
+			for i in range(5):
+				arena.feel._spark(a.pos + d * 0.3, 0.6, Vector3(d.x, 0.0, -d.y) * _r(2.0, 5.0) + Vector3(_r(-0.5, 0.5), _r(-0.2, 0.5), 0.0), Color(1.5, 0.9, 2.3), _r(0.06, 0.12), 0.32, 0.0, 0.8)
 
 
 # ================================================================ évènements

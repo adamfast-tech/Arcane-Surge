@@ -19,17 +19,17 @@ const PUFF_PAL := {"sang": ["2a0610", "7a1224", "d8323e", "ffa090"]}
 ## Hauteur en jeu (mètres) : un sprite remplacé, quelle que soit sa résolution, garde cette taille.
 const HEIGHT_M := {
 	"mage": 1.5, "brann": 1.25, "sylwen": 1.45, "krag": 1.55, "berserker": 0.74, "nyx": 1.05,
-	"familiar": 0.64, "knight": 0.75, "archer": 0.75, "skeleton": 0.7, "golem": 1.0, "fusion": 0.66,
+	"familiar": 0.64, "knight": 0.75, "archer": 0.75, "skeleton": 0.88, "golem": 1.0, "fusion": 0.66,
 	"mushroom": 0.58, "rabbit": 0.62, "bear": 0.9, "pixie": 0.52, "turtle": 0.58, "wisp": 0.7, "dryad": 1.05,
 	"cross": 0.29, "px": 1.0,
 	"stag": 1.7, "sylvarche": 3.6, "flower": 0.6, "lantern": 1.25, "orb": 0.3,
 	"pillard": 0.62, "slinger": 0.6, "wolf_rider": 0.78, "ogre": 1.05, "clan_guard": 0.72, "storm_shaman": 0.85, "bonesetter": 0.8, "varg": 1.45, "gharok": 2.7, "war_banner": 1.6, "storm_totem": 1.2, "caravan": 1.3, "pylon": 1.6,
-	"champion_ranger": 1.6, "champion_blademaster": 1.55, "champion_guardian": 1.6, "champion_bone": 1.7, "champion_paladin": 1.6, "champion_warlord": 1.75, "duelist": 0.72,
+	"champion_ranger": 1.6, "champion_blademaster": 1.55, "champion_guardian": 1.6, "champion_bone": 2.2, "champion_paladin": 1.6, "champion_warlord": 1.75, "duelist": 0.72,
 	"bog_zombie": 0.72, "plague_rat": 0.42, "slime_abomination": 1.0, "spitting_toad": 0.5, "shield_skeleton": 0.74, "renegade_adept": 0.82, "mist_witch": 0.86, "croc_lich": 1.4, "hydra": 2.9, "hydra_head": 1.2, "barge": 1.2,
 	"blade_dancer": 0.72, "ronin": 1.2, "sword_guard": 1.05, "blade_master_ghost": 1.45, "flying_sword": 0.5,
 	"raider": 0.62, "war_wolf": 0.55, "giant": 1.3, "war_totem": 1.2, "war_chief": 1.45, "blood_titan": 1.6, "spirit_bear": 1.0,
 	"squire": 0.72, "crossbowman": 0.6, "cavalier": 0.8, "holy_paladin": 1.5, "fallen_king": 1.7,
-	"skeleton_archer": 0.91, "ghoul": 0.72, "wraith": 0.86, "bone_golem": 1.1, "death_knight": 2.45, "lich": 2.0, "abomination": 2.2, "bone_arrow": 0.8, "soul_bolt": 0.5, "tongue": 0.3, "tongue_tip": 0.4,
+	"skeleton_archer": 0.91, "ghoul": 0.8, "wraith": 0.95, "bone_golem": 1.6, "death_knight": 2.45, "lich": 2.0, "abomination": 2.2, "bone_arrow": 0.8, "soul_bolt": 0.5, "tongue": 0.3, "tongue_tip": 0.4,
 	"holy_wisp": 0.55, "cherub": 0.55, "seraph": 1.0, "archangel": 1.6, "crystal_guardian": 1.1,
 	"beast_wolf": 0.55, "beast_alpha": 0.8, "beast_bear": 0.95, "beast_void": 1.15, "beast_stag": 1.3, "beast_falcon": 0.42, "baliste": 0.85,
 	"ice_goblin": 0.6, "white_wolf": 0.55, "yeti": 1.1, "stalactite_kobold": 0.55, "ice_golem": 0.85, "blizzard_elemental": 0.9, "aurora_spirit": 0.9, "ancient_sentinel": 1.2, "rune_sentinel": 1.6, "rune_colossus": 3.2, "body_rune": 0.7, "rune_cart": 1.1,
@@ -46,7 +46,7 @@ const DRAWN := ["luciole", "bouffee"]
 ## Bloc de roche en fusion (météore), dessiné par le code.
 const ROCKS := ["roche"]
 ## Sprites dont les lettres o/d/m/l prennent les couleurs de l'élément.
-const RECOLOR := ["familiar", "knight", "archer", "golem", "fusion", "berserker", "champion_ranger", "champion_blademaster", "champion_guardian", "champion_bone", "champion_paladin", "champion_warlord", "duelist", "body_rune"]
+const RECOLOR := ["familiar", "knight", "archer", "golem", "fusion", "berserker", "champion_ranger", "champion_blademaster", "champion_guardian", "champion_paladin", "champion_warlord", "duelist", "body_rune"]
 
 const DEFS := {
 	"familiar": {"pal": {"w": "ffffff"}, "frames": [[
@@ -132,33 +132,6 @@ const DEFS := {
 		"..odmdo..y",
 		"..oo..oo..",
 		".oko..oko.",
-		".oo....oo.",
-	]]},
-	"skeleton": {"pal": {"o": "3a3448", "b": "e8e4d8", "p": "b07cff"}, "frames": [[
-		"...oooo...",
-		"..obbbbo..",
-		"..obbbbo..",
-		"...obbo...",
-		"..oobboo..",
-		".obobbobo.",
-		".o.obbo.o.",
-		"...obbo...",
-		"..oboobo..",
-		"..ob..bo..",
-		"..ob..bo..",
-		"..oo..oo..",
-	], [
-		"...oooo...",
-		"..obbbbo..",
-		"..obbbbo..",
-		"...obbo...",
-		"..oobboo..",
-		".obobbobo.",
-		".o.obbo.o.",
-		"...obbo...",
-		"..oboobo..",
-		".ob....bo.",
-		".ob....bo.",
 		".oo....oo.",
 	]]},
 	"golem": {"pal": {"o": "1a1528", "S": "5a5670", "s": "8a86a0"}, "frames": [[
@@ -1657,45 +1630,6 @@ const DEFS := {
 		"..okko......okko..",
 		"..oooo......oooo..",
 	]]},
-	"champion_bone": {"pal": {"b": "d8d4c8", "B": "f4f0e8"}, "frames": [[
-		".......oooooo.......",
-		"......obbbbbbo......",
-		".....obbBBBBbbo.....",
-		".....obbbbbbbbo.....",
-		"......obbbbbbo......",
-		"...oooobobbobooooo..",
-		"..obbbbbbbbbbbbbbo..",
-		".obbobbbobbobbbobbo.",
-		".obo.obbbbbbbbo.obo.",
-		".obo.obobbbbobo.obo.",
-		".obo.obbbbbbbbo.obo.",
-		".obo.obobbbbobo.obo.",
-		"..o..obbbbbbbbo..o..",
-		"......obbmmbbo......",
-		"......obo..obo......",
-		".....obbo..obbo.....",
-		".....obbo..obbo.....",
-		".....oooo..oooo.....",
-	], [
-		".......oooooo.......",
-		"......obbbbbbo......",
-		".....obbBBBBbbo.....",
-		".....obbbbbbbbo.....",
-		"......obbbbbbo......",
-		"...oooobobbobooooo..",
-		"..obbbbbbbbbbbbbbo..",
-		".obbobbbobbobbbobbo.",
-		".obo.obbbbbbbbo.obo.",
-		".obo.obobbbbobo.obo.",
-		".obo.obbbbbbbbo.obo.",
-		".obo.obobbbbobo.obo.",
-		"..o..obbbbbbbbo..o..",
-		"......obbmmbbo......",
-		"......obo..obo......",
-		"....obbo....obbo....",
-		"....obbo....obbo....",
-		"....oooo....oooo....",
-	]]},
 	"champion_paladin": {"pal": {"S": "8a90a0", "s": "c8d0e0", "b": "d8b048"}, "frames": [[
 		"......oooooo......",
 		".....oSSSSSSo.....",
@@ -1919,15 +1853,17 @@ const DEFS := {
 	"crystal_guardian": {"base": "golem", "pal": {"o": "1a2a3a", "d": "6ab0d8", "m": "b0e8ff", "l": "ffffff", "S": "8ac8e8", "s": "d8f6ff"}},
 	# Grimoire du Nécromancien : morts-vivants.
 	# « sheet » : planche d'images de cette largeur (assets/sprites/undead, tools/undead), toutes à la même échelle.
+	"skeleton": {"sheet": 64, "rows": 8},
 	"skeleton_archer": {"sheet": 60, "rows": 8},
 	"bone_arrow": {"pal": {"g": "a8ffc8", "G": "3cd07c", "b": "f4f0d4", "B": "a89c80"}, "frames": [["..g..", "..g..", ".gGg.", ".GgG.", "gG.Gg", "..b..", "..B..", "..b..", "..B..", "..b..", "..B..", "..b..", "G.B.G", "GGbGG", ".GBG.", "G.b.G", "GG.GG"]]},
 	"soul_bolt": {"pal": {"o": "0c5a34", "g": "2ad07a", "G": "8cffb8", "w": "f0fff4", "k": "06281a"}, "frames": [["..oooo..", ".ogGGgo.", "ogGwwGgo", "oGkwwkGo", "oGkwwkGo", "ogGkkGgo", ".ogGGgo.", ".ogggGo.", "..oggo..", "..og.o..", "...o...."],
 		["..oooo..", ".ogGGgo.", "ogGwwGgo", "oGkwwkGo", "oGkwwkGo", "ogGkkGgo", ".ogGGgo.", ".oGggo..", "..oggo..", "..o.go..", "....o..."]]},
 	"tongue": {"pal": {"o": "5a0c28", "d": "a01848", "m": "d83c70", "l": "ff94b4"}, "frames": [["..ooo..", ".ommmo.", "omllmmo", "omlmmdo", "ommmddo", ".omddo.", "..ooo.."]]},
 	"tongue_tip": {"pal": {"o": "5a0c28", "d": "a01848", "m": "e0487c", "l": "ffb0c8", "k": "3a0418"}, "frames": [["..ooooo..", ".omllmmo.", "omlmmmmdo", "omlkmkmdo", "ommmmmmdo", "omkmkmkdo", "ommmmmddo", ".omdddoo.", "..ooooo.."]]},
-	"ghoul": {"base": "bog_zombie", "pal": {"o": "141018", "s": "7a6a8a", "S": "9a8aaa", "e": "ff3a5a", "m": "3a2a3a", "r": "4a3a5a", "b": "5a4a3a", "g": "2a2a30"}},
-	"wraith": {"base": "mist_witch", "pal": {"o": "100a18", "h": "2a1a3a", "s": "8e62e0", "e": "e8d0ff", "f": "5a3a8a", "F": "8e62e0", "L": "c8b0ff"}},
-	"bone_golem": {"base": "golem", "pal": {"o": "2a2430", "d": "a89c80", "m": "d8d4c8", "l": "ffffff", "S": "8a8678", "s": "e8e4d8"}},
+	"ghoul": {"sheet": 68, "rows": 8},
+	"wraith": {"sheet": 72, "rows": 8},
+	"bone_golem": {"sheet": 108, "rows": 8},
+	"champion_bone": {"sheet": 132, "rows": 8},
 	"death_knight": {"sheet": 124, "rows": 5},
 	"lich": {"sheet": 92, "rows": 8},
 	"abomination": {"sheet": 124, "rows": 8},
@@ -2937,24 +2873,28 @@ static func _build() -> void:
 		else:
 			for img in _images_for(str(name), ""):
 				entries.append([str(name), img])
-	# Rangement en étagères.
-	var atlas_w := 512
+	# Rangement en étagères, les plus hautes images d'abord : presque pas de vide entre elles.
+	var atlas_w := 1024
+	var order := range(entries.size())
+	order.sort_custom(func(a: int, b: int) -> bool:
+		var ha := (entries[a][1] as Image).get_height()
+		var hb := (entries[b][1] as Image).get_height()
+		return ha > hb if ha != hb else a < b)
 	var x := 1
 	var y := 1
 	var shelf_h := 0
 	var places: Array = []
-	for e in entries:
-		var img: Image = e[1]
+	places.resize(entries.size())
+	for i: int in order:
+		var img: Image = entries[i][1]
 		if x + img.get_width() + 1 > atlas_w:
 			x = 1
 			y += shelf_h + 1
 			shelf_h = 0
-		places.append(Vector2i(x, y))
+		places[i] = Vector2i(x, y)
 		x += img.get_width() + 1
 		shelf_h = maxi(shelf_h, img.get_height())
-	var atlas_h := 1
-	while atlas_h < y + shelf_h + 2:
-		atlas_h *= 2
+	var atlas_h := ceili(float(y + shelf_h + 2) / 64.0) * 64
 	var atlas := Image.create_empty(atlas_w, atlas_h, false, Image.FORMAT_RGBA8)
 	atlas.fill(Color(0, 0, 0, 0))
 	_frames.clear()

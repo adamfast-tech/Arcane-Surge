@@ -907,8 +907,10 @@ func _die(u: Unit, dir: Vector2, w: float) -> void:
 		return # avalé par l'Abomination
 	if _corpses.size() >= MAX_CORPSES:
 		_corpses.remove_at(0)
-	var fr := SpriteAtlas.frame(u.sprite, u.element, 0)
+	var fr := arena.undead.frame(u) if arena.undead.draws(u) else SpriteAtlas.frame(u.sprite, u.element, 0)
 	var h := SpriteAtlas.height_m(u.sprite) * u.scale
+	if arena.undead.draws(u):
+		h = arena.undead.height(u, fr) * u.scale
 	var st := u.last_elem if ELEM_COL.has(u.last_elem) else "physique"
 	if st == "ombre" and _t - _blood_t < 0.35:
 		st = "sang" # tué par un sort de sang : il tombe et saigne

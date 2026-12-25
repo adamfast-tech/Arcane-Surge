@@ -1,4 +1,4 @@
-"""python3 build.py [chevalier liche archer abomination] : rend les planches dans assets/sprites/undead.
+"""python3 build.py [chevalier liche archer abomination squelette goule spectre golem colosse] : rend les planches dans assets/sprites/undead.
 Une ligne par angle (YAWS), une colonne par pose ; CELLS dit quelles poses servent sous chaque angle, le reste est vide."""
 import importlib
 import os
@@ -9,7 +9,8 @@ from sdf import save_sheet
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "..", "assets", "sprites", "undead")
-SHEETS = {"chevalier": ("knight", "death_knight"), "liche": ("lich", "lich"), "archer": ("archer", "skeleton_archer"), "abomination": ("maw", "abomination")}
+SHEETS = {"chevalier": ("knight", "death_knight"), "liche": ("lich", "lich"), "archer": ("archer", "skeleton_archer"), "abomination": ("maw", "abomination"),
+          "squelette": ("skeleton", "skeleton"), "goule": ("ghoul", "ghoul"), "spectre": ("wraith", "wraith"), "golem": ("golem", "bone_golem"), "colosse": ("colossus", "champion_bone")}
 
 
 def one(a):

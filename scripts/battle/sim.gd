@@ -1686,6 +1686,8 @@ func _resolve_contacts() -> void:
 		best.engaged = true
 		var a_can := a.atk_cd <= 0.0
 		var e_can := best.atk_cd <= 0.0
+		if a.brain == "":
+			a.aim = best.pos - a.pos
 		if a_can and a.brain == "": # les autres frappent à leur manière (Undead)
 			a.atk_cd = a.atk_interval
 			_hit(a, best)
@@ -1703,7 +1705,8 @@ func _ranged_attacks() -> void:
 			t = boss if boss != null and boss.alive and boss.pos.distance_to(a.pos) <= a.attack_range + boss.radius else null
 		if t != null:
 			a.atk_cd = a.atk_interval
-			_event({"t": "beam", "a": a.pos, "b": t.pos, "color": "C8F5A0", "dur": 0.08})
+			a.aim = t.pos - a.pos
+			_event({"t": "beam", "a": a.pos, "b": t.pos, "color": "C79BFF" if a.kind == "wraith" else "C8F5A0", "dur": 0.08})
 			_hit(a, t)
 	for e in enemies:
 		if not e.alive or e.attack_range <= 0.0 or e.engaged or e.atk_cd > 0.0 or e.held_t > 0.0:
