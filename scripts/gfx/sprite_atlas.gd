@@ -14,6 +14,8 @@ const ELEM := {
 	"lumiere": ["4a3a10", "b89a3a", "f5e7a0", "fffbe8"],
 	"ombre": ["1a1035", "3b2a6b", "8e62e0", "d0b0ff"],
 }
+## Palettes de volutes sans élément (BattleFeel) : le sang.
+const PUFF_PAL := {"sang": ["2a0610", "7a1224", "d8323e", "ffa090"]}
 ## Hauteur en jeu (mètres) : un sprite remplacé, quelle que soit sa résolution, garde cette taille.
 const HEIGHT_M := {
 	"mage": 1.5, "brann": 1.25, "sylwen": 1.45, "krag": 1.55, "berserker": 0.74, "nyx": 1.05,
@@ -2870,7 +2872,7 @@ static func frame(name: String, element: String = "", index: int = 0) -> Diction
 		_build()
 	var key := name
 	if _recolor(name):
-		key = name + "@" + (element if ELEM.has(element) else "physique")
+		key = name + "@" + (element if ELEM.has(element) or (name == "bouffee" and PUFF_PAL.has(element)) else "physique")
 	var arr: Array = _frames.get(key, _frames.get("familiar@physique"))
 	return arr[index % arr.size()]
 
@@ -2922,7 +2924,7 @@ static func _build() -> void:
 		entries.append(["player", img])
 	for name in DEFS.keys() + SHOTS + DRAWN + ROCKS:
 		if _recolor(str(name)):
-			for el in ELEM.keys():
+			for el in ELEM.keys() + (PUFF_PAL.keys() if str(name) == "bouffee" else []):
 				var imgs := _images_for(str(name), str(el))
 				for i in range(imgs.size()):
 					entries.append([str(name) + "@" + str(el), imgs[i]])
@@ -2970,7 +2972,7 @@ static func _gen_puff(element: String, i: int) -> Image:
 	var n := 22
 	var img := Image.create_empty(n, n, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
-	var ec: Array = ELEM[element]
+	var ec: Array = ELEM[element] if ELEM.has(element) else PUFF_PAL[element]
 	var ramp: Array[Color] = [Color.WHITE, Color(str(ec[3])).lightened(0.45), Color(str(ec[3])), Color(str(ec[2])),
 		Color(str(ec[2])).lerp(Color(str(ec[1])), 0.55), Color(str(ec[1])), Color(str(ec[0])).lerp(Color("241e2a"), 0.45), Color("241e2a").lerp(Color(str(ec[0])), 0.25)]
 	if element == "feu":
@@ -3064,7 +3066,7 @@ static func _images_for(name: String, element: String) -> Array[Image]:
 		return _gen_shot(name, element if ELEM.has(element) else "physique")
 	if name == "bouffee":
 		for i in range(PUFF_N):
-			out.append(_gen_puff(element if ELEM.has(element) else "physique", i))
+			out.append(_gen_puff(element if ELEM.has(element) or PUFF_PAL.has(element) else "physique", i))
 		return out
 	if name == "roche":
 		return [_gen_rock()]

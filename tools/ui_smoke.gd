@@ -211,6 +211,9 @@ func _feel_ok() -> bool:
 	for id in BattleFeel.SIGNED:
 		if not GameData.spells().has(id):
 			errs.append("sort inconnu %s" % id)
+	for id in ["nuee_mouches", "grande_peste", "fin_des_temps", "abime", "neant_absolu", "festin_sang"]:
+		if not GameData.spells().has(id):
+			errs.append("sort inconnu %s" % id)
 	var lv0 := Profile.feel_level()
 	Profile.set_feel_level(1)
 	if Profile.feel_level() != 1:

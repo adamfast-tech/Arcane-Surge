@@ -10,6 +10,7 @@ extends RefCounted
 var fx: SpellFx
 var _rng := RandomNumberGenerator.new()
 var _links: Array[Dictionary] = [] ## Constellation : points d'impact récents reliés par des traits
+var necro: NecroSig ## sorts du Nécromancien animés sur mesure
 var recipe: SpellRecipe ## animations des grimoires de classe, décrites dans spells.json (« vfx »)
 
 
@@ -17,11 +18,14 @@ func _init(owner: SpellFx) -> void:
 	fx = owner
 	_rng.seed = 9137
 	recipe = SpellRecipe.new(self)
+	necro = NecroSig.new(self)
 
 
 func play(e: Dictionary) -> bool:
 	var sid := str(e.get("sid", ""))
 	var m := "s_" + sid
+	if necro.has_method(m):
+		return bool(necro.call(m, str(e["t"]), e))
 	if not has_method(m):
 		var sp: Dictionary = GameData.spells().get(sid, {})
 		if sp.has("vfx"):
@@ -212,6 +216,8 @@ func ring3(lines: Array, c: Vector2, r: float, col: Color, h: float) -> void:
 
 func animate(f: Dictionary, age: float, k: float, node: Node3D) -> void:
 	match str(f["kind"]):
+		"ground_art":
+			(f["mat"] as ShaderMaterial).set_shader_parameter("t", age)
 		"plant":
 			SpellRecipe.animate_plant(node, age, float(f["dur"]))
 		"snap":

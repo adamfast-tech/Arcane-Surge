@@ -17,7 +17,7 @@ const GESTURES := {"slash": "slash", "crescent": "slash", "sweep": "slash", "str
 	"pillar": "rise", "pillars": "rise", "rise": "rise", "rays": "star", "glyph": "star", "hglyph": "star", "cracks": "fountain", "dust": "fountain", "fling": "fountain", "tide": "fan"}
 const HOLD_MIN := 0.45 ## poids à partir duquel un coup arrête l'image
 const RANK_W := {"novice": 0.15, "intermediaire": 0.3, "apprenti": 0.4, "mage": 0.5, "maitre": 0.7, "archimage": 0.85, "interdit": 1.0}
-const ELEM_COL := {"feu": Color(1.9, 0.85, 0.3), "givre": Color(0.8, 1.35, 1.9), "foudre": Color(1.9, 1.8, 0.8), "nature": Color(0.8, 1.6, 0.6),
+const ELEM_COL := {"sang": Color(1.7, 0.2, 0.28), "feu": Color(1.9, 0.85, 0.3), "givre": Color(0.8, 1.35, 1.9), "foudre": Color(1.9, 1.8, 0.8), "nature": Color(0.8, 1.6, 0.6),
 	"ombre": Color(1.1, 0.6, 1.8), "lumiere": Color(1.9, 1.75, 1.1), "arcane": Color(1.3, 0.85, 1.9), "terre": Color(1.3, 1.0, 0.7), "physique": Color(1.4, 1.3, 1.2)}
 const MAX_DEBRIS := 240
 const MAX_CORPSES := 40
@@ -49,6 +49,7 @@ var _ratio := 1.0 ## ralenti en vigueur au début de cette image (delta en dépe
 var _base_scale := 1.0
 var _dim := 0.0
 var _dim_to := 0.0
+var _blood_t := -9.0 ## dernier coup d'un sort de sang
 var _boost := 0.0
 var _sil := 0.0
 var _lit := false ## la lumière de l'arène est modifiée (valeurs d'origine gardées ci-dessous)
@@ -154,6 +155,8 @@ func before(e: Dictionary) -> bool:
 	var t := str(e["t"])
 	# Pluies d'impacts : chacun est plus léger que le sort entier.
 	var part := 0.5 if type == "barrage" or t == "explosion" and type == "quake" else 1.0
+	if _palette(elem, col) == "sang" and t in ["explosion", "column", "lightning", "ring", "wave", "ground"]:
+		_blood_t = _t
 	e["weight"] = w # « w » est déjà la largeur des colonnes et des rayons
 	match t:
 		"flash", "shake":
@@ -202,7 +205,7 @@ func before(e: Dictionary) -> bool:
 			if type == "harvest":
 				# L'invocation sacrifiée se défait : une volute, une âme qui s'arrache.
 				for i in range(3):
-					_puff(e["pos"], 0.1, Vector3(_rng.randf_range(-0.8, 0.8), _rng.randf_range(0.6, 2.2), 0.0), _rng.randf_range(0.5, 0.8), 0.5, 0.05 * float(i), 0.0, "ombre", Color.WHITE.lerp(_bright(col), 0.45))
+					_puff(e["pos"], 0.1, Vector3(_rng.randf_range(-0.8, 0.8), _rng.randf_range(0.6, 2.2), 0.0), _rng.randf_range(0.5, 0.8), 0.5, 0.05 * float(i), 0.0, _palette("ombre", col), Color.WHITE.lerp(_bright(col), 0.45))
 			for i in range(4 + int(4.0 * w)):
 				var a := _rng.randf() * TAU
 				_spark(e["pos"], 0.05, Vector3(cos(a), 0.0, sin(a)) * _rng.randf_range(0.4, 1.6) + Vector3(0.0, _rng.randf_range(1.8, 4.2), 0.0), _bright(col) if i % 2 == 0 else Color(0.34, 0.28, 0.28),
@@ -311,7 +314,7 @@ func _launch(e: Dictionary, t: String, type: String, elem: String, col: Color, w
 		if not _cast.is_empty() and not bool(_cast["done"]):
 			e["hold"] = minf(float(_cast["dur"]), float(e["dur"]) * 0.4)
 		e["tip"] = arena.staff_tip()
-		e["puffs"] = trail.bind(_palette(elem))
+		e["puffs"] = trail.bind(_palette(elem, col))
 	if t != "meteor" and (type == "barrage" or w < 0.4):
 		return
 	_omens.append({"e": e, "pos": to, "r": float(e["r"]), "t": 0.0, "dur": float(e["dur"]), "col": col, "w": w, "acc": 0.0, "rock": t == "meteor" and elem == "feu", "puff": 0.0, "shards": 5 if w >= 0.7 else 0})
@@ -320,7 +323,14 @@ func _launch(e: Dictionary, t: String, type: String, elem: String, col: Color, w
 
 
 ## Palette des volutes : l'atlas en a une par élément, l'arcane emprunte celle de l'ombre.
-static func _palette(elem: String) -> String:
+## Couleur vive des éclats : celle de l'élément, rouge pour les sorts de sang.
+static func _hot(elem: String, col: Color) -> Color:
+	return ELEM_COL["sang"] if _palette(elem, col) == "sang" else ELEM_COL.get(elem, Color.WHITE)
+
+
+static func _palette(elem: String, col: Color) -> String:
+	if elem in ["ombre", "physique"] and col.r > 0.55 and maxf(col.g, col.b) < col.r * 0.5:
+		return "sang"
 	return elem if SpriteAtlas.ELEM.has(elem) else ("ombre" if elem == "arcane" else "physique")
 
 
@@ -423,8 +433,8 @@ func _impact(pos: Vector2, r: float, col: Color, w: float, elem: String, how: Ar
 		_blast(pos, r, w, "feu", col)
 	else:
 		# Volutes de l'élément, teintées par le sort, dans la forme de son geste.
-		var pal := _palette(elem)
-		var tint := Color(1.15, 1.0, 0.8) if signed else (Color(1.15, 1.0, 0.8).lerp(_bright(col), 0.35) if pal == "physique" else Color.WHITE.lerp(_bright(col), 0.4))
+		var pal := _palette(elem, col)
+		var tint := Color.WHITE if pal == "sang" else Color(1.15, 1.0, 0.8) if signed else (Color(1.15, 1.0, 0.8).lerp(_bright(col), 0.35) if pal == "physique" else Color.WHITE.lerp(_bright(col), 0.4))
 		var np := (8 if signed else 6) + int((12.0 if signed else 9.0) * w)
 		for i in range(np):
 			var m := _throw(style, i, np, r, dir, int(how[1]))
@@ -434,7 +444,7 @@ func _impact(pos: Vector2, r: float, col: Color, w: float, elem: String, how: Ar
 	for i in range(n):
 		var m := _throw(style, i, n, r, dir, int(how[1]))
 		_spark(pos + (m[0] as Vector2) * 0.8, 0.08, (m[1] as Vector3) * 0.95, Color(0.5, 0.45, 0.42), _rng.randf_range(0.1, 0.2), _rng.randf_range(0.35, 0.6), 0.0, 5.0, float(m[2]))
-	var hot: Color = ELEM_COL.get(elem, Color.WHITE)
+	var hot := _hot(elem, col)
 	if elem == "physique":
 		hot = Color(1.25, 1.18, 1.0)
 	for i in range(10 + int(26.0 * w)):
@@ -488,9 +498,9 @@ func _lane(e: Dictionary, col: Color, w: float, elem: String, mine: bool) -> voi
 	if mine:
 		_want_hold = maxf(_want_hold, w)
 		_hold_gap = 1.0
-	var pal := _palette(elem)
-	var tint := Color.WHITE.lerp(_bright(col), 0.4)
-	var hot := (ELEM_COL[elem] as Color).lerp(_bright(col), 0.5)
+	var pal := _palette(elem, col)
+	var tint := Color.WHITE.lerp(_bright(col), 0.4 if pal != "sang" else 0.0)
+	var hot := _hot(elem, col).lerp(_bright(col), 0.5)
 	var n := 12 + int(18.0 * w)
 	for i in range(n):
 		var k := float(i) / float(n)
@@ -506,7 +516,7 @@ func _lane(e: Dictionary, col: Color, w: float, elem: String, mine: bool) -> voi
 
 ## Ricochets : une gerbe à chaque cible, l'une après l'autre, et la lumière vacille.
 func _arcs(pts: Array, col: Color, w: float, elem: String, mine: bool) -> void:
-	var hot := (ELEM_COL[elem] as Color).lerp(_bright(col), 0.5)
+	var hot := _hot(elem, col).lerp(_bright(col), 0.5)
 	# L'arc lui-même : une ligne brisée, gaine colorée et cœur blanc, qui court de cible en cible.
 	var total := 0.1
 	for i in range(1, pts.size()):
@@ -598,7 +608,7 @@ func _implode(pos: Vector2, r: float, col: Color, w: float) -> void:
 	# Puis tout ce qui a été pris rejaillit.
 	for i in range(14 + int(8.0 * w)):
 		var d := Vector2.from_angle(TAU * (float(i) + _rng.randf() * 0.5) / (14.0 + 8.0 * w))
-		_puff(pos + d * 0.2, 0.05, Vector3(d.x, 0.0, -d.y) * r * _rng.randf_range(2.6, 4.2) + Vector3(0.0, _rng.randf_range(0.5, 2.5), 0.0), _rng.randf_range(0.6, 1.1), _rng.randf_range(0.45, 0.7), 0.42, 0.0, "ombre", Color.WHITE.lerp(_bright(col), 0.45))
+		_puff(pos + d * 0.2, 0.05, Vector3(d.x, 0.0, -d.y) * r * _rng.randf_range(2.6, 4.2) + Vector3(0.0, _rng.randf_range(0.5, 2.5), 0.0), _rng.randf_range(0.6, 1.1), _rng.randf_range(0.45, 0.7), 0.42, 0.0, _palette("ombre", col), Color.WHITE.lerp(_bright(col), 0.45))
 	_later.append({"t": 0.42, "trauma": 0.45 + 0.35 * w, "kick": w, "boost": 0.7 * w})
 
 
@@ -681,14 +691,14 @@ func _breathe(z: Dictionary) -> void:
 	var r := float(z["r"])
 	var d := Vector2.from_angle(_rng.randf() * TAU)
 	var p := (z["pos"] as Vector2) + d * r * sqrt(_rng.randf())
-	var col := (ELEM_COL[str(z["elem"])] as Color).lerp(_bright(z["col"]), 0.6)
+	var col := _hot(str(z["elem"]), z["col"]).lerp(_bright(z["col"]), 0.6)
 	var s := _rng.randf_range(0.05, 0.11)
 	if bool(z["pull"]):
 		var turn := d.orthogonal() * 1.1 - d * 1.2
 		_spark((z["pos"] as Vector2) + d * r, _rng.randf_range(0.05, 0.5), Vector3(turn.x, 0.15, -turn.y) * r, col, s, 0.75, 0.0, 0.0)
 		return
 	if bool(z.get("mist", false)) and _rng.randf() < 0.6:
-		_haze(z["pos"], r, z["col"], _palette(str(z["elem"])))
+		_haze(z["pos"], r, z["col"], _palette(str(z["elem"]), z["col"]))
 		return
 	match str(z["elem"]):
 		"feu":
@@ -891,6 +901,8 @@ func _die(u: Unit, dir: Vector2, w: float) -> void:
 	var fr := SpriteAtlas.frame(u.sprite, u.element, 0)
 	var h := SpriteAtlas.height_m(u.sprite) * u.scale
 	var st := u.last_elem if ELEM_COL.has(u.last_elem) else "physique"
+	if st == "ombre" and _t - _blood_t < 0.35:
+		st = "sang" # tué par un sort de sang : il tombe et saigne
 	var big := clampf(0.75 / maxf(0.3, h), 0.35, 1.3)
 	var v := Vector3(dir.x, 0.0, -dir.y) * (0.4 + 4.6 * w) * big + Vector3(0.0, (0.8 + 6.0 * w) * big, 0.0)
 	var life := 0.5 + 0.3 * _rng.randf()
@@ -984,6 +996,7 @@ func update(delta: float) -> void:
 			_beats.remove_at(i)
 	_update_corpses(delta)
 	_update_debris(delta)
+	arena.spell_fx().sig.necro.update(delta)
 
 
 func _update_camera(real: float) -> void:
@@ -1187,6 +1200,7 @@ func draw_sprites(mm: MultiMesh, n: int, cap: int) -> int:
 		if _rocky(o) and n < cap:
 			var s := lerpf(1.3, 2.7, clampf(float(o["t"]) / float(o["dur"]), 0.0, 1.0))
 			n = _put(mm, n, SpriteAtlas.frame("roche")["uv"], _rock_at(o) - arena.cam.global_transform.basis.y * s * 0.5, s, Color(1.25, 1.2, 1.2), int(_t * 14.0))
+	n = arena.spell_fx().sig.necro.draw(mm, n, cap)
 	if _debris.is_empty():
 		return n
 	var px: Rect2 = SpriteAtlas.frame("px")["uv"]

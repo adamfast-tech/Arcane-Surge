@@ -3,7 +3,8 @@
 > Code :
 > - `scripts/battle/battle_feel.gd` (`BattleFeel`), appelé par `arena_3d.gd` ;
 > - `BattleSim.spell_hits`, `spell_births` et `deaths` : coups des sorts, invocations et morts depuis la dernière image ;
-> - `SpriteAtlas` : `bouffee` (volutes, une palette par élément) et `roche` ;
+> - `scripts/battle/necro_sig.gd` (`NecroSig`) et `shaders/spell_ground.gdshader` : sorts du Nécromancien animés sur mesure ;
+> - `SpriteAtlas` : `bouffee` (volutes, une palette par élément, plus le rouge « sang ») et `roche` ;
 > - `shaders/billboard_atlas.gdshader` (rotation, dissolution), `shaders/foliage.gdshader` (souffle, pénombre).
 >
 > Les 449 sorts sont concernés. `BattleFeel.SIGNED` liste les quatre rendus validés tels quels (Boule de feu, Météore, Mâchoire du sépulcre, Ralliement des tombes) : leur souffle ne change pas.
@@ -54,6 +55,20 @@ Le ressenti s'ajoute à l'animation propre du sort (recette `vfx` ou fonction si
 | Givre | Figé, puis brisé en éclats. |
 | Ombre, Lumière | S'élève et s'effiloche. |
 | Physique | Projeté en tournoyant. |
+| Sang (couleur rouge, élément Ombre ou Physique) | Volutes et éclats rouges au lieu de violet ; le corps tombe et saigne. |
+
+## Nécromancien : sorts sur mesure
+
+Une méthode `s_<id>` de `NecroSig` remplace la recette `vfx` du sort ; les scènes qui durent ont une mise à jour `_u_<id>`. Rendu seul.
+
+| Sort | Scène |
+|---|---|
+| Nuée de mouches | 216 mouches forment un crâne géant qui ouvre la mâchoire, mord une proie, éclate en essaim, puis se reforme toutes les 2,7 s. |
+| Grande peste | Le sol pourrit ; neuf pustules gonflent, battent et crèvent l'une après l'autre. |
+| Fin des temps | Un cadran d'os s'inscrit dans la pourriture, ses aiguilles s'emballent ; le glas sonne de plus en plus vite, un crâne géant claque des dents à chaque coup. |
+| Abîme | Le sol s'ouvre sur un gouffre qui tournoie ; des mains s'agrippent au bord, un œil s'ouvre au fond et cherche. |
+| Néant absolu | Une sphère noire remonte la colonne, le monde se déchire derrière elle sur un vide étoilé, puis la faille claque. |
+| Festin de sang | Un calice d'os surgit devant la Barrière et déborde ; un jet de sang part vers chaque invocation, qui bondit. |
 
 ## Coût
 
