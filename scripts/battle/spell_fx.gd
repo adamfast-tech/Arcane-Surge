@@ -174,8 +174,8 @@ func _projectile(e: Dictionary) -> void:
 		# La boule éclaire le sol sur son passage.
 		var l := OmniLight3D.new()
 		l.light_color = col
-		l.omni_range = 4.0 + 5.0 * float(e["w"])
-		l.light_energy = 3.0 + 5.0 * float(e["w"])
+		l.omni_range = 4.0 + 5.0 * float(e["weight"])
+		l.light_energy = 3.0 + 5.0 * float(e["weight"])
 		spr.add_child(l)
 		_nodes.back()["light"] = l
 		if e.has("puffs"):

@@ -154,7 +154,7 @@ func before(e: Dictionary) -> bool:
 	var t := str(e["t"])
 	# Pluies d'impacts : chacun est plus léger que le sort entier.
 	var part := 0.5 if type == "barrage" or t == "explosion" and type == "quake" else 1.0
-	e["w"] = w
+	e["weight"] = w # « w » est déjà la largeur des colonnes et des rayons
 	match t:
 		"flash", "shake":
 			return true # réglés par le poids du sort
@@ -498,7 +498,8 @@ func _lane(e: Dictionary, col: Color, w: float, elem: String, mine: bool) -> voi
 		var p := Vector2(x + sd * half * 0.7, lerpf(y0 + 0.4, y1, k))
 		_spark(p, 0.1, Vector3(sd * _rng.randf_range(1.4, 4.0), _rng.randf_range(1.5, 4.5), -_rng.randf_range(0.5, 3.0)), hot, _rng.randf_range(0.07, 0.14), _rng.randf_range(0.4, 0.8), -12.0, 0.4, 0.16 * k)
 		if i % 2 == 0:
-			_puff(p, 0.0, Vector3(sd * _rng.randf_range(1.8, 4.2), _rng.randf_range(0.2, 1.2), -1.5), _rng.randf_range(0.4, 0.75) * (0.7 + 0.5 * w), _rng.randf_range(0.35, 0.6), 0.16 * k, 0.1, pal, tint)
+			sd = -1.0 if i % 4 == 0 else 1.0
+			_puff(Vector2(x + sd * half * 0.7, p.y), 0.0, Vector3(sd * _rng.randf_range(1.8, 4.2), _rng.randf_range(0.2, 1.2), -1.5), _rng.randf_range(0.4, 0.75) * (0.7 + 0.5 * w), _rng.randf_range(0.35, 0.6), 0.16 * k, 0.1, pal, tint)
 	if w >= 0.4 and mine:
 		Snd.sfx("terre_boom", -10.0 + 6.0 * w, 0.75, 0.2)
 

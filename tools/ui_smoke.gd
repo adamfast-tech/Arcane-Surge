@@ -223,6 +223,11 @@ func _feel_ok() -> bool:
 	ar.setup(sim, ThemeDB.fallback_font)
 	for k in range(200):
 		sim.step()
+	# Le poids du sort ne doit pas écraser la largeur d'une colonne.
+	var col_ev := {"t": "column", "sid": "neant_absolu", "x": 4.5, "w": 3.38, "y0": 1.0, "y1": 15.6, "color": "4A1A8A"}
+	ar.feel.before(col_ev)
+	if absf(float(col_ev["w"]) - 3.38) > 0.001:
+		errs.append("largeur de colonne %s" % col_ev["w"])
 	var big := sim.strongest_enemy()
 	var at: Vector2 = big.pos if big != null else Vector2(4.5, 8.0)
 	sim.ultimate_id = "meteore"
