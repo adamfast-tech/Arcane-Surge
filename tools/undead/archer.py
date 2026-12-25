@@ -93,3 +93,7 @@ def poses():
 
 def draw(p):
     return render(model(**p), MATS, W, H, base=BASE, yaw=p.get("yaw", YAW), tilt=TILT)
+
+
+YAWS = [22.5 + 45.0 * i for i in range(8)]
+CELLS = [list(range(7))] * 8

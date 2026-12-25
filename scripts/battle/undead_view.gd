@@ -10,11 +10,14 @@ const GORE := [Color(1.5, 0.12, 0.22), Color(0.8, 0.05, 0.14), Color(1.7, 0.45, 
 const BONE := [Color(1.15, 1.1, 0.9), Color(0.8, 0.74, 0.6)]
 const STANDING := 100.0 ## code de billboard_atlas.gdshader : profondeur d'un corps debout
 const MAW := 41.0 ## bord de la mâchoire du bas, en pixels du sprite
+const ROWS := {"chevalier": 5, "liche": 8, "archer": 8, "abomination": 8} ## angles dessinés : une ligne de la planche chacun
+const TURN := 0.05 ## secondes par cran quand il pivote
 
 var arena: Arena3D
 var held: Dictionary = {} ## proie -> [place, taille, cran de rotation]
 var _minis: Dictionary = {} ## numéro du sort miniature -> MiniFx
 var _steps: Dictionary = {}
+var _face: Dictionary = {} ## identifiant -> {row : angle affiché, t : attente avant le cran suivant, dir : là où il regarde}
 var _souls: Array[Dictionary] = [] ## âmes de la Liche en route vers la Barrière
 var _rng := RandomNumberGenerator.new()
 
@@ -73,19 +76,77 @@ func index(u: Unit) -> int:
 	return 0
 
 
-## Image, en miroir quand il vise vers la gauche.
+## Image de la pose du moment, sous l'angle où il est tourné.
 func frame(u: Unit) -> Dictionary:
-	var fr := SpriteAtlas.frame(u.sprite, "", index(u))
-	var left := false
-	match u.brain:
-		"archer":
-			left = u.aim.x < -0.05
-		"abomination":
-			left = u.act in ["lash", "reel", "chew", "suck"] and u.aim.x < u.pos.x - 0.05
-	if not left:
+	var row := _row(u)
+	var cols := SpriteAtlas.frame_count(u.sprite) / int(ROWS[u.brain])
+	var fr := SpriteAtlas.frame(u.sprite, "", row * cols + index(u))
+	if float(fr["w"]) > 2.0:
 		return fr
-	var uv: Rect2 = fr["uv"]
-	return {"uv": Rect2(uv.position.x + uv.size.x, uv.position.y, -uv.size.x, uv.size.y), "w": fr["w"], "h": fr["h"]}
+	# Pose absente sous cet angle, le temps de pivoter : gueule ouverte, ou garde.
+	var rest := (8 if u.act == "chew" else 0) if u.brain == "abomination" else (3 if row > 1 else 2 * row)
+	return SpriteAtlas.frame(u.sprite, "", row * cols + rest)
+
+
+func _row(u: Unit) -> int:
+	return int((_face[u.id] as Dictionary)["row"]) if _face.has(u.id) else 0
+
+
+## Vu de dos : ce qui sort de sa gueule passe derrière lui.
+func _back(u: Unit) -> bool:
+	return _row(u) in [3, 4]
+
+
+## Angle voulu, d'après ce qu'il fait. Lignes de 0 à 7 : un huitième de tour chacune, de la face vers la droite, le dos puis
+## la gauche. Le Chevalier n'a que face, profil, dos trois quarts droit, dos, dos trois quarts gauche.
+func _wanted(u: Unit, f: Dictionary) -> int:
+	var row := int(f["row"])
+	if u.brain == "chevalier":
+		if u.wake_t > 0.0:
+			return 1 if u.wake_t < 0.1 else 0
+		var x := u.aim.x if u.act == "swing" else (u.pos.x - u.prev_pos.x) * 8.0
+		if absf(x) > 0.12:
+			return 2 if x > 0.0 else 4
+		return row if row in [2, 4] else 2
+	if u.wake_t > 0.0:
+		return 0
+	match u.act:
+		"chant", "lash", "reel", "suck":
+			if u.aim.distance_to(u.pos) > 0.5:
+				f["dir"] = u.aim - u.pos
+		"bolt", "draw":
+			f["dir"] = u.aim
+		"chew", "gulp":
+			return 1 if row < 4 else 6
+		_:
+			if u.brain == "abomination":
+				# En marche : toujours de dos trois quarts, du côté où elle va.
+				var x := u.pos.x - u.prev_pos.x
+				return (3 if x > 0.0 else 4) if absf(x) > 0.004 else (3 if row < 4 else 4)
+	var d: Vector2 = f["dir"]
+	var a := fposmod(rad_to_deg(atan2(d.x, -d.y)), 360.0)
+	# Il ne change d'angle que si l'actuel est franchement faux : pas de tremblement entre deux.
+	if absf(wrapf(a - 22.5 - 45.0 * float(row), -180.0, 180.0)) < 31.0 and not (u.brain == "abomination" and row in [3, 4]):
+		return row
+	row = int(a / 45.0) % 8
+	# L'Abomination ne tourne jamais tout à fait le dos quand elle chasse : on voit sa langue jaillir.
+	return clampi(row, 1, 2) if u.brain == "abomination" and row < 4 else (clampi(row, 5, 6) if u.brain == "abomination" else row)
+
+
+func _turn(u: Unit, delta: float) -> void:
+	if not _face.has(u.id):
+		_face[u.id] = {"row": 0, "t": 0.0, "dir": Vector2(0.0, 1.0)}
+	var f: Dictionary = _face[u.id]
+	f["t"] = float(f["t"]) - delta
+	var row := int(f["row"])
+	var to := _wanted(u, f)
+	if to == row or float(f["t"]) > 0.0:
+		return
+	f["t"] = TURN
+	if u.brain == "chevalier":
+		f["row"] = row + signi(to - row)
+	else:
+		f["row"] = posmod(row + (1 if posmod(to - row, 8) <= 4 else -1), 8)
 
 
 ## Hauteur de l'image du moment : toutes ont la même échelle que la première.
@@ -132,7 +193,7 @@ func begin() -> void:
 			held[p.id] = [mouth - up * (0.1 + 0.07 * float(a.act_n) + (0.2 if ph > 0.62 else 0.0)) + arena.cam.global_transform.basis.x * 0.05 * sin(a.act_t * 40.0), big * (0.92 - 0.06 * float(a.act_n)), int(sin(a.act_t * 23.0) * 4.0)]
 		var h: Array = held[p.id]
 		# Gueule fermée : la proie est derrière les crocs.
-		var shut := a.act == "chew" and fmod(a.act_t, Undead.BITE_EVERY) > Undead.BITE_EVERY * 0.62
+		var shut := _back(a) or (a.act == "chew" and fmod(a.act_t, Undead.BITE_EVERY) > Undead.BITE_EVERY * 0.62)
 		var k := _ahead(h[0], ap, -0.3 if shut else 0.1)
 		h[0] = _toward(h[0], k)
 		h[1] = float(h[1]) * k
@@ -194,7 +255,7 @@ func _soul_at(o: Dictionary, k: float) -> Vector3:
 	return a.lerp(b, e) + Vector3(sin(k * PI) * float(o["side"]), sin(k * PI) * 0.9, 0.0)
 
 
-## Langue : chapelet de chair qui sort de la gorge, fouette et se tend ; la mâchoire du bas repasse devant.
+## Langue : chapelet de chair qui sort de la gorge, fouette et se tend ; de face, la mâchoire du bas repasse devant.
 func _tongue(mm: MultiMesh, n: int, cap: int, a: Unit, light: float) -> int:
 	var cam := arena.cam.global_transform.basis
 	var px := _px(a)
@@ -207,6 +268,7 @@ func _tongue(mm: MultiMesh, n: int, cap: int, a: Unit, light: float) -> int:
 	if a.act == "lash":
 		k = clampf(a.act_t * Undead.LASH_SPEED / maxf(0.1, p.pos.distance_to(a.pos)), 0.0, 1.0)
 	var way := root.distance_to(end)
+	var back := _back(a)
 	if a.act != "chew":
 		var links := clampi(int(way * k * 6.5), 3, 26)
 		var top := root.lerp(end, 0.35) + cam.y * (0.55 + 0.22 * way) * (0.5 if a.act == "suck" else 1.0)
@@ -218,13 +280,13 @@ func _tongue(mm: MultiMesh, n: int, cap: int, a: Unit, light: float) -> int:
 			var q := root.lerp(top, u).lerp(top.lerp(end, u), u) + cam.x * sin(u * 9.0 - a.act_t * 26.0) * 0.09 * u * (1.0 - u) * 4.0
 			var s := lerpf(0.34, 0.2, u)
 			var c := (1.15 if i % 2 == 0 else 0.95) * light
-			var f := _ahead(q, _lp(a), 0.06)
+			var f := _ahead(q, _lp(a), -0.3 if back else 0.06)
 			n = _put(mm, n, seg, _toward(q - cam.y * s * 0.5, f), s * f, s * f, Color(c, c, c))
 			if i == links - 1 and n < cap:
-				f = _ahead(q, _lp(a), 0.14)
+				f = _ahead(q, _lp(a), -0.25 if back else 0.14)
 				n = _put(mm, n, SpriteAtlas.frame("tongue_tip", "", 0), _toward(q - cam.y * 0.2, f), 0.4 * f, 0.4 * f, Color(1.2 * light, 1.2 * light, 1.2 * light), int(a.act_t * 40.0))
 	# Le bas de la gueule, redessiné devant la langue et la proie.
-	if n < cap:
+	if n < cap and not back:
 		var fr := frame(a)
 		var uv: Rect2 = fr["uv"]
 		var part := MAW / float(fr["h"])
@@ -255,7 +317,10 @@ func update(delta: float) -> void:
 		for j in range(2):
 			arena.feel._spark(Vector2(p.x, -p.z) + Vector2(_r(-0.08, 0.08), 0.0), p.y, Vector3(_r(-0.4, 0.4), _r(0.1, 0.7), 0.0), SOUL, _r(0.07, 0.13), 0.4, 0.0, 1.0)
 	for a in arena.sim.allies:
-		if a.brain == "" or not a.alive or a.wake_t > 0.0:
+		if a.brain == "" or not a.alive:
+			continue
+		_turn(a, delta)
+		if a.wake_t > 0.0:
 			continue
 		match a.brain:
 			"chevalier", "abomination":
@@ -352,6 +417,7 @@ func handle(e: Dictionary) -> bool:
 			f._react[(e["prey"] as Unit).id] = [Vector2(0.0, 1.0), 0.9, 0.0, false]
 			Snd.sfx("tentacle", -5.0, 0.9, 0.05)
 		"end", "fall":
+			_face.erase(u.id)
 			_crumble(u, pos)
 	return true
 

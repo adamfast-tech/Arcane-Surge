@@ -50,6 +50,11 @@ def model(rh=(11, 22, 7), lh=(-11, 22, 7), staff=(0.06, 1.0, 0.0), sway=0.0, lea
         m.torus(T((0, y, 0.2)), r_, 0.72, "bone", body @ rot((1, 0, 0), 14))
     m.cone(T((0, 6.0, 5.2)), T((0, 14.0, 5.4)), 0.8, 1.0, "bone")
     m.torus(T((0, 1.6, 0)), 5.0, 1.3, "gold", body)
+    # Dos du manteau, fermé par un sceau d'or où brûle une âme.
+    m.box(T((0, 6.2, -7.0)), (7.6, 11.0, 1.7), "robe", body @ rot((1, 0, 0), 3), rd=1.5, k=1.0)
+    m.torus(T((0, 9.0, -9.0)), 3.7, 0.75, "gold", body @ rot((1, 0, 0), 90))
+    m.ball(T((0, 9.0, -8.9)), 1.7 + 0.3 * flame, "soul")
+    m.cone(T((0, 4.6, -9.0)), T((0, -2.0, -9.4)), 0.8, 0.5, "gold")
     # Manteau : pans sur les côtés, grand col dressé.
     for s in (-1, 1):
         m.box(T((s * 6.2, 5.4, -1.6)), (2.0, 10.6, 5.0), "robe", body @ rot((0, 0, 1), s * 7), rd=1.8)
@@ -139,3 +144,7 @@ def poses():
 
 def draw(p):
     return render(model(**p), MATS, W, H, base=BASE - 1, yaw=p.get("yaw", YAW), tilt=TILT)
+
+
+YAWS = [22.5 + 45.0 * i for i in range(8)]
+CELLS = [list(range(9))] * 8

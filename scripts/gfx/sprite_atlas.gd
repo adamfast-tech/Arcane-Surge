@@ -29,7 +29,7 @@ const HEIGHT_M := {
 	"blade_dancer": 0.72, "ronin": 1.2, "sword_guard": 1.05, "blade_master_ghost": 1.45, "flying_sword": 0.5,
 	"raider": 0.62, "war_wolf": 0.55, "giant": 1.3, "war_totem": 1.2, "war_chief": 1.45, "blood_titan": 1.6, "spirit_bear": 1.0,
 	"squire": 0.72, "crossbowman": 0.6, "cavalier": 0.8, "holy_paladin": 1.5, "fallen_king": 1.7,
-	"skeleton_archer": 1.0, "ghoul": 0.72, "wraith": 0.86, "bone_golem": 1.1, "death_knight": 2.45, "lich": 2.0, "abomination": 2.2, "bone_arrow": 0.8, "soul_bolt": 0.5, "tongue": 0.3, "tongue_tip": 0.4,
+	"skeleton_archer": 0.91, "ghoul": 0.72, "wraith": 0.86, "bone_golem": 1.1, "death_knight": 2.45, "lich": 2.0, "abomination": 2.2, "bone_arrow": 0.8, "soul_bolt": 0.5, "tongue": 0.3, "tongue_tip": 0.4,
 	"holy_wisp": 0.55, "cherub": 0.55, "seraph": 1.0, "archangel": 1.6, "crystal_guardian": 1.1,
 	"beast_wolf": 0.55, "beast_alpha": 0.8, "beast_bear": 0.95, "beast_void": 1.15, "beast_stag": 1.3, "beast_falcon": 0.42, "baliste": 0.85,
 	"ice_goblin": 0.6, "white_wolf": 0.55, "yeti": 1.1, "stalactite_kobold": 0.55, "ice_golem": 0.85, "blizzard_elemental": 0.9, "aurora_spirit": 0.9, "ancient_sentinel": 1.2, "rune_sentinel": 1.6, "rune_colossus": 3.2, "body_rune": 0.7, "rune_cart": 1.1,
@@ -1919,7 +1919,7 @@ const DEFS := {
 	"crystal_guardian": {"base": "golem", "pal": {"o": "1a2a3a", "d": "6ab0d8", "m": "b0e8ff", "l": "ffffff", "S": "8ac8e8", "s": "d8f6ff"}},
 	# Grimoire du Nécromancien : morts-vivants.
 	# « sheet » : planche d'images de cette largeur (assets/sprites/undead, tools/undead), toutes à la même échelle.
-	"skeleton_archer": {"sheet": 60},
+	"skeleton_archer": {"sheet": 60, "rows": 8},
 	"bone_arrow": {"pal": {"g": "a8ffc8", "G": "3cd07c", "b": "f4f0d4", "B": "a89c80"}, "frames": [["..g..", "..g..", ".gGg.", ".GgG.", "gG.Gg", "..b..", "..B..", "..b..", "..B..", "..b..", "..B..", "..b..", "G.B.G", "GGbGG", ".GBG.", "G.b.G", "GG.GG"]]},
 	"soul_bolt": {"pal": {"o": "0c5a34", "g": "2ad07a", "G": "8cffb8", "w": "f0fff4", "k": "06281a"}, "frames": [["..oooo..", ".ogGGgo.", "ogGwwGgo", "oGkwwkGo", "oGkwwkGo", "ogGkkGgo", ".ogGGgo.", ".ogggGo.", "..oggo..", "..og.o..", "...o...."],
 		["..oooo..", ".ogGGgo.", "ogGwwGgo", "oGkwwkGo", "oGkwwkGo", "ogGkkGgo", ".ogGGgo.", ".oGggo..", "..oggo..", "..o.go..", "....o..."]]},
@@ -1928,9 +1928,9 @@ const DEFS := {
 	"ghoul": {"base": "bog_zombie", "pal": {"o": "141018", "s": "7a6a8a", "S": "9a8aaa", "e": "ff3a5a", "m": "3a2a3a", "r": "4a3a5a", "b": "5a4a3a", "g": "2a2a30"}},
 	"wraith": {"base": "mist_witch", "pal": {"o": "100a18", "h": "2a1a3a", "s": "8e62e0", "e": "e8d0ff", "f": "5a3a8a", "F": "8e62e0", "L": "c8b0ff"}},
 	"bone_golem": {"base": "golem", "pal": {"o": "2a2430", "d": "a89c80", "m": "d8d4c8", "l": "ffffff", "S": "8a8678", "s": "e8e4d8"}},
-	"death_knight": {"sheet": 124},
-	"lich": {"sheet": 92},
-	"abomination": {"sheet": 124},
+	"death_knight": {"sheet": 124, "rows": 5},
+	"lich": {"sheet": 92, "rows": 8},
+	"abomination": {"sheet": 124, "rows": 8},
 	# Grimoire du Chevalier : l'Ordre.
 	"squire": {"base": "knight", "pal": {"o": "1a120a", "d": "5a3a1a", "m": "8a5a2b", "l": "c8a070", "s": "b8a888", "S": "7a6a5a", "k": "3a2e2a", "b": "7a5230", "B": "d8b048"}},
 	"crossbowman": {"base": "slinger", "pal": {"o": "1a140e", "h": "7a849c", "H": "c8d0e0", "s": "e0a882", "e": "2a1a1a", "t": "8a6a3a", "b": "3a2a1a", "c": "c8b890", "l": "4a3a2a", "/": "8a5a2b", "|": "8a5a2b"}},
@@ -3081,7 +3081,7 @@ static func _images_for(name: String, element: String) -> Array[Image]:
 			_gen_firefly(element if ELEM.has(element) else "physique", 2)]
 	var d: Dictionary = DEFS[name]
 	if d.has("sheet"):
-		return _slice(name, int(d["sheet"]))
+		return _slice(name, int(d["sheet"]), int(d["rows"]))
 	if bool(d.get("procedural", false)):
 		out.append(_gen_sylvarche(0))
 		out.append(_gen_sylvarche(1))
@@ -3102,17 +3102,23 @@ static func _images_for(name: String, element: String) -> Array[Image]:
 	return out
 
 
-## Planche d'images : chacune est rognée autour de l'axe du corps, pieds sur la même ligne que ceux de la première.
-static func _slice(name: String, w: int) -> Array[Image]:
+## Planche d'images, une ligne par angle : chacune est rognée autour de l'axe du corps, pieds sur la même ligne que ceux
+## de la première. Une case vide (pose jamais vue sous cet angle) tient en un pixel.
+static func _slice(name: String, w: int, rows: int) -> Array[Image]:
 	var out: Array[Image] = []
 	var all := (load("res://assets/sprites/undead/%s.png" % name) as Texture2D).get_image()
 	if all.is_compressed():
 		all.decompress()
 	all.convert(Image.FORMAT_RGBA8)
-	var feet := all.get_region(Rect2i(0, 0, w, all.get_height())).get_used_rect().end.y
-	for i in range(all.get_width() / w):
-		var one := all.get_region(Rect2i(i * w, 0, w, feet))
+	var tall := all.get_height() / rows
+	var cols := all.get_width() / w
+	var feet := all.get_region(Rect2i(0, 0, w, tall)).get_used_rect().end.y
+	for i in range(cols * rows):
+		var one := all.get_region(Rect2i(i % cols * w, i / cols * tall, w, feet))
 		var r := one.get_used_rect()
+		if r.size.x == 0:
+			out.append(Image.create_empty(1, 1, false, Image.FORMAT_RGBA8))
+			continue
 		var half := maxi(w / 2 - r.position.x, r.end.x - w / 2)
 		out.append(one.get_region(Rect2i(w / 2 - half, r.position.y, half * 2, feet - r.position.y)))
 	return out

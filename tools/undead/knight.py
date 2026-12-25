@@ -208,3 +208,7 @@ def poses():
 def draw(p):
     p = dict(p)
     return render(model(**p), MATS, W, H, base=BASE, yaw=p.get("yaw", BACK), tilt=TILT)
+
+
+YAWS = [FRONT, 86.0, BACK, 180.0, 360.0 - BACK]
+CELLS = [[0, 1], [2], list(range(3, 27)), list(range(3, 9)), list(range(3, 27))]

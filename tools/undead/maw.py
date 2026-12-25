@@ -148,3 +148,8 @@ def poses():
 
 def draw(p):
     return render(model(**p), MATS, W, H, base=BASE, yaw=p.get("yaw", YAW), tilt=TILT)
+
+
+YAWS = [22.5 + 45.0 * i for i in range(8)]
+JAW, EAT, WALK = [0, 6, 7, 8], [9, 10, 11, 12, 13], [1, 2, 3, 4, 5]
+CELLS = [JAW, JAW + EAT, JAW, JAW + WALK, JAW + WALK, JAW, JAW + EAT, JAW]
