@@ -87,6 +87,10 @@ Les PV des ennemis ne changent pas : la difficulté joue sur leur vitesse et leu
 | **Doux** | Secousses et zoom à 45 %, voile et arrêt sur image à 60 %. |
 | **Coupés** | L'écran ne bouge plus et ne s'arrête plus. Les ennemis réagissent toujours. |
 
+## Chiffres de dégâts
+
+Les points de dégâts des sorts, au-dessus des unités et du Nexus (`Profile.spell_numbers_on`, affichés par défaut). Masqués, ils laissent voir l'animation ; les dégâts, les soins et les messages de la Barrière ne changent pas. Le réglage s'applique au combat suivant.
+
 ## Aperçus
 
 `?room=options` ouvre les Options ; `?room=hub` ouvre Havre-Aube sans passer par la connexion.

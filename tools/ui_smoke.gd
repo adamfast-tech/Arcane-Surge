@@ -243,6 +243,21 @@ func _feel_ok() -> bool:
 		errs.append("arrêt sur image : vu %s, vitesse %.2f" % [stopped, Engine.time_scale])
 	Engine.time_scale = 1.0
 	Profile.set_feel_level(lv0)
+	# Chiffres de dégâts : affichés ou masqués selon l'option, pour les unités comme pour le Nexus.
+	var nb0 := Profile.spell_numbers_on()
+	var seen: Array[int] = []
+	for on in [true, false]:
+		Profile.set_spell_numbers(on)
+		var ar2 := Arena3D.new()
+		root.add_child(ar2)
+		ar2.setup(sim, ThemeDB.fallback_font)
+		sim.spell_hits.append({"u": big if big != null else sim._spawn_enemy("mushroom", at), "pos": at, "from": at, "dmg": 77.0, "crit": false, "el": "feu", "sid": "boule_de_feu"})
+		ar2.consume_events([{"t": "text", "pos": at, "text": "-77", "color": "FFFFFF", "sid": "boule_de_feu"}])
+		seen.append(ar2._labels.filter(func(l: Label3D) -> bool: return l.visible and l.text in ["77", "-77"]).size())
+		ar2.queue_free()
+	Profile.set_spell_numbers(nb0)
+	if seen != [2, 0]:
+		errs.append("chiffres de dégâts : %s au lieu de [2, 0]" % [seen])
 	print("ressenti : Boule de feu %.2f, Mâchoire %.2f, Météore %.2f, arrêt sur image %s" % [BattleFeel.weight("boule_de_feu"), BattleFeel.weight("machoire_sepulcre"), BattleFeel.weight("meteore"), stopped])
 	if not errs.is_empty():
 		push_error("ressenti : %s" % [errs])

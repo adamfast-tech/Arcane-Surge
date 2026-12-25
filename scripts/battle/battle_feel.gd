@@ -68,6 +68,7 @@ var _cheer_pos := Vector2.ZERO
 var _rumble_left := 0.0 ## grondement qui dure (séismes)
 var _dim_left := 0.0 ## pénombre imposée au lancement d'un Ultime
 var _hold_gap := 1.0
+var numbers := true ## dégâts des sorts en chiffres (Options)
 var _later: Array[Dictionary] = [] ## secousses à retardement
 var _beat_t := 99.0
 var _beat_pos := Vector2.ZERO
@@ -84,6 +85,7 @@ var sy := 1.0
 func _init(a: Arena3D) -> void:
 	arena = a
 	level = Profile.feel_level()
+	numbers = Profile.spell_numbers_on()
 	_rng.seed = 977
 
 
@@ -157,7 +159,8 @@ func before(e: Dictionary) -> bool:
 		"flash", "shake":
 			return true # réglés par le poids du sort
 		"text":
-			return false
+			# Dégâts d'un sort au Nexus : même réglage que ceux des unités.
+			return not numbers and str(e["text"]).begins_with("-") and str(e["text"]).is_valid_int()
 		"spell":
 			if mine:
 				_begin_cast(e, sp, col, w)
@@ -252,7 +255,7 @@ func after() -> void:
 		hits.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["dmg"]) > float(b["dmg"]))
 		var shown: Array[Vector2] = []
 		for hh in hits:
-			if shown.size() >= most:
+			if not numbers or shown.size() >= most:
 				break
 			if shown.any(func(q: Vector2) -> bool: return q.distance_to(hh["pos"]) < 0.9):
 				continue

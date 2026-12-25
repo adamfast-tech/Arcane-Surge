@@ -1267,6 +1267,16 @@ static func set_feel_level(v: int) -> void:
 	save_local()
 
 
+## Dégâts des sorts affichés en chiffres au-dessus des cibles.
+static func spell_numbers_on() -> bool:
+	return bool(_options().get("spell_numbers", true))
+
+
+static func set_spell_numbers(v: bool) -> void:
+	_options()["spell_numbers"] = v
+	save_local()
+
+
 ## Son (docs/design/43-audio.md) : coupé ou non, et volume (0 à 1) du général, de la musique, des effets,
 ## et des voix.
 const AUDIO_DEFAULTS := {"master": 1.0, "music": 0.65, "sfx": 0.85, "voice": 0.8}

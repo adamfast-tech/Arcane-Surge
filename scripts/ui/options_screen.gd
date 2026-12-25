@@ -65,6 +65,10 @@ func _rebuild() -> void:
 	col.add_child(_choice("SECOUSSES ET CHOCS : %s" % fl_names[fl], "À l'impact des sorts : écran qui tremble, zoom, voile de couleur et bref arrêt sur image. Toucher pour passer de forts à doux, puis coupés.", "target", fl > 0, func() -> void:
 		Profile.set_feel_level(posmod(Profile.feel_level() - 1, 3))
 		_changed("Secousses et chocs : %s." % str(fl_names[Profile.feel_level()]).to_lower())))
+	var nb := Profile.spell_numbers_on()
+	col.add_child(_choice("CHIFFRES DE DÉGÂTS : %s" % ("OUI" if nb else "NON"), "Les points de dégâts de tes sorts, affichés au-dessus des cibles. Désactive-les pour mieux voir l'animation : les dégâts eux-mêmes ne changent pas.", "star", nb, func() -> void:
+		Profile.set_spell_numbers(not Profile.spell_numbers_on())
+		_changed("Chiffres de dégâts : %s." % ("affichés" if Profile.spell_numbers_on() else "masqués"))))
 
 	# Ambiance des menus : sobre, ou enrichie (rayons, brume, particules, panneaux en relief, titres dorés).
 	col.add_child(UiTheme.section("Ambiance des menus"))
