@@ -33,6 +33,13 @@ static func w3(p: Vector2, h: float = 0.0) -> Vector3:
 	return Vector3(p.x, h, -p.y)
 
 
+## Les gestionnaires de sorts se référencent en boucle : sans ceci, chaque combat les laisserait en mémoire.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and sig != null:
+		sig.necro = null
+		sig.recipe = null
+
+
 func _ready() -> void:
 	_rng.seed = 4321
 	sig = SpellSig.new(self)

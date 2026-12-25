@@ -271,8 +271,8 @@ func after() -> void:
 	_want_hold = 0.0
 	for b in sim.spell_births:
 		# Les invocations sortent de terre l'une après l'autre.
-		_born[(b as Unit).id] = -0.22 * _rng.randf()
-		arena.spell_fx().sig.necro.born((b as Unit).pos)
+		var late := arena.spell_fx().sig.necro.born(b)
+		_born[(b as Unit).id] = -late if late > 0.0 else -0.22 * _rng.randf()
 	sim.spell_births.clear()
 	sim.spell_hits.clear()
 	sim.deaths.clear()

@@ -5,7 +5,7 @@ extends RefCounted
 
 const INK := Color("0e0a16")
 const PAL := {"S": "3a3550", "T": "5c5678", "U": "8a84a8", "V": "bcb6d6", "P": "5a24b0", "Q": "b070ff", "R": "ecd8ff", "b": "ece2c8", "B": "a89c80",
-	"w": "3a2a2a", "W": "5e4438", "y": "ffd060", "o": "ff9a2a", "r": "c8323a", "E": "6a0f20", "s": "7a1a34", "p": "ff5aa8", "t": "46e0cc", "m": "d4dcea", "M": "7a8298", "n": "050308", "k": "0e0a16"}
+	"w": "3a2a2a", "W": "5e4438", "y": "ffd060", "o": "ff9a2a", "r": "c8323a", "E": "6a0f20", "s": "7a1a34", "p": "ff5aa8", "t": "46e0cc", "f": "b86478", "F": "eab0b4", "g": "3cd07c", "G": "d4ffd8", "v": "17604a", "m": "d4dcea", "M": "7a8298", "n": "050308", "k": "0e0a16"}
 const ROWS := {
 	"tomb_cross": ["...UV...", "...TU...", "...TU...", "TUUUUUUV", "STTTTTTU", "...TU...", "...TU...", "...TU...", "...SU...", "...ST...", "..STTU..", ".SSTTTU."],
 	"tomb_slab": ["..UUUUUV..", ".TTTTTTTU.", "TTTTTTTTTU", "TTSSTSSSTU", "TTTTTTTTTU", "TTSSSSTSTU", "TTTTTTTTTU", "STTTTTTTTU", "STTTTTTTTU", "STTTTTTTTU", "SSTTTTTTTT", "SSSSTTTTTT"],
@@ -24,6 +24,8 @@ const ROWS := {
 		"....MmR....", "....MmR....", "....MmR....", "....MmR....", "....MmR....", "....MmR....", "....MmR....", ".....mR....", ".....mR....", ".....m....."],
 	"cultist": [".......SS......", "......SSSS.....", ".....SSSSSs....", ".....SnnnSs....", "....SnnnnnSs...", "....SnrnrnSs...", "....SSnnnSSs...", "...SSSSSSSSss..", "..SSSkSSSkSSss.", "..SSSkSSSkSSss.", ".SSSbbbbbbbSss.", ".SSkSbbbbbSkss.",
 		".SSkSSSSSSSkss.", ".SSkSSkSkSSkss.", "..SSSSkSkSSSss.", "..SSSSkSkSSSss.", "..SSSkSSSkSSss.", "..SSSkSSSkSSss.", ".SSSSkSSSkSSsss", ".SSSkSSSSSkSsss", ".SSSkSSSSSkSsss", "SSSkSSSSSSSkSss", "SSSkSSSkSSSkSss"],
+	"farrow": ["...g.....", ".g.G..g..", ".gGG.gg..", "..gGgGg..", ".gGGGGg..", "..gGRGg..", "...gRg...", "...bRb...", "..bbRbb..", "....R....", "...bRb...", "..bbRbb..", "....R....", "....b....", "....b....", "....b....", "....B....", "....b....", "....b....", "....B....", "....b....", "...gGg...",
+		"..gGRGg..", "..gGRGg..", "...GRG...", "...gRg...", "....G....", "....g...."],
 	"plate": ["....R....", "...RpE...", "...RprE..", "..RpprE..", "..RprrE..", ".RpprrrE.", ".RprrrEE.", ".RprrEE..", "..prrEE..", "..prEE...", "...rEE...", "...rE....", "....E...."],
 	"link": [".mmm.", "mM..m", "m...m", "M...m", "m...M", ".MMM."],
 }
@@ -62,6 +64,13 @@ static func image(name: String) -> Image:
 		"deed0", "deed1", "deed2": img = _deed(int(name.right(1)))
 		"seal": img = _seal()
 		"crest": img = _crest()
+		"coffin_shut", "coffin_open", "coffin_lid": img = _coffin(name.trim_prefix("coffin_"))
+		"bow0", "bow1": img = _bow(name == "bow1")
+		"mound": img = _mound()
+		"bell": img = _bell()
+		"sword": img = _sword()
+		"hand0", "hand1", "hand2": img = _hand(int(name.right(1)))
+		"cocoon0", "cocoon1", "cocoon2": img = _cocoon(int(name.right(1)))
 		_: img = _rows(ROWS[name])
 	return _outline(img)
 
@@ -741,4 +750,221 @@ static func _crest() -> Image:
 			var s := str(ROWS["skullmark"][i])[j]
 			if s != ".":
 				_rect(img, 19 + j * 3, 22 + i * 3, 3, 3, "R" if s == "Q" else s)
+	return img
+
+
+# ---------------------------------------------------------------- lot 4 : invocations
+
+## Cercueil debout : fermé, ouvert, ou le couvercle seul.
+static func _coffin(kind: String) -> Image:
+	var img := _new(29, 46)
+	for y in range(46):
+		var hw := lerpf(7.0, 13.0, float(y) / 12.0) if y < 12 else lerpf(13.0, 7.0, float(y - 12) / 33.0)
+		for x in range(29):
+			var dx := float(x) - 14.0
+			if absf(dx) > hw:
+				continue
+			var rim := absf(dx) > hw - 2.0 or y < 2 or y > 43
+			var ch := "W" if (x + y / 9) % 5 != 0 else "w"
+			if rim:
+				ch = "o" if dx > 0.0 else "y"
+			elif kind == "open":
+				ch = "k" if absf(dx) < hw - 5.0 and y > 5 and y < 40 else ("s" if (x + y) % 6 != 0 else "E")
+				if absf(dx) < hw - 7.0 and y > 9 and y < 37:
+					ch = "P" if (y + x * 3) % 4 != 0 else "Q"
+			elif dx > hw - 5.0:
+				ch = "w"
+			img.set_pixel(x, y, _c(ch))
+	if kind != "open":
+		_rect(img, 13, 17, 3, 18, "y")
+		_rect(img, 8, 22, 13, 3, "y")
+		_rect(img, 15, 18, 1, 17, "o")
+		_stamp(img, "skullmark", 11, 7)
+	return img
+
+
+## Arc géant fait d'une échine, tendu vers le ciel ; bandé, il porte quatre flèches de feu vert.
+static func _bow(drawn: bool) -> Image:
+	var img := _new(97, 62)
+	var nock := 58.0 if drawn else 27.0
+	var tip_y := 29.0 if drawn else 24.0
+	for sd: float in [-1.0, 1.0]:
+		_seg(img, Vector2(48.0 + sd * 45.0, tip_y), Vector2(48, nock), 1.0, "G" if drawn else "g")
+		var last := Vector2(48, 9)
+		for i in range(1, 27):
+			var k := float(i) / 26.0
+			var p := Vector2(48.0 + sd * 45.0 * sin(k * PI * 0.5), 9.0 + (27.0 if drawn else 22.0) * k * k - 7.0 * maxf(0.0, k - 0.8) * 5.0)
+			_seg(img, last, p, 4.6 - 2.8 * k, "b" if sd < 0.0 else "B")
+			if i % 3 == 0:
+				_seg(img, p, p + Vector2(sd * 1.5, -4.0 + 2.0 * k), 1.0, "b")
+				_dot(img, int(p.x), int(p.y) + 1, "w")
+			last = p
+	if drawn:
+		for x: float in [-15.0, -5.0, 5.0, 15.0]:
+			var foot := Vector2(48.0 + x * 0.3, nock - 1.0)
+			var tip := Vector2(48.0 + x * 1.5, 7.0)
+			_seg(img, foot, tip, 1.0, "b")
+			_seg(img, tip.lerp(foot, 0.16), tip, 3.0, "g")
+			_seg(img, tip.lerp(foot, 0.1), tip, 1.0, "G")
+	for i in range(7):
+		for j in range(7):
+			var s := str(ROWS["skullmark"][i])[j]
+			if s != ".":
+				_rect(img, 41 + j * 2, 3 + i * 2, 2, 2, "G" if s == "Q" else s)
+	return img
+
+
+## Terre soulevée par ce qui creuse dessous ; deux yeux percent.
+static func _mound() -> Image:
+	var img := _new(27, 12)
+	for y in range(12):
+		var hw := 13.0 * sqrt(clampf(float(y + 1) / 11.0, 0.0, 1.0)) - (1.5 if y % 3 == 0 else 0.0)
+		for x in range(27):
+			if absf(float(x) - 13.0) <= hw:
+				img.set_pixel(x, y, _c("B" if (x * 7 + y * 5) % 13 == 0 else ("W" if x < 14 + (y % 3) else "w")))
+	_rect(img, 5, 6, 17, 4, "n")
+	for x in [8, 16]:
+		_rect(img, x, 7, 3, 2, "r")
+		_dot(img, x + 1, 7, "y")
+	return img
+
+
+## Cloche fantôme : tête de mort en relief, bande d'âmes, battant.
+static func _bell() -> Image:
+	var img := _new(49, 54)
+	for i in range(18):
+		var a := TAU * float(i) / 18.0
+		_rect(img, int(24.0 + cos(a) * 4.0), int(5.0 + sin(a) * 4.0), 2, 2, "U")
+	_rect(img, 21, 44, 7, 7, "T")
+	_rect(img, 22, 44, 4, 6, "V")
+	for y in range(9, 46):
+		var u := float(y - 9) / 36.0
+		var hw := 7.0 + 8.0 * sqrt(u) + 8.0 * pow(u, 5.0)
+		for x in range(49):
+			var dx := (float(x) - 24.0) / hw
+			if absf(dx) > 1.0:
+				continue
+			var ch := "V"
+			if dx > 0.62:
+				ch = "S"
+			elif dx > 0.22:
+				ch = "T"
+			elif dx > -0.35:
+				ch = "U"
+			elif dx > -0.62:
+				ch = "R"
+			if y in [12, 13, 39]:
+				ch = "S"
+			elif y > 39 and y < 43:
+				ch = "Q" if (x + y) % 4 < 2 else "P"
+			img.set_pixel(x, y, _c(ch))
+	for i in range(7):
+		for j in range(7):
+			var s := str(ROWS["skullmark"][i])[j]
+			if s != ".":
+				_rect(img, 14 + j * 3, 16 + i * 3, 3, 3, "R" if s == "b" else ("V" if s == "B" else ("t" if s == "Q" else s)))
+	return img
+
+
+## Épée runique géante, pointe en bas.
+static func _sword() -> Image:
+	var img := _new(33, 90)
+	for y in range(28, 90):
+		var hw := 6.0 if y < 74 else 6.0 * (90.0 - float(y)) / 16.0
+		for x in range(33):
+			var dx := float(x) - 16.0
+			if absf(dx) <= hw:
+				img.set_pixel(x, y, _c("m" if dx < -hw + 1.5 else ("M" if dx > hw - 1.5 else ("T" if dx < 0.0 else "S"))))
+	for i in range(5):
+		# Runes : cinq signes dans la gouttière.
+		var y := 34 + i * 8
+		for q: Vector2i in [[Vector2i(0, 0), Vector2i(1, 1), Vector2i(0, 2), Vector2i(-1, 1), Vector2i(0, 4)], [Vector2i(-1, 0), Vector2i(0, 1), Vector2i(1, 2), Vector2i(0, 3), Vector2i(-1, 4)], [Vector2i(0, 0), Vector2i(0, 1), Vector2i(0, 2), Vector2i(1, 2), Vector2i(-1, 4)], [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 2), Vector2i(0, 3), Vector2i(0, 4)], [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 2), Vector2i(0, 3), Vector2i(1, 4)]][i]:
+			_rect(img, 16 + q.x, y + q.y, 1, 1, "R")
+			_dot(img, 17 + q.x, y + q.y, "Q")
+	_rect(img, 14, 9, 5, 14, "w")
+	for y in range(10, 22, 3):
+		_rect(img, 14, y, 5, 1, "y")
+	for sd: float in [-1.0, 1.0]:
+		_seg(img, Vector2(16, 25), Vector2(16.0 + sd * 13.0, 25), 4.0, "b" if sd < 0.0 else "B")
+		_seg(img, Vector2(16.0 + sd * 13.0, 25), Vector2(16.0 + sd * 15.0, 17), 2.0, "b" if sd < 0.0 else "B")
+	_stamp(img, "skullmark", 13, 22)
+	_stamp(img, "skullmark", 13, 2)
+	return img
+
+
+## Main squelettique géante, paume vers nous : 0 poing, 1 entrouverte, 2 ouverte.
+static func _hand(k: int) -> Image:
+	var img := _new(73, 88)
+	_seg(img, Vector2(31, 87), Vector2(32, 62), 5.0, "b")
+	_seg(img, Vector2(43, 87), Vector2(42, 62), 5.0, "B")
+	if k > 0:
+		for y in range(36, 60):
+			for x in range(20, 54):
+				var g := Vector2(float(x) - 37.0, float(y) - 48.0).length()
+				if g < 11.0:
+					img.set_pixel(x, y, _c("R" if g < 4.0 else ("Q" if g < 7.5 else "P")))
+	for i in range(4):
+		var c := "b" if i < 2 else "B"
+		var root := Vector2(29.0 + float(i) * 5.4, 60)
+		var kn := Vector2(21.0 + float(i) * 10.5, [41.0, 37.0, 37.0, 42.0][i])
+		_seg(img, root, kn, 3.0, c)
+		var a: float = [-0.42, -0.13, 0.14, 0.42][i]
+		var parts: Array = [[Vector2(sin(a) * 4.0, -5.0), Vector2(0.0, 12.0), Vector2(0.0, 7.0)], [Vector2(sin(a) * 9.0, -11.0), Vector2(sin(a) * 2.0, -7.0), Vector2(-sin(a) * 8.0, 3.0)], [Vector2(sin(a), -cos(a)) * 13.0, Vector2(sin(a), -cos(a)) * 11.0, Vector2(sin(a), -cos(a)) * 8.0]][k]
+		var p := kn
+		for j in range(3):
+			var q: Vector2 = p + (parts[j] as Vector2)
+			_seg(img, p, q, 4.0 if j == 0 else 3.0, c)
+			_rect(img, int(p.x) - 2, int(p.y) - 1, 5, 3, "b")
+			_dot(img, int(p.x) + 1, int(p.y) + 1, "w")
+			p = q
+		_seg(img, p, p + (parts[2] as Vector2).normalized() * 4.0, 1.0, "R")
+	var th: Array = [[Vector2(20, 52), Vector2(24, 44), Vector2(36, 45)], [Vector2(18, 50), Vector2(11, 41), Vector2(17, 32)], [Vector2(17, 52), Vector2(8, 43), Vector2(2, 34)]][k]
+	var t0 := Vector2(30, 59)
+	for q: Vector2 in th:
+		_seg(img, t0, q, 4.0, "b")
+		_rect(img, int(t0.x) - 1, int(t0.y) - 1, 4, 3, "B")
+		t0 = q
+	for i in range(3):
+		_rect(img, 29 + i * 6, 58, 5, 5, "b" if i < 2 else "B")
+	return img
+
+
+## Cocon de chair cousu : 0 fermé, 1 la couture cède, 2 éventré.
+static func _cocoon(k: int) -> Image:
+	var img := _new(69, 68)
+	for y in range(68):
+		for x in range(69):
+			var p := Vector2(float(x) - 34.0, float(y) - 36.0)
+			var a := p.angle()
+			var rr := 28.0 + 2.2 * sin(a * 3.0 + 0.6) + 1.6 * sin(a * 7.0 + 1.0) + (2.0 if k == 1 else 0.0)
+			var d := p.length() * (1.0 if p.y < 0.0 else 0.95) / rr
+			var top := -6.0 + 11.0 * absf(sin(p.x * 0.23)) - 0.35 * absf(p.x)
+			if d > 1.0 or (k == 2 and p.y < top):
+				continue
+			var lit := -p.x * 0.6 - p.y * 0.8
+			var ch := "F" if lit > 17.0 and d < 0.9 else ("f" if lit > -9.0 else ("s" if lit > -21.0 else "E"))
+			if absf(sin(p.x * 0.21 + 2.2 * sin(p.y * 0.13)) + 0.4 * sin(p.y * 0.31)) < 0.09:
+				ch = "r" # veines
+			var seam := p.x - 5.0 * sin(p.y * 0.11)
+			var gap := 0.8 if k == 0 else 7.0 * (1.0 - pow(absf(p.y) / 27.0, 2.0))
+			if k < 2 and absf(p.y) < 25.0:
+				if absf(seam) < gap:
+					ch = "n" if k == 0 else ("R" if absf(seam) < gap * 0.4 else "p")
+				if k == 1 and absf(seam) > gap - 1.5 and absf(seam) < gap + 1.5 and posmod(int(p.y), 4) < 2:
+					ch = "b" # crocs le long de la plaie
+				if posmod(int(p.y), 7) == 0 and absf(seam) < (6.0 if k == 0 else gap + 5.0) and (k == 0 or absf(seam) > gap):
+					ch = "k"
+			if k == 2 and p.y < top + 9.0:
+				ch = "E" if p.y > top + 3.0 else "p"
+			img.set_pixel(x, y, _c(ch))
+	for q: Vector2 in ([Vector2(17, 27), Vector2(51, 45)] if k < 2 else [Vector2(18, 50)]):
+		# Des yeux où il n'en faut pas.
+		for y in range(-4, 5):
+			for x in range(-5, 6):
+				if Vector2(float(x) * 0.8, float(y)).length() < 3.9:
+					_dot(img, int(q.x) + x, int(q.y) + y, "n" if absi(x) < 1 else ("y" if absi(x) < 3 else "b"))
+	for sd: float in [-1.0, 1.0]:
+		for i in range(2):
+			var p0 := Vector2(34.0 + sd * 24.0, 44.0 + float(i) * 8.0)
+			_seg(img, p0, p0 + Vector2(sd * 9.0, -5.0), 2.0, "b" if sd < 0.0 else "B")
 	return img

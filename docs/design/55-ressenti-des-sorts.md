@@ -68,6 +68,15 @@ Une méthode `s_<id>` de `NecroSig` remplace la recette `vfx` du sort ; les scè
 | Fin des temps | Un cadran d'os s'inscrit dans la pourriture, ses aiguilles s'emballent ; le glas sonne de plus en plus vite, un crâne géant claque des dents à chaque coup. |
 | Abîme | Le sol s'ouvre sur un gouffre qui tournoie ; des mains s'agrippent au bord, un œil s'ouvre au fond et cherche. |
 | Néant absolu | Une sphère noire remonte la colonne, le monde se déchire derrière elle sur un vide étoilé, puis la faille claque. |
+| Relever les morts | Un cercueil debout crève le sol, son couvercle saute vers nous, le squelette en sort. |
+| Archers squelettes | Un arc géant fait d'une échine se bande devant la Barrière ; un archer se lève où tombe chaque flèche de feu vert. |
+| Goules | Deux monticules foncent sous terre depuis les bords, le sol se déchire sous les griffes, elles bondissent. |
+| Spectres | Une cloche fantôme sonne le glas ; un spectre s'échappe à chaque coup. |
+| Golem d'os | Les os du champ de bataille s'envolent et s'empilent ; le crâne tombe en dernier et les dalles se brisent. |
+| Chevalier de la mort | Une épée runique colossale tombe du ciel, ses runes s'allument, le chevalier la tire du sol. |
+| Légion des morts | Une main de titan sort de terre, s'ouvre et sème huit âmes ; un soldat se lève où chacune tombe. |
+| Liche | Un grimoire géant s'ouvre, ses pages défilent, ses runes montent en hélice, la foudre verte appelle la liche. |
+| Abomination | Un cocon de chair enchaîné gonfle, ses coutures lâchent, il se déchire ; le sol ouvre les yeux. |
 | Cimetière | La pleine lune se lève derrière un arbre mort où tournent des corbeaux ; grille, stèles et fosses poussent une à une et tremblent quand un squelette sort. |
 | Nécropole | Un mausolée monte sur un dallage incrusté d'or, entre quatre obélisques à flamme violette ; la porte s'ouvre et l'âme de chaque archer file jusqu'à son lieu de réveil. |
 | Royaume des morts | Le fleuve des âmes encercle la zone, le passeur y mène sa barque, les âmes en bondissent pour devenir squelettes. |
@@ -86,6 +95,8 @@ Une méthode `s_<id>` de `NecroSig` remplace la recette `vfx` du sort ; les scè
 | Armure de sang | Un écu cristallise, éclate, et ses éclats tournent autour de chaque invocation avant de se refermer sur elle. |
 | Rituel de sang | Cinq cultistes chantent autour d'un pentacle ; la dague tombe, le sang jaillit et gagne les invocations. |
 | Festin de sang | Un calice d'os surgit devant la Barrière et déborde ; un jet de sang part vers chaque invocation, qui bondit. |
+
+Une créature invoquée ne se montre qu'au moment fort de sa scène (`_raise`, 0,5 à 1 s) ; la simulation, elle, la fait agir tout de suite.
 
 Les grands décors qui durent (lune, mausolée, crâne en sucre) s'estompent tant qu'un ennemi est caché derrière eux. Images et décor de sol des sorts équipés sont préparés au début du combat, pour éviter un à-coup au premier lancer.
 
