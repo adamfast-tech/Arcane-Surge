@@ -204,6 +204,25 @@ Code : `scripts/battle/mage_sig3.gd` (`MageSig3`, qui étend `MageSig2`), images
 
 L'explosion de la rune porte `sid: rune_piege` (`terrain.gd`) : c'est ce qui permet à la scène d'animer le déclenchement, même si le compas n'a pas fini.
 
+### Mage (lot 4 : Terre, et Purifier)
+
+Code : `scripts/battle/mage_sig4.gd` (`MageSig4`, qui étend `MageSig3`), images `scripts/gfx/mage_art4.gd` (`MageArt4`), décors `shaders/spell_ground6.gdshader` (150 ronds dans la pierre, 151 gravier ratissé, 152 chaussée des géants, 153 parvis des moaï, 154 cratère, 155 parvis du temple, 156 géode, 157 plaques tectoniques, 158 mer du phare, 159 rayon du phare).
+
+| Sort | Scène |
+|---|---|
+| Jet de pierres | Des galets ricochent sur le sol comme sur l'eau, puis s'empilent en cairn dans un jardin de gravier, et tout s'écroule. |
+| Pic rocheux | Des orgues basaltiques jaillissent rang après rang, chacun sa note ; l'accord final les dore, puis ils rentrent sous la chaussée des géants. |
+| Mur de pierre | Quatre moaï se dressent, ouvrent leurs yeux de corail et tiennent le mur ; ils clignent, se fendent sous les coups, puis volent en éclats ou se rendorment. |
+| Éboulement | Les six rochers deviennent les six morceaux d'un colosse qui se lève, rugit, frappe des deux poings et retourne en gravats. |
+| Séisme | Samson, enchaîné entre deux colonnes, les écarte ; elles s'abattent sur toute la largeur. |
+| Faille tellurique | La colonne s'ouvre comme une géode bordée d'agate ; des améthystes géantes en jaillissent, puis éclatent. |
+| Cataclysme | Les plaques se fendent sur le feu ; une chaîne de montagnes pousse pendant que soleils et lunes défilent, s'enneige, et tout se referme d'un bloc. |
+| Purifier | Le phare d'Alexandrie sort de la brume ; ses deux rayons la balaient et laissent une mer calme et dorée. |
+
+Mur de pierre : `terrain_view.gd` donne l'évènement `wall` à la scène du sort ; si elle en a une, la maçonnerie d'origine est masquée et la barre de vie passe au pied. Le coup de poing du colosse est un effet d'image : les dégâts restent ceux des six rochers.
+
+La teinte (`modulate`) d'un sprite ne dépasse pas 1 : on peut le colorer ou l'assombrir, pas l'éclaircir. Pour un éclat, passer par `_flash`, `_light` ou des points `_dot`.
+
 Une créature invoquée ne se montre qu'au moment fort de sa scène (`_raise`, 0,5 à 1 s) ; la simulation, elle, la fait agir tout de suite.
 
 Les grands décors qui durent (lune, mausolée, crâne en sucre) s'estompent tant qu'un ennemi est caché derrière eux. Images et décor de sol des sorts équipés sont préparés au début du combat, pour éviter un à-coup au premier lancer.

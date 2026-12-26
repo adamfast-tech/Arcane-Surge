@@ -107,6 +107,13 @@ func handle(e: Dictionary) -> bool:
 			fm.albedo_color = Color("e8c070")
 			var fill := _box(Vector3(hw * 1.6, 0.07, 0.07), Vector3(0.0, 1.45, 0.26), fm, root)
 			root.scale = Vector3(1.0, 0.05, 1.0)
+			var own := "s_" + str(e.get("sid", ""))
+			if fx.sig.necro.has_method(own) and bool(fx.sig.necro.call(own, "wall", e)): # décor propre au sort : il ne reste que la barre de vie
+				for b in root.get_children():
+					if (b as MeshInstance3D).material_override == mat:
+						(b as MeshInstance3D).visible = false
+					else:
+						(b as MeshInstance3D).position += Vector3(0.0, -1.32, 0.42) # au pied, sans cacher les visages
 			_walls[int(e["id"])] = {"node": root, "mat": mat, "age": 0.0, "hp": -1.0, "fill": fill, "fill_mat": fm, "hw": hw}
 			fx.dust(root.position + Vector3(0.0, 0.1, 0.0), Vector3(hw, 0.1, 0.4), Color("b8a888"), 40)
 		"wall_break":

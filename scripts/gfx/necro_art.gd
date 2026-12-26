@@ -93,6 +93,8 @@ static func image(name: String) -> Image:
 			if img == null:
 				img = MageArt3.draw(name)
 			if img == null:
+				img = MageArt4.draw(name)
+			if img == null:
 				img = _rows(ROWS[name])
 	return _outline(img)
 

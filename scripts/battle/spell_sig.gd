@@ -10,7 +10,7 @@ extends RefCounted
 var fx: SpellFx
 var _rng := RandomNumberGenerator.new()
 var _links: Array[Dictionary] = [] ## Constellation : points d'impact récents reliés par des traits
-var necro: NecroSig ## sorts animés sur mesure : Nécromancien (NecroSig, NecroSig2) et Mage (MageSig, MageSig2, MageSig3)
+var necro: NecroSig ## sorts animés sur mesure : Nécromancien (NecroSig, NecroSig2) et Mage (MageSig à MageSig4)
 var recipe: SpellRecipe ## animations des grimoires de classe, décrites dans spells.json (« vfx »)
 
 
@@ -18,7 +18,7 @@ func _init(owner: SpellFx) -> void:
 	fx = owner
 	_rng.seed = 9137
 	recipe = SpellRecipe.new(self)
-	necro = MageSig3.new(self)
+	necro = MageSig4.new(self)
 
 
 func play(e: Dictionary) -> bool:
@@ -725,73 +725,6 @@ func s_ossements(ph: String, e: Dictionary) -> bool:
 # ================================================================ ARCANE
 
 
-# ================================================================ TERRE
-
-func s_jet_pierres(ph: String, e: Dictionary) -> bool:
-	match ph:
-		"fireball":
-			mover(FxArt.sprite("rock", Color("b8905a")), w3(e["from"], 1.0), w3(e["to"], 0.3), float(e["dur"]),
-				{"scale": 1.6, "arc": 1.8, "frames": spin_frames("rock", Color("b8905a")), "spin": 0.06})
-			return true
-		"explosion":
-			var pos: Vector2 = e["pos"]
-			fx.dust(w3(pos, 0.2), Vector3(0.4, 0.1, 0.4), Color("b8a888"), 30)
-			_burst(w3(pos, 0.3), 18, [Color("c8a070"), Color("6a5038"), Color(0.3, 0.25, 0.2, 0.0)], 3.0, 0.1, 0.6, -12.0, 60.0)
-			return true
-	return false
-
-
-func s_eboulement(ph: String, e: Dictionary) -> bool:
-	match ph:
-		"meteor":
-			var to: Vector2 = e["to"]
-			mover(FxArt.sprite("rock", Color("9a7a50")), w3(to + Vector2(0.0, 2.5), 5.0), w3(to, 0.4), float(e["dur"]),
-				{"scale": 3.4, "frames": spin_frames("rock", Color("9a7a50")), "spin": 0.1,
-				"trail": [Color(0.7, 0.65, 0.55, 0.6), Color(0.5, 0.45, 0.4, 0.0)], "trail_n": 20, "trail_life": 0.5, "trail_size": 0.2})
-			return true
-		"explosion":
-			var pos: Vector2 = e["pos"]
-			fx.dust(w3(pos, 0.2), Vector3(0.8, 0.1, 0.8), Color("b8a888"), 70)
-			line("cracks", {"pos": pos, "r": float(e["r"]), "n": 6, "dur": 1.2, "color": Color("5a4a3a"), "seed": int(pos.x * 7.0)})
-			_burst(w3(pos, 0.3), 20, [Color("9a7a50"), Color(0.35, 0.3, 0.25, 0.0)], 3.5, 0.18, 0.7, -12.0, 60.0)
-			return true
-	return false
-
-
-func s_faille_tellurique(ph: String, e: Dictionary) -> bool:
-	match ph:
-		"beam", "arrow":
-			return true
-		"column":
-			# La terre se fend le long de la colonne : faille rougeoyante et roches projetées.
-			var x := float(e["x"])
-			var y0 := float(e["y0"])
-			var y1 := float(e["y1"])
-			var prev := Vector2(x, y0)
-			for i in range(1, 15):
-				var q := Vector2(x + _rng.randf_range(-0.3, 0.3), lerpf(y0, y1, float(i) / 14.0))
-				line("crackseg", {"a": prev, "b": q, "dur": 1.8, "color": Color("ff8a3a"), "age": -0.03 * float(i)})
-				prev = q
-			emit(w3(Vector2(x, (y0 + y1) * 0.5), 0.1), Vector3(0.25, 0.05, (y1 - y0) * 0.5), 90, 1.0, Vector3.UP, 15.0, Vector2(2.5, 5.0), -12.0, 0.15,
-				[Color("ffb04a"), Color("8a6a40"), Color(0.3, 0.2, 0.15, 0.0)])
-			fx.dust(w3(Vector2(x, (y0 + y1) * 0.5), 0.2), Vector3(0.5, 0.1, (y1 - y0) * 0.5), Color("b8a888"), 80)
-			_light(w3(Vector2(x, (y0 + y1) * 0.5), 0.5), Color("ff6a2a"), 6.0, 2.0, 1.2)
-			return true
-	return false
-
-
-func s_cataclysme(ph: String, e: Dictionary) -> bool:
-	if ph != "quake":
-		return false
-	# En plus du séisme : roches qui pleuvent sur toute l'arène et ciel rougi.
-	for i in range(12):
-		var q := Vector2(_rng.randf_range(0.6, 8.4), _rng.randf_range(3.0, 15.0))
-		mover(FxArt.sprite("rock", Color("d8a050"), i % 4), w3(q, 7.0), w3(q, 0.3), 0.6, {"scale": 2.6, "delay": float(i) * 0.08,
-			"trail": [Color("ffb04a"), Color(0.4, 0.2, 0.1, 0.0)], "trail_n": 16, "trail_life": 0.4, "trail_size": 0.12})
-	fx._disc(Vector2(4.5, 8.0), 8.0, Color(0.5, 0.15, 0.05, 0.25), 1.6)
-	return false
-
-
 # ================================================================ SORTS DES COMPAGNONS ET DES CLASSES
 
 func s_charge_bastion(ph: String, e: Dictionary) -> bool:
@@ -1128,22 +1061,6 @@ func s_dechainement(ph: String, e: Dictionary) -> bool:
 
 # ================================================================ SORTS DE RÉFÉRENCE
 # Ces sorts gardent l'animation générique de leur phase, qu'ils sont désormais seuls à utiliser.
-
-
-func s_pic_rocheux(_ph: String, _e: Dictionary) -> bool:
-	return false # référence : colonne de roches générique
-
-
-func s_mur_pierre(_ph: String, _e: Dictionary) -> bool:
-	return false # référence : mur dessiné par TerrainView
-
-
-func s_seisme(_ph: String, _e: Dictionary) -> bool:
-	return false # référence : séisme générique (bande de poussière)
-
-
-func s_purifier(_ph: String, _e: Dictionary) -> bool:
-	return false # référence : colonne de lumière générique
 
 
 # ================================================================ ACTE 6 · souffles draconiques
