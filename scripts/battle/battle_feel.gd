@@ -245,7 +245,7 @@ func after() -> void:
 		var u: Unit = h["u"]
 		var sp: Dictionary = GameData.spells()[str(h["sid"])]
 		var late := 0.0
-		if str(sp["type"]) == "chain":
+		if str(sp["type"]) == "chain" and not sp.has("leap"):
 			# Les ricochets se voient l'un après l'autre.
 			late = -0.045 * float(link)
 			link += 1
@@ -887,6 +887,14 @@ func react(u: Unit) -> bool:
 			lift += 0.32 * sin(PI * ct / 0.36)
 			sy *= 1.0 + 0.18 * sin(TAU * ct / 0.36)
 			sx *= 1.0 - 0.1 * sin(TAU * ct / 0.36)
+	if u.shock_t > 0.0:
+		# Électrocuté : raide et secoué de spasmes.
+		any = true
+		var spasm := maxf(0.0, sin(_t * 9.0 + float(u.id) * 2.1))
+		off.x += (0.03 + 0.035 * spasm) * sin(_t * 83.0 + float(u.id) * 1.7)
+		lift += 0.05 * spasm * absf(sin(_t * 41.0 + float(u.id)))
+		sy *= 1.05 + 0.05 * spasm
+		sx *= 0.96
 	if u.rooted_t > 0.0 and u.team == 1:
 		any = true
 		off.x += 0.022 * sin(_t * 48.0 + float(u.id) * 1.7)

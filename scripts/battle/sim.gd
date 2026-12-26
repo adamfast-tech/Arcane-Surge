@@ -288,6 +288,7 @@ var frenzy_until := 0.0 ## fin de la dernière frénésie lancée (Rage de sang 
 var sacrificed := 0 ## invocations sacrifiées (Moisson d'âmes)
 ## Sorts à impact différé (projectile, météore) et zones actives (pluie, racines, vortex).
 var pending_impacts: Array[Dictionary] = []
+var pending_links: Array[Dictionary] = [] ## maillons d'une chaîne électrique qui n'ont pas encore frappé
 var spell_hits: Array[Dictionary] = [] ## coups des sorts depuis la dernière image (rendu : BattleFeel les lit et les vide)
 var spell_births: Array[Unit] = [] ## invocations levées par un sort depuis la dernière image (idem)
 var deaths: Array[Unit] = [] ## ennemis tombés depuis la dernière image (idem)
@@ -1537,6 +1538,7 @@ func _tick_status() -> void:
 				u.slow_stacks = 0
 		u.frozen_t = maxf(0.0, u.frozen_t - TICK)
 		u.rooted_t = maxf(0.0, u.rooted_t - TICK)
+		u.shock_t = maxf(0.0, u.shock_t - TICK)
 		u.wither_t = maxf(0.0, u.wither_t - TICK)
 		u.marked_t = maxf(0.0, u.marked_t - TICK)
 		u.weak_t = maxf(0.0, u.weak_t - TICK)
@@ -1685,7 +1687,7 @@ func _resolve_contacts() -> void:
 		a.engaged = a.brain != "abomination" or best.weight > 3.0 # elle avance à travers les petits
 		best.engaged = true
 		var a_can := a.atk_cd <= 0.0
-		var e_can := best.atk_cd <= 0.0
+		var e_can := best.atk_cd <= 0.0 and best.shock_t <= 0.0
 		if a.brain == "":
 			a.aim = best.pos - a.pos
 		if a_can and a.brain == "": # les autres frappent à leur manière (Undead)
@@ -1709,7 +1711,7 @@ func _ranged_attacks() -> void:
 			_event({"t": "beam", "a": a.pos, "b": t.pos, "color": "C79BFF" if a.kind == "wraith" else "C8F5A0", "dur": 0.08})
 			_hit(a, t)
 	for e in enemies:
-		if not e.alive or e.attack_range <= 0.0 or e.engaged or e.atk_cd > 0.0 or e.held_t > 0.0:
+		if not e.alive or e.attack_range <= 0.0 or e.engaged or e.atk_cd > 0.0 or e.held_t > 0.0 or e.shock_t > 0.0:
 			continue
 		var t := _nearest(_grid_a, e.pos, e.attack_range)
 		if t != null:
@@ -1734,7 +1736,7 @@ func _towers_attack() -> void:
 
 func _enemy_abilities() -> void:
 	for e in enemies:
-		if not e.alive or e.cast_interval <= 0.0 or e.cast_cd > 0.0 or e.frozen_t > 0.0:
+		if not e.alive or e.cast_interval <= 0.0 or e.cast_cd > 0.0 or e.frozen_t > 0.0 or e.shock_t > 0.0:
 			continue
 		var d: Dictionary = units_db[e.kind]
 		if e.role == "soigneur":
@@ -3401,6 +3403,8 @@ func _strike(c: Caster, sp: Dictionary, e: Unit, dmg: float, elem: String, origi
 		e.wither_t = maxf(e.wither_t, float(sp["wither"]))
 	if sp.has("stun") and e.role != "boss":
 		e.rooted_t = maxf(e.rooted_t, float(sp["stun"]))
+	if sp.has("shock") and e.role != "boss":
+		e.shock_t = maxf(e.shock_t, float(sp["shock"]))
 	if sp.has("bleed") and e.alive:
 		# Saignement : 3,5 % des PV (plafonnés) par seconde.
 		e.bleed_t = maxf(e.bleed_t, float(sp["bleed"]))
@@ -3454,7 +3458,22 @@ func _rally(c: Caster, r: Dictionary, at: Vector2, col: String) -> int:
 	return n
 
 
+## Chaîne électrique : la décharge atteint les ennemis l'un après l'autre.
+func _update_links() -> void:
+	for l in pending_links:
+		l["t"] = float(l["t"]) - TICK
+		var u: Unit = l["u"]
+		if float(l["t"]) <= 0.0 and u.alive:
+			_sid = str((l["sp"] as Dictionary).get("id", ""))
+			_sid_owner = int(l["c"])
+			_strike(casters[int(l["c"])], l["sp"], u, float(l["dmg"]), str(l["elem"]), l["from"])
+			_sid = ""
+	pending_links = pending_links.filter(func(l: Dictionary) -> bool: return float(l["t"]) > 0.0)
+
+
 func _update_impacts() -> void:
+	if not pending_links.is_empty():
+		_update_links()
 	var i := 0
 	while i < pending_impacts.size():
 		var p: Dictionary = pending_impacts[i]
@@ -3560,12 +3579,18 @@ func _chain(c: Caster, sp: Dictionary, at: Vector2, from: Vector2) -> bool:
 	var dmg := float(sp.get("damage", 40)) * c.atk_mult * _elem_mult(c, sp)
 	var reach := float(sp.get("range", 2.4))
 	var elem := str(sp.get("element", "foudre"))
+	var leap := float(sp.get("leap", 0.0)) # temps d'un maillon au suivant ; 0 : tout frappe d'un coup
 	var pts: Array = [from]
+	var who: Array = []
 	var hit := {}
 	for k in range(int(sp.get("bounces", 5)) + (int(_mod("chain_bonus")) if c.idx == 0 else 0)):
 		pts.append(tgt.pos)
 		hit[tgt.id] = true
-		_strike(c, sp, tgt, dmg, elem, pts[pts.size() - 2])
+		who.append(tgt)
+		if k == 0 or leap <= 0.0:
+			_strike(c, sp, tgt, dmg, elem, pts[pts.size() - 2])
+		else:
+			pending_links.append({"t": leap * float(k), "c": c.idx, "sp": sp, "u": tgt, "dmg": dmg, "elem": elem, "from": pts[pts.size() - 2]})
 		if tgt.alive and elem in ["feu", "givre", "nature", "ombre"] and sp.has("grimoire"):
 			_apply_status(tgt, elem)
 		dmg *= float(sp.get("falloff", 0.8))
@@ -3574,13 +3599,15 @@ func _chain(c: Caster, sp: Dictionary, at: Vector2, from: Vector2) -> bool:
 		for e in _query(_grid_e, tgt.pos, reach):
 			if e.alive and not hit.has(e.id):
 				var d: float = e.pos.distance_to(tgt.pos)
+				if leap > 0.0 and d < 1.2:
+					d = reach - 0.01 * (1.0 + d) # trop près : la chaîne préfère s'étendre
 				if d < bd:
 					bd = d
 					next = e
 		if next == null:
 			break
 		tgt = next
-	_event({"t": "lightning", "pts": pts, "dur": 0.45, "color": str(sp.get("color", "F0D23C"))})
+	_event({"t": "lightning", "pts": pts, "who": who, "leap": leap, "hold": float(sp.get("shock", 0.0)), "dur": 0.45, "color": str(sp.get("color", "F0D23C"))})
 	terrain.on_impact(c, sp, pts[1], 1.0, float(sp.get("damage", 40)) * c.atk_mult)
 	return true
 

@@ -3,7 +3,7 @@ extends MageSig
 ## Suite des sorts du Mage animés sur mesure : Foudre et Nature. Mêmes règles que MageSig.
 ## Images : MageArt2 ; décors de sol : shaders/spell_ground4.gdshader.
 
-const ART4 := {"decharge": ["kite", "key"], "eclair_chaine": ["wolf0", "wolf1", "wolf2"], "javelot_foudre": ["godarm", "keraunos"], "orage": ["raijin0", "raijin1", "taiko0", "taiko1"],
+const ART4 := {"decharge": ["kite", "key"], "javelot_foudre": ["godarm", "keraunos"], "orage": ["raijin0", "raijin1", "taiko0", "taiko1"],
 	"tempete": ["loong", "loongseg", "loongleg", "loongtail", "pearl"], "jugement_celeste": ["mjolnir"], "colere_ciel": ["tbird0", "tbird1"], "champ_statique": ["tesla"],
 	"ronces": ["hedgeball0", "hedgeball1", "hedgeball2", "hedgeball3", "hedgehog", "briar"], "racines": ["mandrake0", "mandrake1", "rootclaw"], "nuee_lucioles": ["jar", "lid"],
 	"epines": ["cactus0", "cactus1", "cactus2", "cactusflower"], "etreinte_foret": ["ent0", "ent1", "woodhand"], "seve_vitale": ["trunk", "canopy0", "canopy1", "canopy2", "canopy3"],
@@ -161,65 +161,181 @@ func _d_decharge(mm: MultiMesh, n: int, cap: int, s: Dictionary, t: float) -> in
 	return _bolts(mm, n, cap, s, t)
 
 
-const LEAP := 0.1 ## un bond du loup de foudre
+const ARC := Color("4f7dff")
+const ARC2 := Color("cfeaff")
+const PULSE := 0.6 ## le courant repasse dans toute la chaîne
 
 
-## Éclair en chaîne : un loup de foudre bondit de proie en proie, puis hurle et se dissout en étincelles.
+## Éclair en chaîne : la décharge fouette le premier ennemi, l'enserre dans ses anneaux et saute au suivant.
+## Tous restent reliés et figés ; le courant repasse dans la chaîne, puis elle claque et les lâche un à un.
 func s_eclair_chaine(ph: String, e: Dictionary) -> bool:
 	if ph != "lightning":
 		return false
 	var pts: Array = e["pts"]
-	var run := LEAP * float(pts.size() - 1)
-	_start("eclair_chaine", {"pos": pts[-1], "r": 1.2}, run + 1.15, {"pts": pts, "run": run, "wolf": _blade("wolf0", 0.6, run + 1.15), "bolts": []})
-	Snd.sfx("roar_wolf", -2.0, 1.5, 0.05)
+	var who: Array = e.get("who", [])
+	var nodes: Array = []
+	for i in range(1, pts.size()):
+		nodes.append({"u": who[i - 1] if i <= who.size() else null, "pos": pts[i], "hit": -1.0, "live": false, "cage": null})
+	var leap := float(e.get("leap", 0.09))
+	var run := leap * float(nodes.size() - 1)
+	var s := _start("eclair_chaine", {"pos": pts[1], "r": 1.2}, run + float(e.get("hold", 2.5)) + 0.5, {"nodes": nodes, "links": [], "leap": leap, "run": run, "from": _tip(e)})
+	_link(s, -1, 0, 0.5)
+	fx._flash(s["from"], 1.8, ARC2, 0.14)
+	fx.feel._dim_to = 1.0
+	fx.feel._dim_left = run + 0.7
+	Snd.sfx("foudre_proj", 2.0, 1.1, 0.04)
+	Snd.sfx("foudre_loop", -5.0, 1.15, 0.03)
 	return true
+
+
+## Milieu du corps d'un maillon ; -1 : le bâton du lanceur.
+func _node_at(s: Dictionary, i: int) -> Vector3:
+	if i < 0:
+		return s["from"]
+	var nd: Dictionary = s["nodes"][i]
+	var u: Unit = nd["u"]
+	if u != null and u.alive:
+		nd["pos"] = u.pos
+		return SpellSig.w3(u.pos, _tall(u) * 0.5)
+	return SpellSig.w3(nd["pos"], 0.3)
+
+
+func _tall(u: Unit) -> float:
+	return maxf(0.6, SpriteAtlas.height_m(u.sprite) * u.scale)
+
+
+func _link(s: Dictionary, a: int, b: int, dur: float) -> void:
+	var l := _node_at(s, a).distance_to(_node_at(s, b))
+	var mi := ground(112, Vector2.ZERO, Vector2(1.0, 2.4), dur, Color(ARC, _rng.randf()), ARC2, -1.0)
+	var m := mi.material_override as ShaderMaterial
+	m.render_priority = 0
+	m.set_shader_parameter("size", Vector2(maxf(0.3, l), 2.4))
+	(s["links"] as Array).append({"mi": mi, "m": m, "a": a, "b": b, "born": s["t"], "off": false})
+
+
+## Éteint un décor en « left » s.
+func _cut(m: ShaderMaterial, left: float) -> void:
+	m.set_shader_parameter("dur", minf(float(m.get_shader_parameter("dur")), float(m.get_shader_parameter("t")) + left))
+
+
+## Un ennemi lâche la chaîne (mort ou libéré) : ses liens claquent.
+func _drop_node(s: Dictionary, i: int) -> void:
+	var nd: Dictionary = s["nodes"][i]
+	nd["live"] = false
+	if is_instance_valid(nd["cage"]):
+		_cut((nd["cage"] as MeshInstance3D).material_override as ShaderMaterial, 0.22)
+	for l: Dictionary in s["links"]:
+		if not bool(l["off"]) and (int(l["a"]) == i or int(l["b"]) == i):
+			l["off"] = true
+			if is_instance_valid(l["mi"]):
+				_cut(l["m"], 0.18)
+
+
+## Relie entre eux les ennemis encore pris, par-dessus ceux qui sont tombés.
+func _knit(s: Dictionary) -> void:
+	var prev := -1
+	var nodes: Array = s["nodes"]
+	for i in range(nodes.size()):
+		if not bool(nodes[i]["live"]):
+			continue
+		if prev >= 0 and not (s["links"] as Array).any(func(l: Dictionary) -> bool: return not bool(l["off"]) and int(l["a"]) == prev and int(l["b"]) == i):
+			_link(s, prev, i, float(s["dur"]) - float(s["t"]))
+		prev = i
+
+
+func _grab(s: Dictionary, i: int, t: float) -> void:
+	var nd: Dictionary = s["nodes"][i]
+	var u: Unit = nd["u"]
+	var at := _node_at(s, i)
+	var held := u != null and u.alive and u.shock_t > 0.0
+	var tall := _tall(u) if u != null else 0.8
+	var left := float(s["dur"]) - t
+	nd["hit"] = t
+	nd["live"] = held
+	nd["cage"] = _panel(113, at + _cam().z * 0.3, Vector2(tall * 1.05 + 1.3, tall + 1.2), left if held else 0.45, Color(ARC, _rng.randf()), ARC2, 0.0)
+	((nd["cage"] as MeshInstance3D).material_override as ShaderMaterial).render_priority = 3
+	ground(100, nd["pos"], Vector2.ONE * 1.8, 0.9, ARC, ARC2, _r(0.0, 9.0))
+	_drops(nd["pos"], 12, 6.0, [VOLT[0], VOLT[2], Color(1.2, 1.8, 2.6)], 0.12)
+	fx._flash(at, 1.3, ARC2, 0.08)
+	if i % 2 == 0:
+		fx._light(at, ARC2, 3.0, 1.5, left if held else 0.4, 0.5)
+	fx.feel._shock_cam(0.3 if i > 0 else 0.5, 0.25 if i % 2 == 0 else -0.25, 0.25)
+	Snd.sfx("foudre_hit", 0.0, 0.85 + 0.09 * float(i), 0.03)
+	if not held:
+		for l: Dictionary in s["links"]:
+			if int(l["b"]) == i and int(l["a"]) >= 0:
+				l["off"] = true
+				_cut(l["m"], 0.4)
+	if i + 1 < (s["nodes"] as Array).size():
+		_link(s, i, i + 1, float(s["dur"]) - t)
 
 
 func _u_eclair_chaine(s: Dictionary, t: float, _delta: float) -> void:
 	var f := fx.feel
-	var pts: Array = s["pts"]
-	var run := float(s["run"])
-	var wolf := _held(s["wolf"])
-	for i in range(1, pts.size()):
-		if _once(s, "bite%d" % i, LEAP * float(i)):
-			_bolt(s, SpellSig.w3(pts[i - 1], 0.6), SpellSig.w3(pts[i], 0.6), 0.55, 0.11)
-			_hit_bolt(pts[i], 1.05)
-			sig.line("rays", {"pos": pts[i], "r": 1.0, "n": 6, "dur": 0.22, "color": YELLOW})
-			f._shock_cam(0.24, 0.25 if i % 2 == 0 else -0.25, 0.15)
-			Snd.sfx("foudre_hit", -2.0, 0.85 + 0.1 * float(i), 0.03)
-	if wolf == null:
-		return
-	if t < run:
-		var i := int(t / LEAP)
-		var k := fposmod(t, LEAP) / LEAP
-		var a := SpellSig.w3(pts[i], 0.5)
-		var b := SpellSig.w3(pts[i + 1], 0.5)
-		wolf.texture = NecroArt.get_tex("wolf0" if k < 0.65 else "wolf1")
-		var d := Vector2.from_angle(_screen_angle(a, b))
-		var tilt := clampf(atan2(d.y, absf(d.x)), -0.55, 0.55) + 0.45 * cos(k * PI)
-		_heading(wolf, a.lerp(b, k) + Vector3(0.0, 0.8 * sin(k * PI), 0.0), tilt if d.x >= 0.0 else PI - tilt, Vector2(1.2, 1.05))
-		return
-	# Il se dresse près de la dernière proie et hurle.
-	var h := t - run
-	var at := (pts[-1] as Vector2) + Vector2(0.75 if (pts[-1] as Vector2).x < 5.5 else -0.75, -0.1)
-	wolf.texture = NecroArt.get_tex("wolf2")
-	wolf.flip_h = false
-	_turn(wolf, SpellSig.w3(at, 1.05) + _cam().x * 0.03 * sin(t * 80.0), 0.0, Vector2(1.0, 1.0 + 0.09 * sin(h * 9.0)) * (0.7 + 0.45 * _pop(h, 14.0)))
-	wolf.visible = h < 0.85
-	for j in range(3):
-		if _once(s, "howl%d" % j, run + 0.12 + 0.2 * float(j)):
-			sig.line("shock", {"pos": at, "r": 1.6 + 0.6 * float(j), "dur": 0.45, "color": YELLOW if j % 2 == 0 else BLUE})
-			for q in range(2):
-				_bolt(s, SpellSig.w3(at, 1.3), SpellSig.w3(at + Vector2.from_angle(_rng.randf() * TAU) * 1.5, 0.1), 0.16, 0.07)
-			if j == 0:
-				Snd.sfx("roar_wolf", 3.0, 1.15, 0.03)
-	if _once(s, "gone", run + 0.85):
-		_drops(at, 26, 7.0, VOLT, 0.16)
-		fx._flash(SpellSig.w3(at, 0.9), 2.4, Color("fff8d0"), 0.14)
-
-
-func _d_eclair_chaine(mm: MultiMesh, n: int, cap: int, s: Dictionary, t: float) -> int:
-	return _bolts(mm, n, cap, s, t)
+	var nodes: Array = s["nodes"]
+	var leap := float(s["leap"])
+	var last_hit := true
+	# Le courant repasse d'un bout à l'autre : un renflement court le long des liens, chaque ennemi sursaute à son passage.
+	var beat := fposmod(t - float(s["run"]) - 0.25, PULSE) / 0.08 if t > float(s["run"]) + 0.25 else -9.0
+	var turn := int((t - float(s["run"]) - 0.25) / PULSE)
+	var rank := 0
+	for i in range(nodes.size()):
+		var nd: Dictionary = nodes[i]
+		var u: Unit = nd["u"]
+		if float(nd["hit"]) < 0.0:
+			var due := leap * float(i)
+			if (t >= due - 0.02 and (u == null or not u.alive or u.shock_t > 0.0)) or t >= due + 0.08:
+				_grab(s, i, t)
+			else:
+				last_hit = false
+			continue
+		if not bool(nd["live"]):
+			continue
+		if u == null or not u.alive or u.shock_t <= 0.0: # il lâche : la chaîne claque
+			_drop_node(s, i)
+			s["knit"] = true
+			var free := u != null and u.alive
+			sig.line("rays", {"pos": nd["pos"], "r": 1.1, "n": 7, "dur": 0.2, "color": ARC2})
+			_drops(nd["pos"], 14, 6.5, [VOLT[0], VOLT[2], Color(1.2, 1.8, 2.6)], 0.12)
+			fx._flash(_node_at(s, i), 1.6, ARC2, 0.1)
+			for j in range(3):
+				f._puff((nd["pos"] as Vector2) + Vector2(_r(-0.25, 0.25), 0.0), 0.5, Vector3(_r(-0.3, 0.3), _r(0.9, 1.5), 0.0), _r(0.4, 0.6), _r(0.6, 0.9), 0.05 * float(j), 0.05, "physique", Color(0.45, 0.45, 0.55))
+			Snd.sfx("foudre_hit", -4.0 if free else -2.0, 1.25 + 0.06 * float(i), 0.05)
+			continue
+		var pass_ := beat - float(rank)
+		rank += 1
+		var glow := exp(-pass_ * 0.55) if pass_ >= 0.0 else 0.0
+		if is_instance_valid(nd["cage"]):
+			var cage := nd["cage"] as MeshInstance3D
+			_aim(cage, _node_at(s, i) + _cam().z * 0.3, 1.0)
+			(cage.material_override as ShaderMaterial).set_shader_parameter("power", glow)
+		if pass_ >= 0.0 and _once(s, "jerk%d_%d" % [turn, i], 0.0):
+			f._react[u.id] = [Vector2(_r(-1.0, 1.0), 0.3), 0.55, 0.0, false]
+			_drops(nd["pos"], 5, 4.5, [VOLT[0], Color(1.2, 1.8, 2.6)], 0.1)
+			if rank == 1:
+				Snd.sfx("sw_spark", -4.0, _r(0.9, 1.1), 0.05)
+		if _rng.randf() < 0.16: # étincelles qui tombent du corps
+			f._spark((nd["pos"] as Vector2) + Vector2(_r(-0.3, 0.3), 0.0), _tall(u) * _r(0.4, 1.0), Vector3(_r(-1.5, 1.5), _r(0.0, 1.5), 0.0), VOLT[2] if _rng.randf() < 0.5 else VOLT[0], _r(0.07, 0.12), 0.5, -9.0, 0.2)
+	if (last_hit and _once(s, "first_knit", float(s["run"]) + 0.4)) or bool(s.get("knit", false)):
+		s["knit"] = false
+		_knit(s)
+	var order := {}
+	for i in range(nodes.size()):
+		if bool(nodes[i]["live"]):
+			order[i] = order.size()
+	for l: Dictionary in s["links"]:
+		if not is_instance_valid(l["mi"]):
+			continue
+		var a := _node_at(s, int(l["a"]))
+		var b := _node_at(s, int(l["b"]))
+		var len_ := maxf(0.3, a.distance_to(b))
+		var x := (b - a) / len_
+		var y := _cam().z.cross(x).normalized()
+		(l["mi"] as MeshInstance3D).global_transform = Transform3D(Basis(x * len_, x.cross(y), -y), (a + b) * 0.5 - _cam().z * 0.12) # derrière les corps
+		var m: ShaderMaterial = l["m"]
+		m.set_shader_parameter("size", Vector2(len_, 2.4))
+		var k := beat - float(order[l["a"]]) if order.has(l["a"]) and order.has(l["b"]) else -1.0
+		m.set_shader_parameter("power", k if k >= 0.0 and k <= 1.0 else -1.0)
 
 
 ## Javelot de foudre : le bras de marbre d'un dieu sort de terre, brandit la foudre antique et la lance dans la colonne.

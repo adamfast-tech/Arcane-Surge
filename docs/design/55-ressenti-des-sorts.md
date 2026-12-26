@@ -154,12 +154,12 @@ Boule de feu et Météore gardent leur scène d'origine. Code : `scripts/battle/
 
 ### Mage (lot 2 : Foudre et Nature)
 
-Code : `scripts/battle/mage_sig2.gd` (`MageSig2`, qui étend `MageSig`), images `scripts/gfx/mage_art2.gd` (`MageArt2`), décors `shaders/spell_ground4.gdshader` (100 figure de foudre, 101 couloir foudroyé, 102 circuit, 103 anneau d'orage, 105 ronces, 106 racines, 107 désert, 108 souche, 109 pourriture, 110 marais, 111 sève). Les éclairs passent tous par `_bolt` (un zigzag redessiné 22 fois par seconde, qui s'éteint seul) et `_hit_bolt` (l'impact au sol).
+Code : `scripts/battle/mage_sig2.gd` (`MageSig2`, qui étend `MageSig`), images `scripts/gfx/mage_art2.gd` (`MageArt2`), décors `shaders/spell_ground4.gdshader` (100 figure de foudre, 101 couloir foudroyé, 102 circuit, 103 anneau d'orage, 105 ronces, 106 racines, 107 désert, 108 souche, 109 pourriture, 110 marais, 111 sève ; face caméra : 112 arc électrique entre deux points, 113 anneaux qui enserrent un ennemi). Les éclairs passent tous par `_bolt` (un zigzag redessiné 22 fois par seconde, qui s'éteint seul) et `_hit_bolt` (l'impact au sol).
 
 | Sort | Scène |
 |---|---|
 | Décharge | Le cerf-volant de Franklin passe, le ciel le frappe, et la clé au bout du fil rend l'éclair aux ennemis. |
-| Éclair en chaîne | Un loup de foudre bondit de proie en proie, puis s'assied, hurle et se dissout en étincelles. |
+| Éclair en chaîne | La décharge fouette le premier ennemi, l'enserre dans ses anneaux et saute au suivant ; tous restent reliés et électrocutés 2,5 s, le courant repasse dans la chaîne, puis elle claque et les lâche un à un. |
 | Javelot de foudre | Le bras de marbre d'un dieu sort de terre, brandit la foudre antique et la lance dans la colonne. |
 | Orage | Raijin trône sur son nuage au milieu de six tambours ; chaque coup de baguette fait tomber la foudre. |
 | Tempête | Un dragon d'orage descend des nuages et tourne au-dessus de la zone ; sa perle foudroie les ennemis. |
@@ -174,6 +174,8 @@ Code : `scripts/battle/mage_sig2.gd` (`MageSig2`, qui étend `MageSig`), images 
 | Sève vitale | Un arbre traverse les quatre saisons sur la Barrière ; sa sève d'or court d'un bout à l'autre. |
 | Floraison putride | Un arum géant s'ouvre dans la pourriture et exhale son nuage, au milieu des mouches et des champignons. |
 | Marais | Un crapaud géant jaillit de l'eau, saute de nénuphar en nénuphar, gobe une mouche et replonge. |
+
+L'électrocution (`shock` dans `spells.json`, `Unit.shock_t`) est un vrai état : ni marche, ni attaque, ni capacité ; les boss y résistent. `leap` est le temps qu'un maillon met à atteindre le suivant : les ennemis sont frappés l'un après l'autre (`pending_links`).
 
 Champ statique garde sa bobine pendant les 7 s du terrain ; le Marais, lui, laisse la place à la surface d'eau du jeu quand le crapaud a replongé.
 

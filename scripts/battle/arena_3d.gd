@@ -2978,6 +2978,9 @@ func _tint(u: Unit) -> Color:
 		if u.role == "boss":
 			return Color(1.2, 1.05, 1.05)
 		return Color(1.9, 0.75, 0.75) if u.team == 1 else Color(1.8, 1.8, 1.8)
+	if u.shock_t > 0.0:
+		# Électrocuté : il claque du blanc au bleu nuit, sans rythme régulier.
+		return [Color(1.9, 1.95, 2.2), Color(0.75, 0.95, 1.7), Color(0.3, 0.36, 0.75), Color(1.1, 1.25, 1.8)][hash(Vector2i(int(t * 13.0), u.id)) % 4]
 	if u.frozen_t > 0.0:
 		return Color(0.65, 0.9, 1.45)
 	if u.rooted_t > 0.0 or u.zone_slow > 0.0:

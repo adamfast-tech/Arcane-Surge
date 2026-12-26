@@ -15,7 +15,6 @@ static func draw(name: String) -> Image:
 	var k := int(name.right(1)) if name.right(1).is_valid_int() else 0
 	match name:
 		"kite": return _kite()
-		"wolf0", "wolf1", "wolf2": return _wolf(k)
 		"godarm": return _godarm()
 		"keraunos": return _keraunos()
 		"taiko0", "taiko1": return _taiko(k == 1)
@@ -69,61 +68,6 @@ static func _kite() -> Image:
 	_seg(img, top, bot, 2.0, "W")
 	_seg(img, l, r, 2.0, "W")
 	_path(img, [Vector2(27, 8), Vector2(20, 19), Vector2(27, 20), Vector2(19, 36)], 3.0, 2.0, "5")
-	return img
-
-
-## Loup de foudre vers la droite : 0 bond étiré, 1 ramassé, 2 assis qui hurle.
-static func _wolf(k: int) -> Image:
-	if k == 2:
-		var h := _new(53, 62)
-		_path(h, [Vector2(14, 55), Vector2(5, 53), Vector2(8, 46), Vector2(0, 38)], 6.0, 2.0, "y") # queue en éclair
-		_ball(h, Vector2(18, 49), 10.0, "8", "7", "6")
-		_seg(h, Vector2(27, 34), Vector2(29, 59), 5.0, "9")
-		_path(h, [Vector2(18, 46), Vector2(25, 33), Vector2(30, 21)], 15.0, 10.0, "7")
-		_path(h, [Vector2(27, 45), Vector2(32, 33), Vector2(34, 23)], 5.0, 4.0, "6") # poitrail
-		_seg(h, Vector2(33, 34), Vector2(36, 59), 5.0, "7")
-		_seg(h, Vector2(15, 59), Vector2(25, 59), 4.0, "7")
-		_seg(h, Vector2(36, 59), Vector2(39, 59), 4.0, "6")
-		_ball(h, Vector2(33, 17), 7.0, "8", "7", "6")
-		_tri(h, Vector2(37, 17), Vector2(43, 4), Vector2(49, 11), "E") # gueule ouverte vers le ciel
-		_path(h, [Vector2(35, 14), Vector2(40, 8), Vector2(43, 2)], 7.0, 3.0, "7")
-		_path(h, [Vector2(37, 19), Vector2(43, 16), Vector2(48, 11)], 4.0, 2.0, "8")
-		_rect(h, 43, 1, 2, 2, "n")
-		_tri(h, Vector2(27, 14), Vector2(32, 10), Vector2(19, 3), "8")
-		_tri(h, Vector2(26, 18), Vector2(29, 12), Vector2(16, 10), "7")
-		for i in range(5): # crinière d'éclairs
-			_tri(h, Vector2(26.0 - float(i) * 2.2, 18 + i * 6), Vector2(24.0 - float(i) * 2.2, 25 + i * 6), Vector2(14.0 - float(i) * 2.2, 17 + i * 6), "y" if i % 2 == 0 else "1")
-		_seg(h, Vector2(34, 13), Vector2(37, 11), 1.0, "0")
-		return h
-	var img := _new(71, 41)
-	var tuck := k == 1
-	_path(img, [Vector2(18, 17), Vector2(9, 9), Vector2(11, 16), Vector2(0, 11)], 5.0, 2.0, "7") # queue en éclair
-	if tuck:
-		_path(img, [Vector2(21, 21), Vector2(32, 27), Vector2(27, 37)], 6.0, 3.5, "8")
-		_path(img, [Vector2(45, 21), Vector2(36, 28), Vector2(42, 37)], 5.0, 3.0, "8")
-		_path(img, [Vector2(19, 21), Vector2(27, 29), Vector2(21, 38)], 6.0, 3.5, "7")
-		_path(img, [Vector2(48, 21), Vector2(41, 30), Vector2(48, 38)], 5.0, 3.0, "7")
-	else:
-		_path(img, [Vector2(21, 20), Vector2(13, 24), Vector2(4, 35)], 6.0, 3.0, "8")
-		_path(img, [Vector2(45, 20), Vector2(56, 25), Vector2(65, 34)], 5.0, 3.0, "8")
-		_path(img, [Vector2(19, 20), Vector2(9, 21), Vector2(0, 28)], 6.0, 3.0, "7")
-		_path(img, [Vector2(48, 19), Vector2(60, 21), Vector2(70, 28)], 5.0, 3.0, "7")
-	_ball(img, Vector2(21, 18), 8.0, "8", "7", "6")
-	_ball(img, Vector2(44, 17), 9.5, "8", "7", "6")
-	_seg(img, Vector2(20, 18), Vector2(44, 17), 12.0, "7")
-	_seg(img, Vector2(22, 23), Vector2(40, 23), 2.5, "8")
-	_seg(img, Vector2(18, 13), Vector2(42, 11), 2.0, "6")
-	_path(img, [Vector2(46, 14), Vector2(54, 10)], 10.0, 9.0, "7")
-	_ball(img, Vector2(56, 10), 6.5, "8", "7", "6")
-	_tri(img, Vector2(59, 6), Vector2(58, 14), Vector2(70, 11), "7")
-	_tri(img, Vector2(57, 14), Vector2(62, 13), Vector2(67, 17), "8") # gueule ouverte
-	_tri(img, Vector2(52, 6), Vector2(57, 5), Vector2(49, -2), "7")
-	_tri(img, Vector2(55, 5), Vector2(59, 6), Vector2(55, -2), "6")
-	for i in range(5): # crinière d'éclairs
-		_tri(img, Vector2(52 - i * 5, 5 + i), Vector2(47 - i * 5, 9 + i), Vector2(42 - i * 5, 1 + i), "y")
-	_rect(img, 58, 8, 3, 2, "y")
-	_dot(img, 60, 8, "E")
-	_dot(img, 69, 11, "E")
 	return img
 
 

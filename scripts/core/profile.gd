@@ -1913,7 +1913,7 @@ static func spell_power(id: String) -> int:
 					p = float(sp.get("count", 1)) * (float(sp.get("blast", 60)) * float(area.call(float(sp.get("blast_r", 1.4)))) + float(sp.get("root", 0.0)) * 15.0)
 	p += dmg * float(sp.get("nexus_ratio", 0.0)) * 2.0 + float(sp.get("surge_gain", 0.0)) * 20.0
 	# Effets du grimoire de classe : marque, givre, recul, exécution, gros gibier, critique, renfort.
-	p += float(sp.get("weak", 0.0)) * 6.0 + float(sp.get("stun", 0.0)) * 12.0 + float(sp.get("heal_per", 0.0)) * float(sp.get("count", 0)) * 6.0
+	p += float(sp.get("weak", 0.0)) * 6.0 + float(sp.get("stun", 0.0)) * 12.0 + float(sp.get("shock", 0.0)) * 20.0 + float(sp.get("heal_per", 0.0)) * float(sp.get("count", 0)) * 6.0
 	p += float(sp.get("mark", 0.0)) * 5.0 + float(sp.get("chill", 0)) * 15.0 + float(sp.get("knock", 0.0)) * 20.0 + float(sp.get("bleed", 0.0)) * 8.0
 	if bool(sp.get("chain_bolt", false)):
 		p += dmg * 0.4 * 2.0

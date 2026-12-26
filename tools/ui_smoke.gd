@@ -653,6 +653,45 @@ func _zone4_ok() -> bool:
 	return true
 
 
+## Éclair en chaîne : les ennemis sont pris l'un après l'autre, restent figés 2,5 s puis repartent ; un boss résiste.
+func _shock_ok() -> bool:
+	var s := BattleSim.new()
+	s.setup(GameData.level("z04_l10"), GameData.party(), 6, {"solo": true})
+	s._flush()
+	var foes: Array[Unit] = []
+	for k in range(3):
+		var f := s._spawn_enemy("yeti", Vector2(3.0 + 1.4 * float(k), 9.0))
+		f.hp = 9000.0
+		f.max_hp = 9000.0
+		foes.append(f)
+	s._flush()
+	s._build_grids()
+	var pl := s.player()
+	var sp: Dictionary = GameData.spells()["eclair_chaine"]
+	var cast := s._chain(pl, sp, foes[0].pos, Vector2(4.5, 0.0))
+	var one := foes[0].shock_t > 0.0 and foes[2].shock_t <= 0.0
+	for k in range(int(0.3 / BattleSim.TICK)):
+		s._update_impacts()
+	var all := foes.all(func(f: Unit) -> bool: return f.shock_t > 0.0 and f.hp < 9000.0 and f.speed_factor() == 0.0)
+	var y0 := foes[1].pos.y
+	for k in range(20):
+		s._move_units()
+	var still := foes[1].pos.y == y0
+	for f in foes:
+		f.shock_t = 0.0
+	for k in range(20):
+		s._move_units()
+	var freed := foes[1].pos.y < y0
+	s._strike(pl, sp, s.boss, 10.0, "foudre", Vector2(4.5, 0.0))
+	var immune := s.boss.shock_t <= 0.0
+	s.terrain.sim = null
+	print("électrocution : lancé ", cast, ", l'un après l'autre ", one, ", tous pris ", all, ", figés ", still, ", relâchés ", freed, ", boss résistant ", immune)
+	if not (cast and one and all and still and freed and immune):
+		push_error("électrocution de l'Éclair en chaîne incorrecte")
+		return false
+	return true
+
+
 ## Zone 5 (étape 15.1) : cycle soleil/lune, mirages, miroirs (renvoi des tirs, rayon de jour),
 ## énigmes du Sphinx (bonne et mauvaise réponse, Couronne de l'Énigme), sprites.
 func _zone5_ok() -> bool:
@@ -839,6 +878,9 @@ func _run() -> void:
 		quit(1)
 		return
 	if not _zone4_ok():
+		quit(1)
+		return
+	if not _shock_ok():
 		quit(1)
 		return
 	if not _zone5_ok():

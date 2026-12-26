@@ -47,6 +47,7 @@ var poison_stacks := 0
 var poison_t := 0.0
 var poison_unit := 0.0
 var rooted_t := 0.0
+var shock_t := 0.0 ## électrocuté : ni marche, ni attaque, ni capacité
 var wither_t := 0.0
 var shield := 0.0
 var enraged_t := 0.0 ## cri de guerre (Gharok, Varg) : +30 % de dégâts
@@ -108,6 +109,6 @@ var anim := 0.0
 
 
 func speed_factor() -> float:
-	if frozen_t > 0.0 or rooted_t > 0.0:
+	if frozen_t > 0.0 or rooted_t > 0.0 or shock_t > 0.0:
 		return 0.0
 	return maxf(0.25, 1.0 - 0.15 * float(slow_stacks)) * (1.0 - zone_slow)

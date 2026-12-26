@@ -1,5 +1,6 @@
 // Décors des sorts de Foudre et de Nature du Mage (MageSig2). Même contrat que spell_ground2.
 // 100 figure de Lichtenberg, 101 couloir foudroyé, 102 circuit imprimé, 103 anneau d'orage, 105 ronces, 106 racines, 107 allée du désert,
+// 112 arc électrique entre deux points (face caméra), 113 anneaux qui enserrent un ennemi (face caméra) ;
 // 108 souche aux anneaux de croissance, 109 pourriture, 110 marais, 111 sève le long de la Barrière.
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
@@ -224,6 +225,111 @@ vec4 sap(vec2 p, vec2 box) {
 	return vec4(0.0);
 }
 
+// Zigzag : bruit en lignes brisées, de -0.5 à 0.5.
+float zig(float x, float s) {
+	float i = floor(x);
+	return mix(hash(vec2(i, s)), hash(vec2(i + 1.0, s)), x - i) - 0.5;
+}
+vec4 over(vec4 a, vec4 b) { // b par-dessus a
+	float k = b.a + a.a * (1.0 - b.a);
+	return k <= 0.0 ? vec4(0.0) : vec4((b.rgb * b.a + a.rgb * a.a * (1.0 - b.a)) / k, k);
+}
+float strand(float x, float len, float s, float amp) { // un brin, tenu aux deux bouts
+	float end = min(1.0, (len * 0.5 - abs(x)) * 1.7);
+	return max(0.0, end) * amp * (zig(x * 1.6 + 40.0, s) * 1.5 + zig(x * 4.4 + 80.0, s + 3.0) * 0.6);
+}
+float toward(float x, float y, float len, float s, float amp) { // distance à ce brin
+	float y0 = strand(x, len, s, amp);
+	float slope = (strand(x + 0.04, len, s, amp) - y0) / 0.04;
+	return abs(y - y0) / sqrt(1.0 + slope * slope);
+}
+vec4 arcbolt(vec2 p, vec2 box) { // c1.a = graine, power = place du renflement (0 à 1), négatif : aucun
+	float len = box.x;
+	float u = p.x / len + 0.5;
+	if (u > t / 0.07) return vec4(0.0);
+	float seed = floor(c1.a * 50.0) + 1.0;
+	float frame = floor(t * 17.0 + c1.a * 9.0);
+	float s = seed + mod(frame, 61.0) * 7.0;
+	float left = clamp((dur - t) / 0.18, 0.0, 1.0);
+	float born = exp(-t * 7.0);
+	float bump = power >= 0.0 ? exp(-abs(u - power) * len * 1.8) : 0.0;
+	float big = clamp((len - 1.2) / 3.5, 0.0, 1.0); // un lien court reste fin
+	float amp = mix(0.24, 0.62, big);
+	float d = toward(p.x, p.y, len, s, amp);
+	float w = (mix(0.034, 0.055, big) + 0.02 * big * hash(vec2(frame, 5.0)) + 0.05 * born + 0.07 * bump) * left;
+	vec4 c = vec4(0.0);
+	if (d < w + mix(0.14, 0.42, big)) c = vec4(c1.rgb * 0.7, 0.18 + 0.2 * bump);
+	if (big > 0.2 && d < w + 0.2) c = vec4(c1.rgb, 0.45);
+	for (int i = 0; i < (big > 0.2 ? 2 : 0); i++) { // brins secondaires
+		float k = float(i);
+		if (hash(vec2(frame, 11.0 + k)) < 0.3) continue;
+		float d2 = toward(p.x, p.y, len, s + 13.0 + k * 9.0, amp * 1.8);
+		if (d2 < 0.03) c = over(c, vec4(c2.rgb, 0.95));
+		else if (d2 < 0.1) c = over(c, vec4(c1.rgb, 0.6));
+	}
+	for (int i = 0; i < (big > 0.2 ? 6 : 1); i++) { // fourches
+		float k = float(i);
+		float h = hash(vec2(frame + k * 3.0, seed));
+		float x0 = (h - 0.5) * len * 0.9;
+		float reach = mix(0.5, 1.0, big) * (0.35 + 0.8 * hash(vec2(h * 9.0, k)));
+		float way = hash(vec2(k, frame)) > 0.35 ? 1.0 : -1.0;
+		float up = hash(vec2(k + 4.0, h)) > 0.5 ? 1.0 : -1.0;
+		float q = (p.x - x0) * way;
+		if (q < 0.0 || q > reach) continue;
+		float yb = strand(x0, len, s, amp) + up * q * 0.9 + zig(q * 6.0, h * 20.0) * 0.3 * min(1.0, q * 5.0);
+		float d3 = abs(p.y - yb) * 0.72;
+		float w3 = 0.045 * (1.0 - q / reach) + 0.012;
+		if (d3 < w3) c = over(c, vec4(c2.rgb, 1.0));
+		else if (d3 < w3 + 0.07) c = over(c, vec4(c1.rgb, 0.55));
+	}
+	if (d < w + mix(0.06, 0.08, big)) c = over(c, vec4(mix(c1.rgb, c2.rgb, 0.7 * big), 1.0));
+	if (d < w) c = vec4(1.0);
+	c.a *= left;
+	return c;
+}
+vec4 cage(vec2 p, vec2 box) { // c1.a = graine, power = passage du courant
+	vec2 body = vec2(box.x * 0.5 - 0.6, box.y * 0.5 - 0.55);
+	float left = clamp((dur - t) / 0.22, 0.0, 1.0);
+	float grab = exp(-t * 15.0);
+	float frame = floor(t * 15.0 + c1.a * 7.0);
+	float seed = floor(c1.a * 50.0);
+	vec4 c = vec4(0.0);
+	float aura = length(p / (body + vec2(0.4)));
+	float live = clamp(max(grab * 1.6, max(power, 1.0 - left)), 0.0, 1.0); // il ne flambe qu'à la prise, au passage du courant et à la fin
+	if (aura < 1.0) c = vec4(c1.rgb, 0.35 * live);
+	if (t < 0.05 && aura < 0.8) c = vec4(1.0);
+	for (int i = 0; i < (live > 0.3 ? 2 : 1); i++) { // éclairs qui rampent sur le corps
+		float k = float(i);
+		float h = hash(vec2(frame + k * 5.0, seed));
+		float mid = (hash(vec2(h * 7.0, k)) - 0.5) * body.y * 1.2;
+		if (h < 0.45 || abs(p.y - mid) > body.y * 0.5) continue;
+		float x = (h - 0.5) * body.x * 1.5 + zig(p.y * 5.0, h * 30.0) * 0.5;
+		float d = abs(p.x - x) * 0.75;
+		if (d < 0.034) c = over(c, vec4(c2.rgb, 1.0));
+		else if (d < 0.075) c = over(c, vec4(c1.rgb, 0.45));
+	}
+	for (int i = 0; i < 2; i++) { // anneaux qui serrent, puis éclatent
+		float k = float(i);
+		if (i == 1 && live < 0.25) continue;
+		if (hash(vec2(frame, k * 3.0 + seed)) < 0.3 && live < 0.25) continue;
+		float tilt = 0.3 * sin(t * 4.0 + k * 2.1 + seed);
+		vec2 q = p - vec2(0.0, body.y * (k - 0.6) * 0.95 + 0.05 * sin(t * 9.0 + k * 2.0));
+		q = vec2(q.x * cos(tilt) + q.y * sin(tilt), q.y * cos(tilt) - q.x * sin(tilt));
+		float rx = min(box.x * 0.5, (body.x + 0.16 + 0.05 * sin(t * 13.0 + k * 2.0)) * (1.0 + 1.6 * grab + 0.7 * (1.0 - left)));
+		vec2 r = vec2(rx, rx * 0.36);
+		float a = atan(q.y / r.y, q.x / r.x);
+		q.y -= zig(a * 3.5 + 20.0, mod(frame, 61.0) * 3.0 + k * 5.0 + seed) * 0.2;
+		float f = length(q / r);
+		float d = abs(f - 1.0) * f / max(0.001, length(q / (r * r)));
+		bool front = q.y < 0.0;
+		float w = (front ? 0.034 : 0.0) + 0.04 * live;
+		if (d < w) c = over(c, vec4(front ? mix(c2.rgb, vec3(1.0), live) : c1.rgb, 1.0));
+		else if (d < w + 0.05) c = over(c, vec4(mix(c1.rgb, c2.rgb, 0.3), front ? 0.75 : 0.5 * live));
+	}
+	c.a *= left;
+	return c;
+}
+
 void fragment() {
 	vec2 p = (UV - 0.5) * vec2(size.x, -size.y);
 	p = (floor(p * TEXELS) + 0.5) / TEXELS;
@@ -239,6 +345,8 @@ void fragment() {
 	else if (mode == 108) c = stump(p, rad);
 	else if (mode == 109) c = rot(p, rad);
 	else if (mode == 110) c = swamp(p, rad);
+	else if (mode == 112) c = arcbolt(p, size);
+	else if (mode == 113) c = cage(p, size);
 	else c = sap(p, size);
 	if (c.a < 0.01) discard;
 	ALBEDO = c.rgb;
