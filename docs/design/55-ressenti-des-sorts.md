@@ -5,7 +5,7 @@
 > - `BattleSim.spell_hits`, `spell_births` et `deaths` : coups des sorts, invocations et morts depuis la dernière image ;
 > - `scripts/battle/necro_sig.gd` (`NecroSig`) et `shaders/spell_ground.gdshader` et `scripts/gfx/necro_art.gd` (`NecroArt`) : sorts du Nécromancien animés sur mesure ;
 > - leur suite, vingt sorts, les trois de l'arbre et l'ultime : `scripts/battle/necro_sig2.gd` (`NecroSig2`), `shaders/spell_ground2.gdshader` (sols 40 à 59, 64, 65, 67 et 69 ; panneaux face caméra 60 à 63, 66 et 68) et `scripts/gfx/necro_art2.gd` (`NecroArt2`) ;
-> - sorts du Mage : `scripts/battle/mage_sig.gd` (`MageSig`), `shaders/spell_ground3.gdshader` (modes 80 et plus) et `scripts/gfx/mage_art.gd` (`MageArt`) ; fonctions communes aux shaders de sorts : `shaders/spell_tools.gdshaderinc` ;
+> - sorts du Mage : `scripts/battle/mage_sig.gd` (`MageSig`), `shaders/spell_ground3.gdshader` (modes 80 à 99) et `scripts/gfx/mage_art.gd` (`MageArt`), suite dans `scripts/battle/mage_sig2.gd` (`MageSig2`), `shaders/spell_ground4.gdshader` (modes 100 et plus) et `scripts/gfx/mage_art2.gd` (`MageArt2`) ; fonctions communes aux shaders de sorts : `shaders/spell_tools.gdshaderinc` ;
 > - `SpriteAtlas` : `bouffee` (volutes, une palette par élément, plus le rouge « sang ») et `roche` ;
 > - `shaders/billboard_atlas.gdshader` (rotation, dissolution), `shaders/foliage.gdshader` (souffle, pénombre).
 >
@@ -151,6 +151,31 @@ Boule de feu et Météore gardent leur scène d'origine. Code : `scripts/battle/
 | Hiver éternel | Un palais de glace s'élève tour après tour sur sa rosace, sous une aurore boréale, puis vole en éclats. |
 | Tombeau de glace | L'arène devient un lac gelé ; un glacier en jaillit, le mammouth qui y dort ouvre l'œil, et tout éclate en pics. |
 | Banquise | Des plaques s'emboîtent ; trois manchots les traversent sur le ventre, saluent et replongent. |
+
+### Mage (lot 2 : Foudre et Nature)
+
+Code : `scripts/battle/mage_sig2.gd` (`MageSig2`, qui étend `MageSig`), images `scripts/gfx/mage_art2.gd` (`MageArt2`), décors `shaders/spell_ground4.gdshader` (100 figure de foudre, 101 couloir foudroyé, 102 circuit, 103 anneau d'orage, 105 ronces, 106 racines, 107 désert, 108 souche, 109 pourriture, 110 marais, 111 sève). Les éclairs passent tous par `_bolt` (un zigzag redessiné 22 fois par seconde, qui s'éteint seul) et `_hit_bolt` (l'impact au sol).
+
+| Sort | Scène |
+|---|---|
+| Décharge | Le cerf-volant de Franklin passe, le ciel le frappe, et la clé au bout du fil rend l'éclair aux ennemis. |
+| Éclair en chaîne | Un loup de foudre bondit de proie en proie, puis s'assied, hurle et se dissout en étincelles. |
+| Javelot de foudre | Le bras de marbre d'un dieu sort de terre, brandit la foudre antique et la lance dans la colonne. |
+| Orage | Raijin trône sur son nuage au milieu de six tambours ; chaque coup de baguette fait tomber la foudre. |
+| Tempête | Un dragon d'orage descend des nuages et tourne au-dessus de la zone ; sa perle foudroie les ennemis. |
+| Jugement céleste | Le marteau du tonnerre tombe du ciel, ricoche d'ennemi en ennemi, puis revient dans la main du lanceur. |
+| Colère du ciel | L'oiseau-tonnerre des totems couvre le ciel ; ses battements d'ailes sèment la foudre, puis il plonge vers nous. |
+| Champ statique | Une bobine Tesla sort d'un circuit imprimé et foudroie trois ennemis à chaque décharge. |
+| Ronces | Un hérisson roulé en boule fait la ronde, les arceaux fleuris poussent sur son passage ; il se déroule et s'enterre. |
+| Racines | Une mandragore s'arrache du sol et hurle à chaque seconde ; ses racines griffues se referment. |
+| Nuée de lucioles | Un bocal se débouche ; les lucioles dessinent un cœur qui bat, puis se fondent dans la Barrière. |
+| Épines | Une allée de cactus jaillit du sable, crache ses aiguilles de tous côtés et fleurit. |
+| Étreinte de la forêt | Un arbre-géant se dresse sur sa souche et referme ses deux mains d'écorce à chaque seconde. |
+| Sève vitale | Un arbre traverse les quatre saisons sur la Barrière ; sa sève d'or court d'un bout à l'autre. |
+| Floraison putride | Un arum géant s'ouvre dans la pourriture et exhale son nuage, au milieu des mouches et des champignons. |
+| Marais | Un crapaud géant jaillit de l'eau, saute de nénuphar en nénuphar, gobe une mouche et replonge. |
+
+Champ statique garde sa bobine pendant les 7 s du terrain ; le Marais, lui, laisse la place à la surface d'eau du jeu quand le crapaud a replongé.
 
 Une créature invoquée ne se montre qu'au moment fort de sa scène (`_raise`, 0,5 à 1 s) ; la simulation, elle, la fait agir tout de suite.
 

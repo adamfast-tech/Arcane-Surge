@@ -10,7 +10,7 @@ extends RefCounted
 var fx: SpellFx
 var _rng := RandomNumberGenerator.new()
 var _links: Array[Dictionary] = [] ## Constellation : points d'impact récents reliés par des traits
-var necro: NecroSig ## sorts animés sur mesure : Nécromancien (NecroSig, NecroSig2) et Mage (MageSig)
+var necro: NecroSig ## sorts animés sur mesure : Nécromancien (NecroSig, NecroSig2) et Mage (MageSig, MageSig2)
 var recipe: SpellRecipe ## animations des grimoires de classe, décrites dans spells.json (« vfx »)
 
 
@@ -18,7 +18,7 @@ func _init(owner: SpellFx) -> void:
 	fx = owner
 	_rng.seed = 9137
 	recipe = SpellRecipe.new(self)
-	necro = MageSig.new(self)
+	necro = MageSig2.new(self)
 
 
 func play(e: Dictionary) -> bool:
@@ -680,177 +680,6 @@ func _glyph(lines: Array, lf: Dictionary, col: Color, k: float, fade: float, t: 
 
 func s_boule_de_feu(_ph: String, _e: Dictionary) -> bool:
 	return false # référence : boule de feu et explosion génériques
-
-
-# ================================================================ GIVRE
-
-
-# ================================================================ FOUDRE
-
-func s_decharge(ph: String, e: Dictionary) -> bool:
-	if ph != "lightning":
-		return false
-	var pts: Array = e["pts"]
-	# Petite décharge : arc fin et nerveux, étincelles aux cibles.
-	line("lightning", {"pts": pts, "dur": 0.5, "color": Color("bfe8ff")})
-	for i in range(1, pts.size()):
-		mover(FxArt.sprite("spark", Color("bfe8ff")), w3(pts[i], 0.6), w3(pts[i], 1.1), 0.5, {"scale": 3.0, "wiggle": 0.1})
-		_burst(w3(pts[i], 0.5), 10, [Color.WHITE, Color("bfe8ff"), Color(0.6, 0.8, 1.0, 0.0)], 2.0, 0.04, 0.3, -6.0, 180.0)
-	return true
-
-
-func s_javelot_foudre(ph: String, e: Dictionary) -> bool:
-	var col := _c(e)
-	match ph:
-		"beam", "arrow":
-			return true
-		"column":
-			var x := float(e["x"])
-			var a := Vector2(x, float(e["y0"]))
-			var b := Vector2(x, float(e["y1"]))
-			mover(FxArt.sprite("spear", col, 0), w3(a, 0.7), w3(b, 0.7), 0.5,
-				{"scale": 3.2, "linger": 0.15, "trail": [Color.WHITE, col, Color(col, 0.0)], "trail_n": 50, "trail_life": 0.3, "trail_size": 0.06})
-			line("crackle", {"a": a, "b": b, "speed": 1.0, "r": 0.45, "n": 5, "h": 0.7, "dur": 0.5, "color": col})
-			line("colband", {"x": x, "w": float(e.get("w", 0.8)), "y0": a.y, "y1": b.y, "dur": 0.4, "color": col})
-			_light(w3((a + b) * 0.5, 1.0), col, 7.0, 2.5, 0.4)
-			return true
-	return false
-
-
-func s_jugement_celeste(ph: String, e: Dictionary) -> bool:
-	if ph != "lightning":
-		return false
-	var pts: Array = e["pts"]
-	var col := _c(e)
-	# Chaque cible est frappée par une colonne de foudre dorée venue du ciel, couronnée d'un halo.
-	for i in range(1, pts.size()):
-		var p: Vector2 = pts[i]
-		line("bolt", {"pos": p, "age": -0.06 * float(i), "dur": 0.4, "color": col, "seed": _rng.randi() % 1000})
-		line("vring", {"pos": p, "h": 3.2, "r": 0.5, "dur": 0.6, "color": Color("fff6a8"), "r0": 0.3})
-		_flash(w3(p, 0.6), 1.8, Color("fff6a8"), 0.3)
-	return true
-
-
-func s_colere_ciel(ph: String, e: Dictionary) -> bool:
-	match ph:
-		"spell":
-			# Le ciel s'assombrit au-dessus de l'arène.
-			var at: Vector2 = e["pos"]
-			fx._disc(at, 5.5, Color(0.05, 0.05, 0.1, 0.35), 2.6)
-			return true
-		"bolt":
-			var to: Vector2 = e["to"]
-			line("mark", {"pos": to, "r": float(e.get("r", 1.0)), "dur": float(e["dur"]), "color": _c(e)})
-			for o in [-0.08, 0.0, 0.08]:
-				line("bolt", {"pos": to + Vector2(o, 0.0), "age": -float(e["dur"]), "dur": 0.4, "color": Color("fff6a8"), "seed": _rng.randi() % 1000})
-			return true
-	return false
-
-
-func s_champ_statique(ph: String, e: Dictionary) -> bool:
-	if ph != "ground":
-		return false
-	var pos: Vector2 = e["pos"]
-	line("crackle", {"a": pos, "r": float(e["r"]), "n": 7, "h": 0.15, "dur": 1.6, "color": _c(e)})
-	_burst(w3(pos, 0.2), 30, [Color.WHITE, _c(e), Color(1, 1, 0.5, 0.0)], 2.5, 0.05, 0.4, -4.0, 120.0)
-	return true
-
-
-# ================================================================ NATURE
-
-func s_ronces(ph: String, e: Dictionary) -> bool:
-	if ph != "roots":
-		return false
-	var pos: Vector2 = e["pos"]
-	var r := float(e["r"])
-	var dur := float(e["dur"])
-	for i in range(10 + int(r * 4.0)):
-		riser(FxArt.sprite("bramble", _c(e)), pos + _rand_in(r * 0.9), _rng.randf_range(1.1, 1.5), dur, _rng.randf() * 0.25)
-	emit(w3(pos, 0.2), Vector3(r * 0.7, 0.05, r * 0.7), 10, 1.0, Vector3.UP, 40.0, Vector2(0.3, 0.8), -1.0, 0.07,
-		[Color("e84a4a"), Color("a02a34"), Color(0.4, 0.1, 0.1, 0.0)], dur)
-	fx._disc(pos, r, Color(0.25, 0.3, 0.12, 0.3), dur)
-	zone_ring(pos, r, _c(e), dur)
-	return true
-
-
-func s_nuee_lucioles(ph: String, e: Dictionary) -> bool:
-	match ph:
-		"spell":
-			line("fireflies", {"a": e["from"], "b": Vector2(4.5, BattleSim.BARRIER_Y + 0.3), "n": 22, "dur": 2.0, "color": Color("f2e28b")})
-			for i in range(12):
-				var x := 0.6 + 7.8 * float(i) / 11.0
-				var src := (e["pos"] as Vector2) + _rand_in(1.5)
-				mover(FxArt.sprite("spark", Color("f2e28b")), w3(src, 1.2), w3(Vector2(x, BattleSim.BARRIER_Y), 0.6), 1.2,
-					{"scale": 2.4, "sway": 0.35, "arc": 0.8, "delay": float(i) * 0.05, "linger": 0.4,
-					"trail": [Color(1, 1, 0.8, 0.9), Color("f2e28b"), Color(1, 0.9, 0.4, 0.0)], "trail_n": 10, "trail_life": 0.4, "trail_size": 0.05, "trail_g": 0.0})
-			return true
-		"shield":
-			for i in range(5):
-				_light(w3(Vector2(1.0 + 1.75 * float(i), BattleSim.BARRIER_Y), 0.7), Color("f2e28b"), 2.5, 1.2, 1.6)
-			return true
-	return false
-
-
-func s_etreinte_foret(ph: String, e: Dictionary) -> bool:
-	if ph != "roots":
-		return false
-	var pos: Vector2 = e["pos"]
-	var r := float(e["r"])
-	var dur := float(e["dur"])
-	var col := _c(e)
-	# Grandes racines, pluie de feuilles et ombre de canopée.
-	for i in range(8 + int(r * 3.0)):
-		var spr_pos := pos + _rand_in(r * 0.9)
-		riser(FxArt.root(i % 2), spr_pos, _rng.randf_range(2.0, 2.6), dur, _rng.randf() * 0.3, 0.3)
-	for i in range(14):
-		var q := pos + _rand_in(r)
-		mover(FxArt.sprite("leaf", col, i % 4), w3(q, 3.5 + _rng.randf()), w3(q + Vector2(0.4, 0.0), 0.05), 1.6 + _rng.randf(),
-			{"scale": 1.3, "sway": 0.35, "delay": _rng.randf() * maxf(0.1, dur - 1.8), "linger": 0.4})
-	fx._disc(pos, r * 1.1, Color(0.05, 0.15, 0.05, 0.4), dur)
-	zone_ring(pos, r, col, dur)
-	return true
-
-
-func s_seve_vitale(ph: String, e: Dictionary) -> bool:
-	match ph:
-		"spell":
-			line("vines", {"dur": 2.2, "color": Color("6fbf4a")})
-			return true
-		"shield":
-			emit(w3(Vector2(4.5, BattleSim.BARRIER_Y), 0.1), Vector3(4.3, 0.05, 0.1), 60, 1.2, Vector3.UP, 10.0, Vector2(0.8, 1.6), -0.4, 0.09,
-				[Color("e8ffd0"), Color("8fd16a"), Color(0.3, 0.6, 0.2, 0.0)])
-			for i in range(8):
-				var x := 0.6 + float(i)
-				mover(FxArt.sprite("leaf", Color("8fd16a"), i % 4), w3(Vector2(x, BattleSim.BARRIER_Y), 0.2), w3(Vector2(x + 0.3, BattleSim.BARRIER_Y), 1.8), 1.2,
-					{"scale": 1.2, "sway": 0.2, "delay": float(i) * 0.06, "fade": true})
-			return true
-	return false
-
-
-func s_floraison_putride(ph: String, e: Dictionary) -> bool:
-	if ph != "roots":
-		return false
-	var pos: Vector2 = e["pos"]
-	var r := float(e["r"])
-	var dur := float(e["dur"])
-	var col := _c(e)
-	for i in range(7 + int(r * 2.0)):
-		riser(FxArt.sprite("bulb", col), pos + _rand_in(r * 0.85), _rng.randf_range(1.3, 1.8), dur, _rng.randf() * 0.4, 0.35)
-	emit(w3(pos, 0.4), Vector3(r * 0.7, 0.2, r * 0.7), 40, 2.0, Vector3.UP, 50.0, Vector2(0.2, 0.6), 0.1, 0.16,
-		[Color(0.8, 0.5, 0.7, 0.0), Color(0.75, 0.85, 0.35, 0.45), Color(0.6, 0.4, 0.6, 0.0)], dur)
-	fx._disc(pos, r, Color(0.35, 0.4, 0.1, 0.32), dur)
-	zone_ring(pos, r, col, dur)
-	return true
-
-
-func s_marais(ph: String, e: Dictionary) -> bool:
-	if ph != "ground":
-		return false
-	var pos: Vector2 = e["pos"]
-	line("bubbles", {"pos": pos, "r": float(e["r"]) * 0.8, "n": 18, "dur": 2.0, "color": _c(e)})
-	line("shock", {"pos": pos, "r": float(e["r"]), "dur": 0.8, "color": _c(e)})
-	_burst(w3(pos, 0.1), 40, [Color.WHITE, _c(e), Color(0.2, 0.4, 0.6, 0.0)], 2.5, 0.08, 0.6, -6.0, 50.0)
-	return true
 
 
 # ================================================================ OMBRE
@@ -1538,26 +1367,6 @@ func s_dechainement(ph: String, e: Dictionary) -> bool:
 
 # ================================================================ SORTS DE RÉFÉRENCE
 # Ces sorts gardent l'animation générique de leur phase, qu'ils sont désormais seuls à utiliser.
-
-
-func s_eclair_chaine(_ph: String, _e: Dictionary) -> bool:
-	return false # référence : éclair en chaîne générique
-
-
-func s_orage(_ph: String, _e: Dictionary) -> bool:
-	return false # référence : éclairs tombés du ciel génériques
-
-
-func s_tempete(_ph: String, _e: Dictionary) -> bool:
-	return false # référence : tempête générique (pluie et éclairs)
-
-
-func s_racines(_ph: String, _e: Dictionary) -> bool:
-	return false # référence : racines génériques
-
-
-func s_epines(_ph: String, _e: Dictionary) -> bool:
-	return false # référence : colonne d'épines générique
 
 
 func s_pic_rocheux(_ph: String, _e: Dictionary) -> bool:

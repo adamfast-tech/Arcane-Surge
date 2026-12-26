@@ -212,12 +212,12 @@ func _feel_ok() -> bool:
 		if not GameData.spells().has(id):
 			errs.append("sort inconnu %s" % id)
 	# Chaque scène sur mesure (Nécromancien, Mage) répond à un sort existant, et a ses images.
-	for path: String in ["res://scripts/battle/necro_sig2.gd", "res://scripts/battle/mage_sig.gd"]:
+	for path: String in ["res://scripts/battle/necro_sig2.gd", "res://scripts/battle/mage_sig.gd", "res://scripts/battle/mage_sig2.gd"]:
 		for m in (load(path) as Script).get_script_method_list():
 			var id := str(m["name"]).trim_prefix("s_")
 			if str(m["name"]).begins_with("s_") and not GameData.spells().has(id):
 				errs.append("sort inconnu %s" % id)
-	var arts := NecroSig.ART.merged(NecroSig2.ART2).merged(MageSig.ART3)
+	var arts := NecroSig.ART.merged(NecroSig2.ART2).merged(MageSig.ART3).merged(MageSig2.ART4)
 	for id in arts:
 		for art in arts[id]:
 			if NecroArt.get_tex(str(art)).get_width() < 6:

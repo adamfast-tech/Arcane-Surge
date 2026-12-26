@@ -6,7 +6,8 @@ extends RefCounted
 
 const GROUND := preload("res://shaders/spell_ground.gdshader")
 const GROUND2 := preload("res://shaders/spell_ground2.gdshader") ## modes 40 à 79
-const GROUND3 := preload("res://shaders/spell_ground3.gdshader") ## modes 80 et plus (MageSig)
+const GROUND3 := preload("res://shaders/spell_ground3.gdshader") ## modes 80 à 99 (MageSig)
+const GROUND4 := preload("res://shaders/spell_ground4.gdshader") ## modes 100 et plus (MageSig2)
 ## Le crâne que forment les mouches : K creux, L os, B ombre, o braise ; en minuscules, la mâchoire.
 const SWARM := ["....KKKKKKK....", "..KKLLLLLLLKK..", ".KLLLLLLLLLBBK.", "KLLLLLLLLLLLBBK", "KLLLLLLLLLLLBBK", "KLKKKKLLLKKKKBK", "KKKKKKKLKKKKKKK",
 	"KKKooKKLKKooKKK", "KLKooKKLKKooKBK", "KLKKKKLKLKKKKBK", ".KBBBLKKKLBBBK.", "..KKBBLLLBBKK..", "...KLKLKLKLK...", "...KKLKLKLKK...",
@@ -49,7 +50,7 @@ func ground(mode: int, pos: Vector2, size: Vector2, dur: float, c1: Color, c2: C
 	pm.size = size
 	mi.mesh = pm
 	var m := ShaderMaterial.new()
-	m.shader = GROUND if mode < 40 else (GROUND2 if mode < 80 else GROUND3)
+	m.shader = GROUND if mode < 40 else (GROUND2 if mode < 80 else (GROUND3 if mode < 100 else GROUND4))
 	for p: Array in [["mode", mode], ["size", size], ["dur", dur], ["c1", c1], ["c2", c2], ["power", power], ["t", 0.0]]:
 		m.set_shader_parameter(p[0], p[1])
 	m.render_priority = -1 # sous les murs et les sprites translucides
