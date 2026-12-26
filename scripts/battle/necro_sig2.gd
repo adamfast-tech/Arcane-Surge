@@ -8,7 +8,8 @@ const ART2 := {"eclat_os": ["star", "tusk"], "pique_os": ["tusk"], "prison_os": 
 	"affaiblissement": ["puppet", "weakmark"], "malediction": ["doll0", "doll1", "pin", "skullmark"], "fletrissure": ["rose0", "rose1", "rose2"], "sceau_faiblesse": ["stamp", "weakmark"],
 	"tombe_ouverte": ["digger0", "digger1", "digger2", "headstone", "lantern"], "terre_morts": ["bloom0", "bloom1"], "ossuaire": ["wall", "nskull0", "nskull1"],
 	"sang_bouillant": ["cauldron", "bubble"], "transfusion": ["syringe0", "syringe1", "syringe2", "syringe3", "bigdrop"], "calice_sang": ["grail", "bigdrop", "crown0", "crown1", "crown2"],
-	"ocean_sang": ["whale", "crown0", "crown1", "crown2"], "trait_tenebreux": ["quill"], "vague_ombre": ["wave0", "wave1", "wave2"], "orbe_neant": [], "nova_ombre": ["core", "spike"], "nuit_eternelle": []}
+	"ocean_sang": ["whale", "crown0", "crown1", "crown2"], "trait_tenebreux": ["quill"], "vague_ombre": ["wave0", "wave1", "wave2"], "orbe_neant": [], "nova_ombre": ["core", "spike"], "nuit_eternelle": [],
+	"armee_des_morts": ["gate", "leaf", "rider0", "rider1"], "horde": ["drum", "mallet"], "malediction_masse": ["eyemark", "tear"], "sacrifice_ames": ["altar", "scream0", "scream1"]}
 const DIRT := [Color(0.3, 0.22, 0.22), Color(0.46, 0.34, 0.3), Color(0.2, 0.15, 0.17)]
 const IVORY := [Color(1.5, 1.42, 1.2), Color(1.1, 1.0, 0.85), Color(0.32, 0.28, 0.32)]
 const RED := [Color(1.6, 0.16, 0.24), Color(0.9, 0.05, 0.12), Color(2.0, 0.7, 0.7)]
@@ -18,11 +19,13 @@ const DARK := [Color(1.3, 0.75, 2.2), Color(0.1, 0.06, 0.16), Color(2.1, 1.9, 2.
 func _prepare() -> void:
 	super()
 	var any := false
+	var ids: Array = [fx.feel.arena.sim.ultimate_id]
 	for c in fx.feel.arena.sim.casters:
-		for id in c.spells:
-			for art: String in ART2.get(str(id), []):
-				NecroArt.get_tex(art)
-			any = any or ART2.has(str(id))
+		ids.append_array(c.spells)
+	for id in ids:
+		for art: String in ART2.get(str(id), []):
+			NecroArt.get_tex(art)
+		any = any or ART2.has(str(id))
 	if any:
 		ground(40, Vector2(4.5, 8.0), Vector2.ONE * 0.02, 0.2, Color.BLACK, Color.BLACK)
 
@@ -1388,3 +1391,372 @@ func _u_nuit_eternelle(s: Dictionary, t: float, _delta: float) -> void:
 			var p := SpellSig.w3(pos, 0.0) + d * r * _r(0.6, 0.95)
 			f._spark(Vector2(p.x, -p.z), maxf(0.1, p.y), d * _r(1.5, 5.5), [DARK[2], DARK[0], DARK[1]][i % 3], _r(0.14, 0.32), _r(0.6, 1.1), -8.0, 0.5)
 		Snd.sfx("sw_glass", 4.0, 0.8, 0.1)
+
+
+# ================================================================ Ultime et arbre de compétences
+
+const GATE := 0.88 ## échelle de la porte des Enfers
+const DRUM := 0.58 ## échelle du tambour de guerre
+const SOUL := [Color(0.9, 2.2, 1.5), Color(0.3, 1.5, 0.8), Color(1.9, 2.3, 2.0)]
+
+
+## Armée des morts : la porte des Enfers crève le sol, un cor sonne, ses battants s'ouvrent en grand ;
+## des cavaliers spectraux chargent, l'armée déferle derrière eux, puis la porte claque et s'enfonce.
+func s_armee_des_morts(ph: String, e: Dictionary) -> bool:
+	if ph == "explosion":
+		return true
+	var s := _raise("armee_des_morts", ph, e, 3.3, 0.72, 0.04)
+	if s.is_empty():
+		return ph == "puff"
+	var pos: Vector2 = e["pos"]
+	var r := float(e["r"])
+	var base := Vector2(clampf(pos.x, 2.4, 6.6), minf(pos.y + r * 0.72, BattleSim.H - 1.6))
+	s["base"] = base
+	ground(64, base - Vector2(0.0, r * 0.95), Vector2(r * 2.3, r * 2.2), 3.3, Color("2fd88a"), Color("d8ffe4"), 0.52)
+	s["gate"] = _blade("gate", GATE, 3.3, Vector2(0.0, 48.0))
+	s["fire"] = _panel(63, SpellSig.w3(base, -9.0), Vector2(46.0, 63.0) * GATE * SpellFx.TEXEL, 3.3, Color("22b070"), Color("dcffe0"), 0.52)
+	for sd: float in [-1.0, 1.0]:
+		var n := _blade("leaf", GATE, 3.3, Vector2(-sd * 11.5, 31.0))
+		n.flip_h = sd > 0.0
+		s["leaf%d" % int(sd)] = n
+	s["riders"] = []
+	fx._light(SpellSig.w3(base - Vector2(0.0, 1.2), 1.6), Color("4af0a0"), 9.0, 8.0, 2.6, 5.0)
+	fx.feel._rumble_left = 0.6
+	Snd.sfx("terre_boom", 1.0, 0.5, 0.2)
+	return true
+
+
+func _u_armee_des_morts(s: Dictionary, t: float, delta: float) -> void:
+	var f := fx.feel
+	var base: Vector2 = s["base"]
+	var r := float(s["r"])
+	var b := _cam()
+	var px := GATE * SpellFx.TEXEL
+	var open_at := 0.52
+	var shut := 2.45
+	var up := _pop(t, 11.0) * (1.0 - smoothstep(2.65, 3.15, t))
+	var foot := SpellSig.w3(base, 0.05) - b.y * 98.0 * px * (1.0 - up) + b.x * 0.05 * sin(t * 80.0) * (exp(-t * 4.0) + float(t > 2.65))
+	var gate := _held(s["gate"])
+	if gate != null:
+		gate.modulate = Color.WHITE * (1.0 + 0.5 * exp(-absf(t - open_at) * 7.0))
+		gate.modulate.a = 1.0
+	_turn(gate, foot, 0.0)
+	_aim(s["fire"], foot + b.y * 32.0 * px - b.z * 0.06, 1.0)
+	# Vantaux : vraie rotation sur leurs gonds, vers nous.
+	var swing := (_pop(t - open_at, 9.0) if t < shut else 1.0 - minf(1.0, (t - shut) / 0.13)) * 1.95
+	for sd: float in [-1.0, 1.0]:
+		var n := _held(s["leaf%d" % int(sd)])
+		if n != null:
+			n.visible = true
+			n.global_transform = Transform3D(Basis(b.x * cos(swing) - b.z * sd * sin(swing), b.y, b.z * cos(swing) + b.x * sd * sin(swing)), foot + b.x * sd * 23.0 * px + b.z * 0.02)
+	if _once(s, "rise", 0.0):
+		_slam(base, 1.6, 0.8, Color("6fe39a"), "physique", [DIRT[0], DIRT[1], SOUL[1]])
+	if _once(s, "horn", 0.26):
+		Snd.sfx("rally_horn", 4.0, 0.62, 0.05)
+	if _once(s, "open", open_at):
+		_slam(base - Vector2(0.0, 0.8), r, 1.0, Color("e8fff0"), "nature", SOUL)
+		f._flash_next = 0.35 * f._veil(Color("5af0a8"))
+		fx._flash(SpellSig.w3(base, 1.6), 5.5, Color("dcffe8"), 0.14)
+		Snd.sfx("roar_undead", 3.0, 0.7, 0.05)
+		Snd.sfx("morts_boom", 2.0, 0.6, 0.1)
+	if _once(s, "shut", shut + 0.13):
+		_slam(base, 1.8, 0.7, Color("6fe39a"), "physique", [DIRT[0], DIRT[1], SOUL[1]])
+		Snd.sfx("trap_snap", 3.0, 0.45, 0.1)
+		Snd.sfx("rubble", -2.0, 0.7, 0.1)
+	# Le souffle de la porte.
+	if t > open_at and t < shut:
+		for i in range(2):
+			f._spark(base + Vector2(_r(-0.9, 0.9), -0.15), _r(0.1, 2.4), Vector3(_r(-1.6, 1.6), _r(-0.2, 1.4), _r(3.0, 8.0)), SOUL[_rng.randi() % 3], _r(0.08, 0.17), _r(0.4, 0.7), 0.0, 0.3)
+	var riders: Array = s["riders"]
+	for i in range(6):
+		if _once(s, "ride%d" % i, open_at + 0.05 + 0.24 * float(i)):
+			riders.append([_float_sprite("rider0", 0.95, 0.75), t, [-0.35, 0.4, 0.0, -0.8, 0.85, 0.1][i], i])
+			Snd.sfx("betes_hit", -5.0, 0.7 + 0.05 * float(i), 0.03)
+	for c: Array in riders:
+		var n := _held(c[0])
+		var k := (t - float(c[1])) / 0.62
+		if n == null:
+			continue
+		if k >= 1.0:
+			if n.visible:
+				n.visible = false
+				var at := base + Vector2(float(c[2]) * r, -r * 1.8)
+				_ring_puffs(at, 0.2, 9, "nature", 0.9, 4.0)
+				_drops(at, 14, 6.0, SOUL, 0.16)
+				_jolt(at, 1.4, 0.8)
+				f._shock_cam(0.25, 0.3 * float(c[2]), 0.2)
+			continue
+		var go := k * k * 0.55 + k * 0.45
+		var p := base + Vector2(float(c[2]) * r * go, -0.1 - r * 1.7 * go)
+		var gait := t * 13.0 + float(c[3])
+		n.visible = true
+		n.texture = NecroArt.get_tex("rider%d" % (int(gait) % 2))
+		n.offset.y = float(n.texture.get_height()) * 0.5
+		n.scale = Vector3.ONE * (0.55 + 0.6 * go)
+		n.modulate = Color(0.9, 1.35, 1.1)
+		n.position = SpellSig.w3(p, 0.22 * absf(sin(gait * PI * 0.5)))
+		for j in range(3):
+			f._spark(p + Vector2(_r(-0.4, 0.4), 0.15), _r(0.1, 1.5), Vector3(0.0, _r(0.3, 1.6), -_r(1.0, 3.0)), SOUL[j], _r(0.1, 0.22), _r(0.25, 0.45), 0.0, 0.3)
+		if int(gait) != int(n.get_meta("hoof", -1)):
+			n.set_meta("hoof", int(gait))
+			f._puff(p, 0.0, Vector3(_r(-0.6, 0.6), 0.7, 0.5), 0.6, 0.45, 0.0, 0.1, "physique")
+	for i in range((s["spots"] as Array).size()):
+		var due := float(s["late"]) + float(s["step"]) * float(i)
+		if _once(s, "run%d" % i, due - 0.2):
+			sig.mover(FxArt.sprite("ghost", Color("8af0b4")), SpellSig.w3(base - Vector2(0.0, 0.2), 0.9), SpellSig.w3(s["spots"][i], 0.4), 0.2, {"scale": 1.4, "arc": 0.5,
+				"trail": [Color("f0fff4"), Color("5ae89a"), Color(0.1, 0.5, 0.3, 0.0)], "trail_n": 14, "trail_size": 0.14})
+		if _shown(s, i):
+			var p := _spot(s, i)
+			_ring_puffs(p, 0.1, 5, "nature", 0.5, 2.4)
+			_drops(p, 7, 5.0, [SOUL[0], IVORY[1], DIRT[1]], 0.12)
+			if i % 3 == 0:
+				Snd.sfx("morts_hit", -8.0, 0.75 + 0.03 * float(i), 0.05)
+	if t > 1.5 and t < 2.6:
+		_see_through(gate, base, delta)
+
+
+## Horde : un tambour de guerre jaillit ; à chaque coup de fémur, un squelette crève le sol et le sable change de figure.
+func s_horde(ph: String, e: Dictionary) -> bool:
+	var s := _raise("horde", ph, e, 0.0, 0.35, 0.15)
+	if s.is_empty():
+		return ph == "puff"
+	var pos: Vector2 = e["pos"]
+	s["last"] = 0.35 + 0.15 * float((s["spots"] as Array).size()) + 0.12
+	s["dur"] = float(s["last"]) + 0.95
+	ground(65, pos, Vector2.ONE * float(e["r"]) * 2.3, s["dur"], Color("d83a34"), Color("f4e4c0"), 0.15)
+	s["drum"] = _blade("drum", DRUM, s["dur"], Vector2(0.0, 28.0))
+	s["mal"] = [_blade("mallet", DRUM, s["dur"], Vector2(0.0, 23.0)), _blade("mallet", DRUM, s["dur"], Vector2(0.0, 23.0))]
+	Snd.sfx("terre_hit", 0.0, 0.7, 0.1)
+	return true
+
+
+func _u_horde(s: Dictionary, t: float, delta: float) -> void:
+	var f := fx.feel
+	var pos: Vector2 = s["pos"]
+	var r := float(s["r"])
+	var last := float(s["last"])
+	var beats := (s["spots"] as Array).size()
+	var b := _cam()
+	var px := DRUM * SpellFx.TEXEL
+	var out := smoothstep(last + 0.55, last + 0.85, t)
+	var stand := pos - Vector2(0.0, r * 0.72)
+	var foot := SpellSig.w3(stand, 0.03)
+	var since := 9.0
+	for i in range(beats):
+		if t >= 0.35 + 0.15 * float(i):
+			since = t - 0.35 - 0.15 * float(i)
+	if t >= last:
+		since = (t - last) * 0.6
+	var squash := exp(-since * 15.0) * cos(since * 40.0)
+	var up := _pop(t, 14.0) * (1.0 - out)
+	var drum := _held(s["drum"])
+	_turn(drum, foot, 0.0, Vector2(1.0 + 0.13 * squash, up * (1.0 - 0.17 * squash)))
+	if t > last + 0.2:
+		_see_through(drum, stand, delta)
+	# Deux fémurs frappent en alternance ; le dernier coup est donné à deux mains.
+	for h in range(2):
+		var sd := -1.0 if h == 0 else 1.0
+		var lift := 1.0
+		for i in range(beats + 1):
+			if i < beats and i % 2 != h:
+				continue
+			var d := t - (last if i == beats else 0.35 + 0.15 * float(i))
+			var wind := 0.22 if i == beats else 0.13
+			if d > -wind and d < 0.12:
+				lift = minf(lift, smoothstep(0.0, 1.0, -d / wind) if d < 0.0 else smoothstep(0.0, 1.0, d / 0.12))
+		var grip := foot + b.x * sd * 47.0 * px + b.y * (40.0 + 13.0 * lift) * px + b.z * (0.25 - 0.1 * float(h))
+		_turn(_held(s["mal"][h]), grip - b.y * 100.0 * px * (1.0 - _pop(t - 0.1, 14.0) + out), sd * (0.05 + 1.28 * (1.0 - lift)), Vector2.ONE)
+	if _once(s, "up", 0.0):
+		_ring_puffs(stand, 0.5, 12, "physique", 0.8, 3.5)
+		_drops(stand, 16, 6.0, DIRT, 0.16)
+		f._shock_cam(0.35, 0.0, 0.4)
+	for i in range(beats):
+		if _shown(s, i):
+			var p := _spot(s, i)
+			sig.line("shock", {"pos": pos, "r": r * (0.7 + 0.06 * float(i)), "dur": 0.3, "color": Color("ffe0b0")})
+			_ring_puffs(p, 0.15, 6, "physique", 0.5, 2.8)
+			_drops(p, 16, 7.5, [DIRT[1], IVORY[0], DIRT[0]], 0.15)
+			sig.mover(FxArt.sprite("skull", Color("f0e8d4")), SpellSig.w3(p, 0.2), SpellSig.w3(p + Vector2(_r(-0.9, 0.9), _r(-0.5, 0.4)), 0.1), 0.5, {"scale": 1.3, "arc": _r(1.8, 2.8)})
+			_jolt(pos, r + 0.3, 0.45)
+			f._shock_cam(0.24 + 0.03 * float(i), 0.25 if i % 2 == 0 else -0.25, 0.22)
+			Snd.sfx("terre_hit", 1.0, 0.62 + 0.03 * float(i), 0.02)
+			Snd.sfx("os_hit", -8.0, 0.8 + 0.06 * float(i), 0.03)
+			for j in range(6):
+				f._spark(stand + Vector2(_r(-0.4, 0.4), 0.0), 0.8, Vector3(_r(-2.0, 2.0), _r(2.0, 5.0), 0.0), Color(1.5, 1.35, 1.05), _r(0.07, 0.13), 0.45, -12.0, 0.2)
+	if _once(s, "last", last):
+		_slam(pos, r * 1.15, 0.8, Color("ffe8c0"), "physique", [IVORY[0], DIRT[1], Color(2.0, 0.5, 0.4)])
+		Snd.sfx("terre_boom", 2.0, 0.65, 0.05)
+		Snd.sfx("rally_horn", -1.0, 0.8, 0.1)
+
+
+## Malédiction de masse : un œil s'ouvre dans le ciel ; son regard balaie la zone, tout s'y flétrit, et l'œil pleure en se fermant.
+func s_malediction_masse(ph: String, e: Dictionary) -> bool:
+	if ph == "fireball":
+		var pos: Vector2 = e["to"]
+		var r := float(e["r"])
+		ground(67, pos, Vector2.ONE * r * 2.1, 2.3, Color("b04af0"), Color("ffc8f4"))
+		_start("malediction_masse", {"pos": pos, "r": r}, 2.3, {"mark_at": 0.0, "marks": [], "marked": true, "seen": {}, "eye": _panel(66, SpellSig.w3(pos, 4.0), Vector2(r * 1.75, r * 1.05), 2.1, Color("8a2ae0"), Color("ff9af0")),
+			"ray": _panel(68, SpellSig.w3(pos, -9.0), Vector2(r * 0.8, 4.0), 2.1, Color("a03af0"), Color("ffd0fa")), "tear": _float_sprite("tear", 1.1, 2.3)})
+		fx.feel._dim_to = 1.0
+		fx.feel._dim_left = 1.5
+		Snd.sfx("sw_whisper", 3.0, 0.5, 0.05)
+		Snd.sfx("malefice_cast", 1.0, 0.6, 0.1)
+		return true
+	if ph != "explosion":
+		return false
+	Snd.sfx("ombre_boom", 0.0, 0.8, 0.1)
+	return true
+
+
+func _u_malediction_masse(s: Dictionary, t: float, _delta: float) -> void:
+	var f := fx.feel
+	var pos: Vector2 = s["pos"]
+	var r := float(s["r"])
+	var b := _cam()
+	var eye := SpellSig.w3(pos, 1.0) + b.y * r * 1.05 + b.z * 0.6 + b.y * 0.07 * sin(t * 3.0)
+	_aim(s["eye"], eye, 1.0 + 0.16 * exp(-absf(t - 0.4) * 14.0))
+	var sweep := smoothstep(0.42, 1.0, t) * 2.0 - 1.0
+	var front := pos.x + sweep * r * 1.05
+	var from := eye + b.x * sweep * 0.36 * r * 0.875 - b.y * 0.1 * r * 0.52
+	if is_instance_valid(s["ray"]):
+		# Le faisceau relie la pupille à la bande de terre qu'elle regarde.
+		var to := SpellSig.w3(Vector2(front, pos.y - r * 0.35), 0.0) + b.z * 0.4
+		var y := from - to
+		var x := y.cross(b.z).normalized()
+		(s["ray"] as MeshInstance3D).global_transform = Transform3D(Basis(x, x.cross(y).normalized(), -y / 4.0), (from + to) * 0.5)
+	if _once(s, "wake", 0.36):
+		f._shock_cam(0.5, 0.0, -0.5)
+		f._gust(pos, 0.6)
+		fx._flash(from, 3.0, Color("ffc0ff"), 0.14)
+		fx._light(SpellSig.w3(pos, 1.5), Color("c060ff"), 8.0, 7.0, 1.4)
+		Snd.sfx("roar_demon", 0.0, 0.7, 0.05)
+	if t > 0.42 and t < 1.04:
+		for i in range(5):
+			var y := _r(-1.0, 1.0)
+			if absf(sweep) < 1.0 and absf(y) < sqrt(1.0 - sweep * sweep):
+				var p := Vector2(front, pos.y + y * r)
+				f._spark(p, 0.1, Vector3(_r(-1.0, 1.0), _r(1.5, 5.0), 0.0), DARK[i % 3], _r(0.1, 0.2), _r(0.4, 0.7), -6.0, 0.3)
+				if i == 0:
+					f._puff(p, 0.0, Vector3(1.0, 1.0, 0.0), _r(0.7, 1.1), 0.6, 0.0, 0.1, "ombre")
+		var seen: Dictionary = s["seen"]
+		for u in f.arena.sim.enemies:
+			if u.alive and not seen.has(u.id) and u.pos.x < front and u.pos.distance_to(pos) < r + 0.3:
+				seen[u.id] = true
+				if (s["marks"] as Array).size() < 16:
+					(s["marks"] as Array).append([u, _float_sprite("eyemark", 1.15, 1.7), t])
+				f._react[u.id] = [Vector2(1.0, 0.3), 0.9 * (0.35 if u.role == "boss" else 1.0), 0.0, false]
+				_drops(u.pos, 5, 3.5, DARK, 0.13)
+				Snd.sfx("malefice_hit", -8.0, 0.8 + 0.05 * float(seen.size() % 8), 0.04)
+	_marks(s, t)
+	# La paupière bat : une larme noire tombe et éclabousse.
+	var tear := _held(s["tear"])
+	if tear != null:
+		var k := (t - 1.3) / 0.3
+		tear.visible = k > 0.0 and k < 1.0
+		if tear.visible:
+			tear.position = (eye - b.y * r * 0.4).lerp(SpellSig.w3(pos, 0.4), k * k)
+			tear.scale = Vector3(1.0, 1.0 + 0.35 * k, 1.0) * (0.7 + 0.5 * k)
+	if _once(s, "splash", 1.6):
+		_slam(pos, r, 0.7, Color("e0a0ff"), "ombre", DARK)
+		Snd.sfx("sw_sub", 2.0, 0.9, 0.05)
+		Snd.sfx("malefice_boom", 0.0, 0.8, 0.1)
+
+
+## Sacrifice d'âmes : un autel d'obsidienne boit les invocations ; leurs âmes montent en double hélice, puis le vortex
+## implose et recrache une couronne de crânes hurlants.
+func s_sacrifice_ames(ph: String, e: Dictionary) -> bool:
+	if not _reaped(ph, e):
+		return ph == "puff"
+	var pos: Vector2 = e["pos"]
+	ground(69, pos, Vector2.ONE * float(e["r"]) * 2.15, 2.35, Color("7a3af0"), Color("ecd4ff"), 1.0)
+	var souls: Array = []
+	for i in range(_taken.size()):
+		var d := _taken[i] - pos
+		souls.append([d.angle(), maxf(0.5, d.length()), 0.02 * float(i)])
+	_start("sacrifice_ames", e, 2.35, {"souls": souls, "altar": _blade("altar", 0.8, 2.35, Vector2(0.0, 22.0)), "skulls": []})
+	_taken.clear()
+	fx._light(SpellSig.w3(pos, 1.8), Color("a060ff"), 7.0, 7.0, 1.6, 6.0)
+	fx.feel._dim_to = 1.0
+	fx.feel._dim_left = 0.95
+	Snd.sfx("ames_cast", 1.0, 0.6, 0.1)
+	return true
+
+
+func _u_sacrifice_ames(s: Dictionary, t: float, delta: float) -> void:
+	var f := fx.feel
+	var pos: Vector2 = s["pos"]
+	var r := float(s["r"])
+	var b := _cam()
+	var boom := 1.0
+	var altar := _held(s["altar"])
+	var shake := 0.05 * sin(t * 85.0) * smoothstep(0.4, 1.0, t) * float(t < boom)
+	var up := _pop(t, 13.0) * (1.0 - smoothstep(1.9, 2.25, t))
+	if altar != null:
+		altar.modulate = Color.WHITE * (1.0 + 0.7 * smoothstep(0.3, 1.0, t) * float(t < boom) + 1.2 * exp(-maxf(0.0, t - boom) * 9.0) * float(t >= boom))
+		altar.modulate.a = 1.0
+	_turn(altar, SpellSig.w3(pos, 0.03) + b.x * shake, 0.0, Vector2(1.0, up))
+	if t > 1.5:
+		_see_through(altar, pos, delta)
+	if _once(s, "up", 0.0):
+		_ring_puffs(pos, 0.6, 14, "ombre", 0.8, 3.0)
+		_drops(pos, 14, 5.0, [DARK[0], DARK[1], DIRT[2]], 0.16)
+		f._shock_cam(0.3, 0.0, 0.4)
+	for i in range(4):
+		if _once(s, "pulse%d" % i, 0.25 + 0.2 * float(i)):
+			f._shock_cam(0.1 + 0.08 * float(i), 0.0, -0.12)
+			Snd.sfx("ames_hit", -6.0 + float(i), 0.7 + 0.18 * float(i), 0.02)
+	if _once(s, "boom", boom):
+		_slam(pos, r, 1.0, Color("f4e4ff"), "ombre", DARK)
+		f._flash_next = 0.35 * f._veil(Color("a050ff"))
+		fx._flash(SpellSig.w3(pos, 1.7), 5.0, Color("f8ecff"), 0.14)
+		Snd.sfx("ames_boom", 4.0, 0.7, 0.1)
+		Snd.sfx("roar_spirit", 2.0, 0.8, 0.1)
+		for i in range(9):
+			(s["skulls"] as Array).append([_blade("scream0", 0.66, 1.1), TAU * (float(i) + 0.5) / 9.0])
+	for c: Array in s["skulls"]:
+		var n := _held(c[0])
+		var k := (t - boom) / 0.7
+		if n == null:
+			continue
+		if k >= 1.0:
+			if n.visible:
+				n.visible = false
+				var at := pos + Vector2.from_angle(float(c[1])) * r * 1.1
+				_ring_puffs(at, 0.1, 6, "ombre", 0.7, 2.6)
+				_drops(at, 7, 4.5, DARK, 0.15)
+				_jolt(at, 1.0, 0.6)
+			continue
+		var out := 1.0 - (1.0 - k) * (1.0 - k)
+		var d := Vector2.from_angle(float(c[1]) + 0.35 * out)
+		var at := pos + d * r * 1.1 * out
+		var h := 1.1 * (1.0 - out) + 0.4 + 0.25 * sin(k * 14.0 + float(c[1]))
+		n.texture = NecroArt.get_tex("scream%d" % (int(t * 16.0 + float(c[1]) * 2.0) % 2))
+		_turn(n, SpellSig.w3(at, h) + b.z * 0.3, -d.x * 0.3 + 0.12 * sin(t * 40.0 + float(c[1])), Vector2.ONE * (0.6 + 0.75 * sin(minf(1.0, k * 1.6) * PI * 0.5)) * (1.0 - smoothstep(0.82, 1.0, k) * 0.6))
+		for j in range(2):
+			f._spark(at - d * 0.2, h + _r(-0.2, 0.4), Vector3(-d.x, _r(0.3, 1.4), d.y) * _r(0.5, 1.6), DARK[2 * j], _r(0.12, 0.24), _r(0.25, 0.45), 0.0, 0.3)
+
+
+func _d_sacrifice_ames(mm: MultiMesh, n: int, cap: int, s: Dictionary, t: float) -> int:
+	var pos: Vector2 = s["pos"]
+	if t > 1.08:
+		return n
+	var crush := smoothstep(0.86, 1.0, t)
+	# Chaque âme : une tête claire et sa traîne, happées en spirale vers la colonne.
+	for c: Array in s["souls"]:
+		for j in range(13):
+			var k := clampf((t - float(c[2]) - 0.018 * float(j)) / 0.62, 0.0, 1.0)
+			if k <= 0.0 or k >= 1.0:
+				continue
+			var a := float(c[0]) + 5.5 * k * k
+			var d := float(c[1]) * (1.0 - k) + 0.42 * k
+			var p := pos + Vector2.from_angle(a) * d
+			n = _dot(mm, n, cap, SpellSig.w3(p, 0.45 + 0.95 * k + 0.12 * sin(k * 20.0 + a)), 0.34 - 0.021 * float(j), Color(2.2, 1.9, 2.4).lerp(Color(0.75, 0.3, 1.7), float(j) / 12.0))
+	# Double hélice au-dessus de l'autel.
+	var tall := 3.6 * smoothstep(0.2, 0.75, t) * (1.0 - crush)
+	if tall > 0.1:
+		for i in range(76):
+			var u := float(i / 2) / 38.0
+			var a := u * 9.0 - t * 15.0 + PI * float(i % 2)
+			var w := (0.3 + 0.55 * u) * (1.0 - 0.8 * crush)
+			n = _dot(mm, n, cap, SpellSig.w3(pos + Vector2(cos(a) * w, sin(a) * w), 0.8 + tall * u), 0.25 - 0.1 * u, (Color(2.1, 1.8, 2.4) if (i / 2 + int(t * 40.0)) % 7 == 0 else Color(1.1, 0.5, 2.0)) * (0.55 if sin(a) > 0.0 else 1.0))
+	return n

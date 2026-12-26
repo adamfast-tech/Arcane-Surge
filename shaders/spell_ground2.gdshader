@@ -1,7 +1,8 @@
-// Décors de sorts, suite (NecroSig2). Même contrat que spell_ground.gdshader ; les trois derniers se posent sur un panneau face caméra.
+// Décors de sorts, suite (NecroSig2). Même contrat que spell_ground.gdshader ; 60 à 63, 66 et 68 se posent sur un panneau dressé.
 // mode : 40 entaille, 41 couture, 42 cachot, 43 cyclone, 44 scène de théâtre, 45 vévé, 46 terre flétrie, 47 sceau tamponné, 48 fosse creusée,
 // 49 jardin des morts, 50 pavage d'os, 51 sang bouillant, 52 goutte et croix, 53 éclaboussure, 54 océan, 55 trait d'encre, 56 déferlante,
-// 57 puits de gravité, 58 étoile noire, 59 nuit étoilée, 60 trou noir, 61 éclipse, 62 dôme de nuit.
+// 57 puits de gravité, 58 étoile noire, 59 nuit étoilée, 60 trou noir, 61 éclipse, 62 dôme de nuit,
+// 63 seuil des Enfers, 64 route des morts, 65 sable de tambour, 66 œil maudit, 67 terre regardée, 68 regard, 69 dalle d'autel.
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 
@@ -554,6 +555,196 @@ vec4 dome(vec2 p, vec2 box) {
 	return res;
 }
 
+// Vu par la porte : un brasier d'âmes, et les rangs qui avancent. power = instant de l'ouverture.
+vec4 threshold(vec2 p, vec2 box) {
+	float y = p.y + box.y * 0.5;
+	float top = box.x * 0.5;
+	float over = y - (box.y - top);
+	if (over > 0.0 && length(vec2(p.x, over)) > top) return vec4(0.0);
+	float n = noise(vec2(p.x * 1.6, y * 1.1 - t * 3.2)) * 0.6 + noise(vec2(p.x * 3.5 + 4.0, y * 2.4 - t * 5.5)) * 0.4;
+	float glow = n + 0.55 - 0.5 * y / box.y;
+	vec3 col = mix(vec3(0.01, 0.05, 0.05), c1.rgb, cut(glow, 5.0));
+	if (glow > 0.95) col = c2.rgb;
+	// Trois rangs de crânes casqués, de plus en plus proches.
+	for (int i = 0; i < 3; i++) {
+		float fi = float(i);
+		float near = fract((t - power) * 0.55 + fi / 3.0);
+		float big = mix(0.22, 0.75, near);
+		vec2 q = vec2(p.x / big + 0.5 * fi, (y - mix(1.7, 0.15, near)) / big - 0.12 * sin(t * 16.0 + fi * 2.0));
+		vec2 c = vec2(fract(q.x) - 0.5, q.y - 0.5);
+		float dark = step(length(c * vec2(1.0, 0.9)), 0.36) + step(abs(c.x), 0.42) * step(q.y, 0.18) + step(abs(abs(c.x) - 0.3 - 0.25 * max(0.0, c.y - 0.2)), 0.06) * step(0.1, c.y) * step(c.y, 0.55);
+		if (dark > 0.0) col = mix(c1.rgb * 0.45, vec3(0.0, 0.015, 0.02), near);
+		if (abs(abs(c.x) - 0.15) < 0.08 && abs(c.y - 0.02) < 0.07) col = c2.rgb * 1.3;
+	}
+	return vec4(col, 1.0);
+}
+
+// Dalle fendue, puis la lumière de la porte s'y couche et les sabots y laissent leur braise. power = instant de l'ouverture.
+vec4 deadroad(vec2 p, vec2 box) {
+	vec2 q = p / (box * 0.5);
+	float r = length(q * vec2(0.95, 0.9)) + 0.09 * (noise(p * 1.4) - 0.5);
+	float live = min(1.0, t * 5.0) * fade_out(0.6);
+	if (r > live) return vec4(0.0);
+	float down = (1.0 - q.y) * 0.5; // 0 au pied de la porte, 1 devant
+	float open = smoothstep(power, power + 0.14, t) * (1.0 - smoothstep(dur - 1.0, dur - 0.7, t));
+	float crack = cracks(p * 0.95);
+	vec3 col = mix(vec3(0.05, 0.05, 0.08), vec3(0.13, 0.12, 0.17), cut(noise(p * 2.2), 4.0));
+	float a = 0.86;
+	if (crack < 0.07) col = mix(vec3(0.02, 0.0, 0.03), c1.rgb, 0.4 + 0.4 * sin(t * 5.0 + r * 9.0));
+	float beam = (0.3 + 0.62 * down) * (1.0 + 0.05 * sin(t * 22.0)) - abs(q.x);
+	if (open > 0.0 && beam > 0.0 && down < open * 1.05) {
+		float slat = step(0.16, abs(fract(q.x / (0.3 + 0.62 * down) * 3.0) - 0.5)); // ombres des battants
+		col += c1.rgb * cut((1.0 - down * 0.75) * (0.55 + 0.3 * slat) * open, 5.0) * 0.8;
+		if (beam < 0.03) col = c2.rgb;
+	}
+	vec2 g = floor(p * 2.6);
+	vec2 f = fract(p * 2.6) - 0.5;
+	float seen = t - power - 0.15 - down * 0.35 - hash(g + 3.0) * 0.8;
+	float hoof = abs(length(f) - 0.24);
+	if (hash(g) > 0.55 && hoof < 0.09 && f.y > -0.12 && seen > 0.0 && open > 0.0) col = mix(c2.rgb * 1.2, c1.rgb * 0.7, clamp(seen * 1.6, 0.0, 1.0));
+	if (r > live - 0.05) col = mix(c1.rgb, vec3(0.5, 0.45, 0.55), 0.4);
+	return vec4(col, a * live);
+}
+
+// Peau tendue semée de sable : à chaque coup il saute et retombe en une autre figure de Chladni. power = pas entre deux coups, premier à 0,35 s.
+vec4 sand(vec2 p, float rad) {
+	float r = length(p) / rad;
+	float live = min(1.0, t * 6.0) * fade_out(0.4);
+	if (r > live) return vec4(0.0);
+	float a = atan(p.y, p.x) / TURN + 0.5;
+	float k = (t - 0.35) / power;
+	float beat = floor(max(k, 0.0)) + step(0.0, k);
+	float since = k < 0.0 ? 9.0 : fract(k) * power;
+	if (t > dur - 0.9) { since = 9.0; }
+	if (r > 0.87) {
+		// Cercle de guerre : dents peintes, qui flashent au coup.
+		float tooth = abs(fract(a * 28.0) - 0.5) * 2.0;
+		vec3 ring = tooth < (r - 0.87) / 0.13 ? c1.rgb : vec3(0.12, 0.07, 0.08);
+		if (r > 0.975 || r < 0.885) ring = c2.rgb * 0.8;
+		return vec4(mix(ring, vec3(1.0, 0.95, 0.85), 0.8 * exp(-since * 16.0)), live);
+	}
+	vec3 col = mix(vec3(0.17, 0.1, 0.1), vec3(0.27, 0.17, 0.15), cut(noise(p * 1.7) * 0.7 + 0.3 * noise(p * 7.0), 4.0));
+	vec2 q = p / rad * 1.05 + 0.10 * exp(-since * 9.0) * (vec2(hash(floor(p * 15.0) + beat), hash(floor(p * 15.0) + beat + 9.0)) - 0.5);
+	float n = 1.0 + mod(beat * 2.0, 5.0);
+	float m = 2.0 + mod(beat * 3.0 + 1.0, 5.0);
+	if (abs(n - m) < 0.5) m += 1.0;
+	float node = cos(n * PI * q.x) * cos(m * PI * q.y) - cos(m * PI * q.x) * cos(n * PI * q.y);
+	float grain = hash(floor(p * 15.0) + 31.0);
+	if (abs(node) < 0.2 + 0.25 * exp(-since * 9.0) && grain > 0.18) col = c2.rgb * (0.72 + 0.4 * grain);
+	float wave = abs(r - since * 4.5);
+	if (since < 0.3 && wave < 0.03) col = mix(col, vec3(1.0, 0.95, 0.85), 0.8);
+	return vec4(col, 0.95 * live);
+}
+
+float sweep(float s) { // balayage du regard, de -1 à 1
+	return smoothstep(0.42, 1.0, s) * 2.0 - 1.0;
+}
+
+vec4 evil_eye(vec2 p, vec2 box) {
+	vec2 q = p / (box * 0.5);
+	float shut = 1.0 - smoothstep(dur - 0.4, dur - 0.08, t);
+	float open = smoothstep(0.08, 0.36, t) * shut * (1.0 - 0.9 * exp(-pow((t - 1.3) / 0.05, 2.0)));
+	float rim = 0.62 * (1.0 - pow(abs(q.x) / 0.86, 1.9));
+	if (abs(q.x) > 0.86) rim = -1.0;
+	float lid = rim * open;
+	float grow = smoothstep(0.0, 0.14, t) * shut;
+	if (abs(q.y) < lid) {
+		vec2 look = vec2(sweep(t) * 0.36 + 0.03 * sin(t * 31.0), -0.10);
+		vec2 e = (p - look * box * 0.5) / (box.y * 0.29);
+		float r = length(e);
+		if (r < 1.0) {
+			float a = atan(e.y, e.x) / TURN + 0.5;
+			float slit = 0.10 + 0.32 * exp(-max(0.0, t - 0.36) * 9.0);
+			if (abs(e.x) < slit * (1.0 - e.y * e.y * 1.25)) return vec4(0.0, 0.0, 0.0, 1.0);
+			if (length(e - vec2(-0.38, 0.42)) < 0.17) return vec4(1.0);
+			float fibre = noisep(vec2(a * 30.0, r * 2.5 - t), 30.0);
+			vec3 col = mix(c2.rgb * 1.15, c1.rgb, cut(r * 0.9 + 0.35 * fibre, 5.0));
+			if (r > 0.88) col = vec3(0.07, 0.0, 0.1);
+			return vec4(col, 1.0);
+		}
+		// Blanc de l'œil, injecté de sang noir.
+		float vein = abs(noise(vec2(q.x * 7.0, q.y * 5.0)) - 0.5);
+		vec3 w = mix(vec3(0.95, 0.9, 0.86), vec3(0.62, 0.5, 0.66), cut(abs(q.y) / max(0.05, rim) + 0.3 * abs(q.x), 4.0));
+		if (vein < 0.035 * smoothstep(0.1, 0.8, abs(q.x))) w = vec3(0.7, 0.1, 0.3);
+		return vec4(w, 1.0);
+	}
+	// Paupières épaisses, cernées de cils en épines.
+	float skin = (rim + 0.17) * grow;
+	if (rim > -0.5 && abs(q.y) < skin) {
+		float fold = fract((abs(q.y) - lid) * 6.0 + 0.2 * noise(p * 3.0));
+		return vec4(abs(q.y) - lid < 0.035 ? c2.rgb : (fold < 0.2 ? vec3(0.05, 0.02, 0.08) : mix(vec3(0.17, 0.08, 0.24), vec3(0.31, 0.17, 0.4), step(0.0, q.y) * 0.7)), 1.0);
+	}
+	float lash = abs(fract(q.x * 6.0 + 0.6 * q.x * max(0.0, abs(q.y) - skin)) - 0.5);
+	float far = (abs(q.y) - skin) / 0.3;
+	if (rim > 0.05 && far > 0.0 && far < 1.0 && lash < 0.15 * (1.0 - far) && grow > 0.5) return vec4(mix(vec3(0.05, 0.02, 0.08), c1.rgb, far), 1.0);
+	return vec4(0.0);
+}
+
+// Derrière le regard, la terre devient cendre et se couvre d'yeux.
+vec4 watched(vec2 p, float rad) {
+	vec2 q = p / rad;
+	float r = length(q);
+	if (r > 1.0) return vec4(0.0);
+	float front = sweep(t) * 1.05;
+	float left = fade_out(0.6);
+	float a = atan(p.y, p.x) / TURN + 0.5;
+	if (abs(q.x - front) < 0.03 && t > 0.4 && t < 1.05) return vec4(c2.rgb * 1.3, 1.0);
+	if (q.x > front) return r > 0.96 && t > 0.1 ? vec4(c1.rgb, 0.8 * min(1.0, t * 6.0)) : vec4(0.0);
+	vec3 col = mix(vec3(0.10, 0.09, 0.12), vec3(0.24, 0.21, 0.26), cut(noise(p * 1.6) * 0.65 + noise(p * 5.0) * 0.35, 4.0));
+	if (cracks(p * 1.2) < 0.045) col = vec3(0.03, 0.01, 0.05);
+	vec2 g = p * 0.95;
+	g.x += 0.5 * mod(floor(g.y), 2.0);
+	vec2 id = floor(g);
+	vec2 f = fract(g) - 0.5;
+	float age = t - 0.45 - 0.55 * (q.x * 0.5 + 0.5) - 0.25 * hash(id);
+	float lid = smoothstep(0.0, 0.12, age) * (1.0 - smoothstep(1.15, 1.35, age)) * (1.0 - exp(-pow((age - 0.55 - 0.3 * hash(id + 5.0)) / 0.05, 2.0)));
+	float al = 0.27 * (1.0 - pow(abs(f.x) / 0.42, 2.0));
+	if (r < 0.86) {
+		if (abs(f.x) < 0.42 && abs(f.y) < al * lid) {
+			float e = length(f - vec2(0.09 * sin(t * 4.0 + hash(id) * 9.0), 0.0));
+			col = e < 0.08 ? vec3(0.0) : (e < 0.19 ? c1.rgb * 1.3 : vec3(0.93, 0.88, 0.95));
+		} else if (abs(f.x) < 0.45 && abs(f.y) < al * max(lid, 0.12) + 0.06 && age > 0.0) col = vec3(0.05, 0.01, 0.08);
+	}
+	if (r > 0.9) col = abs(fract(a * 24.0) - 0.5) < 0.2 || r > 0.96 ? c1.rgb : vec3(0.05, 0.02, 0.08);
+	return vec4(col, 0.93 * left);
+}
+
+vec4 gaze(vec2 p, vec2 box) {
+	float v = 0.5 - p.y / box.y; // 0 à l'œil, 1 au sol
+	float w = box.x * (0.04 + 0.46 * v);
+	float x = abs(p.x) / w;
+	if (x > 1.0 || t < 0.4 || t > 1.08) return vec4(0.0);
+	float dust = noise(vec2(p.x * 3.0, p.y * 1.4 + t * 6.0));
+	float ray = 0.5 + 0.5 * sin(p.x / w * 11.0 + t * 9.0);
+	return vec4(mix(c1.rgb, c2.rgb, cut(1.0 - x * 0.7 + 0.3 * dust, 4.0)), (x > 0.9 ? 0.75 : 0.22 + 0.26 * ray * dust + 0.2 * (1.0 - v)) * smoothstep(0.4, 0.46, t) * (1.0 - smoothstep(1.0, 1.08, t)));
+}
+
+// Obsidienne taillée ; la lumière des âmes coule en spirale vers l'autel. power = instant de l'explosion.
+vec4 altar(vec2 p, float rad) {
+	float r = length(p) / rad;
+	float a = atan(p.y, p.x) / TURN + 0.5;
+	float live = min(1.0, t * 5.0) * fade_out(0.45);
+	float edge = 0.94 + 0.05 * step(0.5, fract(a * 9.0));
+	if (r > edge * live) return vec4(0.0);
+	float c = cracks(p * 0.9);
+	vec2 cellid = floor(p * 0.9);
+	vec3 col = mix(vec3(0.03, 0.02, 0.06), vec3(0.15, 0.12, 0.24), cut(hash(cellid + 2.0) * 0.6 + 0.4 * noise(p * 1.2), 4.0));
+	if (c < 0.05) col = vec3(0.3, 0.24, 0.45);
+	if (c > 0.05 && c < 0.11 && p.x < p.y) col = vec3(0.42, 0.38, 0.6); // arêtes polies
+	float before = 1.0 - smoothstep(power, power + 0.05, t);
+	float groove = fract(a * 3.0 + log(max(r, 0.02)) * 0.95 - t * 0.25);
+	float lit = fract(log(max(r, 0.02)) * 1.6 + t * 2.6);
+	if (groove < 0.2 && r > 0.14) col = groove < 0.04 || groove > 0.16 ? vec3(0.02, 0.0, 0.04) : mix(c1.rgb * 0.45, c2.rgb, smoothstep(0.55, 1.0, lit) * before);
+	float after = t - power;
+	if (after > 0.0) {
+		float ray = noisep(vec2(a * 22.0, 3.0), 22.0);
+		if (abs(r - after * 3.4) < 0.07) col = vec3(1.0, 0.97, 1.0);
+		else if (r < after * 3.4 && ray > 0.55 + 0.4 * r) col = mix(c2.rgb, c1.rgb, clamp(after * 1.8, 0.0, 1.0));
+	}
+	if (r > (edge - 0.045) * live) col = mix(c1.rgb, c2.rgb, 0.4);
+	return vec4(col, 0.97 * live);
+}
+
 void fragment() {
 	vec2 p = (UV - 0.5) * vec2(size.x, -size.y);
 	p = (floor(p * TEXELS) + 0.5) / TEXELS;
@@ -581,7 +772,14 @@ void fragment() {
 	else if (mode == 59) c = night(p, rad);
 	else if (mode == 60) c = hole(p, rad);
 	else if (mode == 61) c = eclipse(p, rad);
-	else c = dome(p, size);
+	else if (mode == 62) c = dome(p, size);
+	else if (mode == 63) c = threshold(p, size);
+	else if (mode == 64) c = deadroad(p, size);
+	else if (mode == 65) c = sand(p, rad);
+	else if (mode == 66) c = evil_eye(p, size);
+	else if (mode == 67) c = watched(p, rad);
+	else if (mode == 68) c = gaze(p, size);
+	else c = altar(p, rad);
 	if (c.a < 0.01) discard;
 	ALBEDO = c.rgb;
 	ALPHA = c.a;

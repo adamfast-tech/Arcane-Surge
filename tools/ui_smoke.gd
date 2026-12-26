@@ -212,12 +212,13 @@ func _feel_ok() -> bool:
 		if not GameData.spells().has(id):
 			errs.append("sort inconnu %s" % id)
 	# Chaque scène du Nécromancien répond à un sort existant, et a sa mise à jour et ses images.
-	for m in (load("res://scripts/battle/necro_sig.gd") as Script).get_script_method_list():
+	for m in (load("res://scripts/battle/necro_sig2.gd") as Script).get_script_method_list():
 		var id := str(m["name"]).trim_prefix("s_")
 		if str(m["name"]).begins_with("s_") and not GameData.spells().has(id):
 			errs.append("sort inconnu %s" % id)
-	for id in NecroSig.ART.keys():
-		for art in NecroSig.ART[id]:
+	var arts := NecroSig.ART.merged(NecroSig2.ART2)
+	for id in arts:
+		for art in arts[id]:
 			if NecroArt.get_tex(str(art)).get_width() < 6:
 				errs.append("image vide %s" % art)
 	var lv0 := Profile.feel_level()
@@ -927,12 +928,12 @@ func _run() -> void:
 	if not await _options_ok():
 		quit(1)
 		return
-	# Animations : chaque sort a sa signature déclarée dans SpellSig (scripts/battle/spell_sig.gd),
+	# Animations : chaque sort a sa signature déclarée dans SpellSig (scripts/battle/spell_sig.gd) ou NecroSig,
 	# ou sa recette (« vfx », grimoires de classe : scripts/battle/spell_recipe.gd).
 	var sig := SpellSig.new(null)
 	var sans: Array[String] = []
 	for sid in GameData.spells().keys():
-		if not sig.has_method("s_" + str(sid)) and not (GameData.spells()[sid] as Dictionary).has("vfx"):
+		if not sig.has_method("s_" + str(sid)) and not sig.necro.has_method("s_" + str(sid)) and not (GameData.spells()[sid] as Dictionary).has("vfx"):
 			sans.append(str(sid))
 	print("animations : ", GameData.spells().size() - sans.size(), "/", GameData.spells().size(), " sorts avec signature", (" · sans : %s" % [sans]) if not sans.is_empty() else "")
 	if not sans.is_empty():

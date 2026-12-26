@@ -5,6 +5,7 @@ extends NecroArt
 
 const MORE := {
 	"weakmark": ["....RR.....", "...RVVR....", "...RVUR....", "...RVR..R..", "....R..RVR.", "......RVUR.", ".....RVUR..", "...y.RUR...", "....yyR....", "....Wyy....", "...W..yy..."],
+	"eyemark": ["....RRR....", "..RRQQQRR..", ".RbbQPQbbR.", "RbbQPnPQbbR", ".RbbQPQbbR.", "..RRQQQRR..", "....RrR....", ".....r.....", "....rrr....", ".....r....."],
 	"bubble": ["..rrr..", ".rR..r.", "rR....r", "r.....r", "r.....r", ".r...r.", "..rrr.."],
 	"nskull0": [".BBBBBBB.", "BBBBBBBBh", "BBBBBBBBh", "BnnBBnnBh", "BnnBBnnBh", "BBBnnBBhh", ".BBBBBBh.", ".BhBhBh..", ".BhBhBh.."],
 	"nskull1": [".bbbbbbb.", "bRbbbbbbB", "bbbbbbbbB", "bPPbbPPbB", "bRQbbRQbB", "bbbnnbbBB", ".bbbbbbB.", ".bBbBbB..", ".bBbBbB.."],
@@ -31,7 +32,15 @@ static func draw(name: String) -> Image:
 		"cauldron": return _cauldron()
 		"syringe0", "syringe1", "syringe2", "syringe3": return _syringe(k)
 		"grail": return _grail()
-		"bigdrop": return _bigdrop()
+		"bigdrop": return _bigdrop(["p", "r", "E", "R"])
+		"tear": return _bigdrop(["Q", "P", "k", "R"])
+		"gate": return _gate()
+		"leaf": return _leaf()
+		"rider0", "rider1": return _rider(k == 1)
+		"drum": return _drum()
+		"mallet": return _mallet()
+		"altar": return _altar()
+		"scream0", "scream1": return _scream(k == 1)
 		"crown0", "crown1", "crown2": return _crown(k)
 		"whale": return _whale()
 		"quill": return _quill()
@@ -527,15 +536,15 @@ static func _grail() -> Image:
 	return img
 
 
-static func _bigdrop() -> Image:
+static func _bigdrop(pal: Array) -> Image:
 	var img := _new(19, 30)
 	for y in range(30):
 		var hw := 8.6 * pow(float(y) / 19.0, 1.4) if y < 19 else 8.6 * sqrt(maxf(0.0, 1.0 - pow(float(y - 19) / 10.0, 2.0)))
 		for x in range(19):
 			var dx := float(x) - 9.0
 			if absf(dx) <= hw:
-				img.set_pixel(x, y, _c("p" if dx < -hw * 0.45 and y > 10 else ("r" if dx < hw * 0.5 else "E")))
-	_rect(img, 4, 17, 2, 5, "R")
+				img.set_pixel(x, y, _c(pal[0] if dx < -hw * 0.45 and y > 10 else (pal[1] if dx < hw * 0.5 else pal[2])))
+	_rect(img, 4, 17, 2, 5, pal[3])
 	return img
 
 
@@ -732,4 +741,223 @@ static func _core() -> Image:
 			var r := p.length()
 			if r < 16.5:
 				img.set_pixel(x, y, _c("R" if r > 14.8 else ("Q" if r > 12.8 else ("P" if r > 11.0 else "n"))))
+	return img
+
+
+# ---------------------------------------------------------------- arbre et ultime
+
+## Porte des Enfers : arche d'ossements et de crânes, clé de voûte cornue ; l'ouverture (45 × 62) reste vide.
+static func _gate() -> Image:
+	var img := _new(101, 98)
+	var c := Vector2(50, 58)
+	for y in range(20, 98):
+		for x in range(101):
+			var dx := absf(float(x) - 50.0)
+			var inside := (dx < 22.5 and y >= 58) or Vector2(dx, float(y) - 58.0).length() < 22.5
+			var hull := (dx < 40.0 and y >= 58) or Vector2(dx, (float(y) - 58.0) * 1.06).length() < 40.0
+			if y > 90:
+				hull = dx < 46.0
+			if inside or not hull:
+				continue
+			var row := y / 7
+			var q := x + (5 if row % 2 == 0 else 0)
+			var ch := "k" if y % 7 == 0 or q % 11 == 0 else ("S" if hash(Vector2i(q / 11, row)) % 3 != 0 else "T")
+			if y > 90:
+				ch = "U" if y == 91 else ("T" if y < 95 else "S")
+			img.set_pixel(x, y, _c(ch))
+	# Piliers : fémurs empilés entre deux chapelets de crânes.
+	for sd: float in [-1.0, 1.0]:
+		for i in range(3):
+			_bone(img, Vector2(50.0 + sd * 31.0, 88.0 - 12.0 * float(i)), Vector2(50.0 + sd * 31.0, 79.0 - 12.0 * float(i)), 4.0)
+		for i in range(4):
+			_ball(img, Vector2(50.0 + sd * 38.0, 87.0 - 9.0 * float(i)), 4.2, "B", "b", "b")
+			_rect(img, int(48.0 + sd * 38.0), int(86.0 - 9.0 * float(i)), 2, 2, "n")
+			_rect(img, int(51.0 + sd * 38.0), int(86.0 - 9.0 * float(i)), 2, 2, "n")
+	# Voussoirs : une couronne de crânes, sans un regard vers nous.
+	for i in range(9):
+		var a := PI * (float(i) + 0.5) / 9.0
+		if i == 4:
+			continue
+		var p := c + Vector2(cos(a), -sin(a)) * 31.0
+		_ball(img, p, 6.0, "B", "b", "b")
+		for e in [-2, 1]:
+			_rect(img, int(p.x) + e, int(p.y), 2, 2, "g")
+		_rect(img, int(p.x) - 2, int(p.y) + 4, 5, 1, "n")
+	for sd: float in [-1.0, 1.0]: # cornes et flammes des piliers
+		var last := Vector2(50.0 + sd * 9.0, 20)
+		for i in range(1, 15):
+			var u := float(i) / 14.0
+			var p := Vector2(50.0 + sd * (9.0 + 27.0 * sin(u * 1.9)), 20.0 - 17.0 * u * u + 5.0 * sin(u * PI))
+			_seg(img, last, p, 6.0 * (1.0 - u) + 1.0, "W" if i % 3 != 0 else "w")
+			last = p
+	_ball(img, Vector2(50, 22), 14.0, "B", "b", "b")
+	_big_skull(img, 36, 11, 4, "g")
+	return img
+
+
+## Battant gauche : gonds à gauche, demi-tête de mort à droite ; deux battants clos forment le crâne entier.
+static func _leaf() -> Image:
+	var img := _new(23, 62)
+	for y in range(62):
+		for x in range(23):
+			var top := 22.5 - sqrt(maxf(0.0, 22.5 * 22.5 - pow(22.5 - float(x), 2.0)))
+			if float(y) < top:
+				continue
+			var ch := "k" if x % 6 == 0 else ("w" if (x / 6) % 2 == 0 else "W")
+			if x == 22 or float(y) < top + 2.0:
+				ch = "M"
+			img.set_pixel(x, y, _c(ch))
+	for y in [30, 52]:
+		_rect(img, 0, y, 23, 3, "M")
+		_rect(img, 0, y, 23, 1, "m")
+		for x in range(2, 23, 5):
+			_dot(img, x, y + 1, "k")
+	var skull := _new(23, 62)
+	_ball(skull, Vector2(23, 36), 11.0, "B", "b", "b")
+	_rect(skull, 16, 44, 7, 7, "b")
+	for y in range(62):
+		for x in range(23):
+			if skull.get_pixel(x, y).a > 0.5:
+				img.set_pixel(x, y, skull.get_pixel(x, y))
+	_ball(img, Vector2(18, 36), 3.4, "n", "n", "n")
+	_rect(img, 17, 35, 2, 2, "g")
+	_rect(img, 21, 41, 2, 3, "n")
+	for x in [18, 21]:
+		_rect(img, x, 46, 1, 5, "n")
+	return img
+
+
+## Cavalier spectral lancé droit sur nous, deux temps de galop.
+static func _rider(up: bool) -> Image:
+	var img := _new(35, 46)
+	var j := -2 if up else 0
+	_seg(img, Vector2(30, 0), Vector2(27, 34), 1.5, "W")
+	_tri(img, Vector2(28, 2), Vector2(32, 2), Vector2(31, -3), "m")
+	_tri(img, Vector2(29, 5), Vector2(29, 14), Vector2(18 if up else 20, 8), "g") # fanion
+	for sd: float in [-1.0, 1.0]: # cape
+		_tri(img, Vector2(17, 10 + j), Vector2(17.0 + sd * 15.0, 27 + j), Vector2(17, 30 + j), "v")
+	_ball(img, Vector2(17, 17 + j), 6.0, "S", "T", "U")
+	_ball(img, Vector2(17, 8 + j), 5.0, "B", "b", "b")
+	for sd: float in [-1.0, 1.0]:
+		_seg(img, Vector2(17.0 + sd * 4.0, 6 + j), Vector2(17.0 + sd * 8.0, 1 + j), 2.0, "M")
+	_rect(img, 12, 3 + j, 11, 3, "M")
+	for x in [14, 19]:
+		_rect(img, x, 8 + j, 2, 2, "g")
+	# Le cheval : poitrail de côtes, crâne allongé, jambes alternées.
+	_ball(img, Vector2(17, 32 + j), 7.5, "k", "S", "T")
+	for i in range(3):
+		_seg(img, Vector2(11, 31 + j + 3 * i), Vector2(23, 31 + j + 3 * i), 1.0, "b")
+	_seg(img, Vector2(13, 36 + j), Vector2(11, 45 if up else 39), 3.0, "b")
+	_seg(img, Vector2(21, 36 + j), Vector2(23, 39 if up else 45), 3.0, "b")
+	for sd: float in [-1.0, 1.0]:
+		_tri(img, Vector2(17.0 + sd * 2.0, 19 + j), Vector2(17.0 + sd * 6.0, 20 + j), Vector2(17.0 + sd * 6.0, 14 + j), "b")
+	for y in range(18, 34):
+		var hw := 5.0 - 0.17 * float(y - 18) + (0.9 if y > 30 else 0.0)
+		_seg(img, Vector2(17.0 - hw, y + j), Vector2(17.0 + hw, y + j), 1.0, "b" if y % 7 != 6 else "B")
+	for x in [13, 19]:
+		_rect(img, x, 21 + j, 3, 3, "n")
+		_dot(img, x + 1, 22 + j, "G")
+	for x in [15, 19]:
+		_dot(img, x, 31 + j, "n")
+	return img
+
+
+## Tambour de guerre : fût cousu de lanières, peau tendue, crânes en trophée.
+static func _drum() -> Image:
+	var img := _new(65, 58)
+	for sd: float in [-1.0, 1.0]:
+		_bone(img, Vector2(32.0 + sd * 26.0, 55), Vector2(32.0 + sd * 10.0, 40), 5.0)
+	for y in range(12, 53):
+		var u := float(y - 12) / 40.0
+		var hw := 29.0 - 8.0 * u * u
+		for x in range(65):
+			var dx := (float(x) - 32.0) / hw
+			if absf(dx) > 1.0 or float(y) > 46.0 + 6.0 * sqrt(1.0 - dx * dx):
+				continue
+			var ch := "W" if dx < -0.35 else ("w" if dx < 0.55 else "k")
+			# Laçage en zigzag.
+			var z := absf(fposmod(asin(dx) * 3.2, 1.0) - 0.5) * 2.0
+			if absf(z - fposmod(u * 1.15, 1.0)) < 0.11:
+				ch = "H" if dx < 0.4 else "h"
+			img.set_pixel(x, y, _c(ch))
+	for y in range(0, 24):
+		for x in range(65):
+			var q := Vector2((float(x) - 32.0) / 31.5, (float(y) - 11.5) / 11.0)
+			var d := q.length()
+			if d < 1.0:
+				img.set_pixel(x, y, _c("s" if d > 0.88 and y > 9 else ("r" if d > 0.88 else ("b" if q.x + q.y < 0.35 else "F" if d < 0.6 else "B"))))
+	for i in range(8): # soleil de guerre peint sur la peau
+		var d := Vector2(cos(TAU * float(i) / 8.0), sin(TAU * float(i) / 8.0) * 0.36)
+		_seg(img, Vector2(32, 11.5) + d * 9.0, Vector2(32, 11.5) + d * 21.0, 1.5, "r")
+	for y in range(8, 16):
+		for x in range(25, 40):
+			if Vector2((float(x) - 32.0) / 6.5, (float(y) - 11.5) / 3.0).length() < 1.0:
+				img.set_pixel(x, y, _c("E"))
+	_big_skull(img, 23, 27, 2, "r")
+	for sd: float in [-1.0, 1.0]:
+		_ball(img, Vector2(32.0 + sd * 20.0, 35), 4.6, "B", "b", "b")
+		for e in [-2, 1]:
+			_rect(img, int(32.0 + sd * 20.0) + e, 34, 2, 2, "n")
+	return img
+
+
+## Mailloche : un fémur, tête bandée de cuir rouge en haut.
+static func _mallet() -> Image:
+	var img := _new(19, 50)
+	_bone(img, Vector2(9, 46), Vector2(9, 12), 4.0)
+	_ball(img, Vector2(9, 9), 8.5, "E", "s", "r")
+	for y in [6, 10, 14]:
+		_seg(img, Vector2(2, y), Vector2(16, y - 2), 1.0, "k")
+	return img
+
+
+## Autel d'obsidienne à trois gradins, cornes et coupe.
+static func _altar() -> Image:
+	var img := _new(71, 46)
+	for st: Array in [[36, 45, 34.0], [28, 36, 26.0], [12, 28, 17.0]]:
+		for y in range(int(st[0]), int(st[1]) + 1):
+			for x in range(71):
+				var dx := (float(x) - 35.0) / float(st[2])
+				if absf(dx) > 1.0:
+					continue
+				var facet := int((dx + 1.0) * 4.0 + 0.35 * sin(float(y) * 0.7))
+				var ch: String = ["U", "S", "T", "k", "S", "k", "S", "k"][clampi(facet, 0, 7)]
+				if y == int(st[0]):
+					ch = "R" if dx < 0.2 else "Q"
+				elif y == int(st[0]) + 1:
+					ch = "V"
+				img.set_pixel(x, y, _c(ch))
+	for sd: float in [-1.0, 1.0]: # veines et cornes
+		_seg(img, Vector2(35.0 + sd * 12.0, 14), Vector2(35.0 + sd * 20.0, 34), 1.0, "Q")
+		_seg(img, Vector2(35.0 + sd * 20.0, 34), Vector2(35.0 + sd * 28.0, 44), 1.0, "P")
+		_tri(img, Vector2(35.0 + sd * 13.0, 13), Vector2(35.0 + sd * 19.0, 13), Vector2(35.0 + sd * 22.0, 0), "b")
+		_tri(img, Vector2(35.0 + sd * 26.0, 36), Vector2(35.0 + sd * 33.0, 36), Vector2(35.0 + sd * 33.0, 25), "S")
+	for x in range(23, 48):
+		var q := (float(x) - 35.0) / 12.0
+		_seg(img, Vector2(x, 9), Vector2(x, 9.0 + 5.0 * sqrt(maxf(0.0, 1.0 - q * q))), 1.0, "y" if q < 0.1 else "o")
+	_big_skull(img, 25, 16, 2, "R")
+	return img
+
+
+## Crâne hurlant, cheveux de flammes.
+static func _scream(wild: bool) -> Image:
+	var img := _new(33, 42)
+	for i in range(7):
+		var x := 5.0 + 3.8 * float(i)
+		var tall := 15.0 + 5.0 * sin(float(i) * 2.1 + (2.0 if wild else 0.0))
+		_tri(img, Vector2(x - 3.5, 19), Vector2(x + 3.5, 19), Vector2(x + (3.0 if (i % 2 == 0) == wild else -3.0), 19.0 - tall), "P")
+		_tri(img, Vector2(x - 2.0, 19), Vector2(x + 2.0, 19), Vector2(x + (2.0 if (i % 2 == 0) == wild else -2.0), 19.0 - tall * 0.6), "Q")
+	_ball(img, Vector2(16, 20), 11.5, "B", "b", "b")
+	for sd: float in [-1.0, 1.0]:
+		_tri(img, Vector2(16.0 + sd * 1.5, 22), Vector2(16.0 + sd * 9.0, 23), Vector2(16.0 + sd * 8.0, 14), "n")
+		_ball(img, Vector2(16.0 + sd * 5.5, 20), 1.6, "Q", "R", "R")
+	_tri(img, Vector2(15, 26), Vector2(18, 26), Vector2(16.5, 23), "n")
+	_ball(img, Vector2(16, 33), 6.5, "n", "P", "Q") # la gueule
+	_seg(img, Vector2(10, 28), Vector2(22, 28), 2.0, "b")
+	_seg(img, Vector2(10, 29), Vector2(11, 38), 2.0, "B")
+	_seg(img, Vector2(22, 29), Vector2(21, 38), 2.0, "B")
+	_rect(img, 11, 38, 11, 3, "b")
+	for x in range(11, 22, 2):
+		_rect(img, x, 30, 1, 2, "b")
+		_rect(img, x, 36, 1, 2, "b")
 	return img

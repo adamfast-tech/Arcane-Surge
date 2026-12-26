@@ -4,7 +4,7 @@
 > - `scripts/battle/battle_feel.gd` (`BattleFeel`), appelé par `arena_3d.gd` ;
 > - `BattleSim.spell_hits`, `spell_births` et `deaths` : coups des sorts, invocations et morts depuis la dernière image ;
 > - `scripts/battle/necro_sig.gd` (`NecroSig`) et `shaders/spell_ground.gdshader` et `scripts/gfx/necro_art.gd` (`NecroArt`) : sorts du Nécromancien animés sur mesure ;
-> - leur suite, vingt sorts : `scripts/battle/necro_sig2.gd` (`NecroSig2`), `shaders/spell_ground2.gdshader` (sols 40 à 59, panneaux face caméra 60 à 62) et `scripts/gfx/necro_art2.gd` (`NecroArt2`) ;
+> - leur suite, vingt sorts, les trois de l'arbre et l'ultime : `scripts/battle/necro_sig2.gd` (`NecroSig2`), `shaders/spell_ground2.gdshader` (sols 40 à 59, 64, 65, 67 et 69 ; panneaux face caméra 60 à 63, 66 et 68) et `scripts/gfx/necro_art2.gd` (`NecroArt2`) ;
 > - `SpriteAtlas` : `bouffee` (volutes, une palette par élément, plus le rouge « sang ») et `roche` ;
 > - `shaders/billboard_atlas.gdshader` (rotation, dissolution), `shaders/foliage.gdshader` (souffle, pénombre).
 >
@@ -124,6 +124,10 @@ Une méthode `s_<id>` de `NecroSig` remplace la recette `vfx` du sort ; les scè
 | Orbe de néant | Un trou noir à anneau de lumière creuse l'espace ; l'ombre des ennemis s'y étire en fil, puis il s'effondre. |
 | Nova d'ombre | La lumière s'effondre en un point ; un oursin de lames noires en jaillit, se fige et vole en éclats. |
 | Nuit éternelle | Une éclipse tombe du ciel ; un dôme de nuit engloutit la zone, des regards s'y allument, puis l'aube le brise. |
+| Horde (arbre) | Un tambour de guerre jaillit ; à chaque coup de fémur un squelette crève le sol, et le sable de la peau change de figure. |
+| Malédiction de masse (arbre) | Un œil s'ouvre dans le ciel ; son regard balaie la zone, la terre s'y couvre d'yeux, puis il pleure une larme noire. |
+| Sacrifice d'âmes (arbre) | Un autel d'obsidienne boit les invocations ; leurs âmes montent en double hélice, implosent, et des crânes hurlants jaillissent en couronne. |
+| Armée des morts (ultime) | La porte des Enfers crève le sol, un cor sonne, les battants s'ouvrent ; des cavaliers spectraux chargent, l'armée déferle, la porte claque. |
 
 Une créature invoquée ne se montre qu'au moment fort de sa scène (`_raise`, 0,5 à 1 s) ; la simulation, elle, la fait agir tout de suite.
 
