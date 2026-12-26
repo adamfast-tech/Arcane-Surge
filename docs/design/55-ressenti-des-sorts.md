@@ -4,6 +4,7 @@
 > - `scripts/battle/battle_feel.gd` (`BattleFeel`), appelé par `arena_3d.gd` ;
 > - `BattleSim.spell_hits`, `spell_births` et `deaths` : coups des sorts, invocations et morts depuis la dernière image ;
 > - `scripts/battle/necro_sig.gd` (`NecroSig`) et `shaders/spell_ground.gdshader` et `scripts/gfx/necro_art.gd` (`NecroArt`) : sorts du Nécromancien animés sur mesure ;
+> - leur suite, vingt sorts : `scripts/battle/necro_sig2.gd` (`NecroSig2`), `shaders/spell_ground2.gdshader` (sols 40 à 59, panneaux face caméra 60 à 62) et `scripts/gfx/necro_art2.gd` (`NecroArt2`) ;
 > - `SpriteAtlas` : `bouffee` (volutes, une palette par élément, plus le rouge « sang ») et `roche` ;
 > - `shaders/billboard_atlas.gdshader` (rotation, dissolution), `shaders/foliage.gdshader` (souffle, pénombre).
 >
@@ -103,6 +104,26 @@ Une méthode `s_<id>` de `NecroSig` remplace la recette `vfx` du sort ; les scè
 | Armure de sang | Un écu cristallise, éclate, et ses éclats tournent autour de chaque invocation avant de se refermer sur elle. |
 | Rituel de sang | Cinq cultistes chantent autour d'un pentacle ; la dague tombe, le sang jaillit et gagne les invocations. |
 | Festin de sang | Un calice d'os surgit devant la Barrière et déborde ; un jet de sang part vers chaque invocation, qui bondit. |
+| Éclat d'os | Une étoile de trois fémurs croisés file en tournoyant, scie sa proie sur place, puis éclate en couronne de défenses. |
+| Pique d'os | Treize défenses crèvent la colonne en crescendo, chacune plus haute que la précédente, puis rentrent une à une. |
+| Prison d'os | Dix côtes se referment en vraie cage (en volume), un cadenas à tête de mort claque, les jours se comptent à la craie ; elle s'ouvre comme une fleur. |
+| Tempête d'os | Une tornade où tournent fémurs et crânes ; elle erre dans la zone et lâche tout à la fin. |
+| Affaiblissement | Deux mains d'os tiennent une croix de marionnettiste ; leurs fils font danser les ennemis sur une scène, puis sont coupés. |
+| Malédiction | Une poupée vaudou géante reçoit trois aiguilles ; à chacune, toute la zone sursaute avec elle. |
+| Flétrissure | Une ronce court de proie en proie ; sur chacune éclot une rose noire, qui fane pétale par pétale. |
+| Sceau de faiblesse | Un tampon colossal s'abat, puis se relève en gouttant : reste un sceau d'encre à l'épée brisée. |
+| Tombe ouverte | Un fossoyeur creuse en cadence près d'une stèle ; à chaque squelette, trois âmes s'envolent de la fosse et il salue. |
+| Terre des morts | Un jardin de neuf fleurs carnivores à tête de mort, qui se penchent sur les ennemis et les mordent. |
+| Ossuaire | Le mur des catacombes sort de terre ; dans ses dix niches, un crâne s'allume, bondit et devient squelette. |
+| Sang bouillant | Un chaudron tremble de plus en plus fort et explose en geyser ; le sang de chaque ennemi bout avec lui. |
+| Transfusion | Une seringue géante aspire le sang offert, se retourne et se plante dans la Barrière, où court un tracé de cœur. |
+| Calice de sang | Un graal d'or se renverse dans le ciel ; chaque goutte géante fait jaillir une couronne de sang. |
+| Océan de sang | La mer recouvre la zone ; une baleine d'os en bondit et retombe de tout son poids. |
+| Trait ténébreux | Une plume de corbeau géante écrit la colonne à l'encre ; dans l'encre, des yeux s'ouvrent. |
+| Vague d'ombre | La Grande Vague en noir, écume en serres, traverse la zone et s'abat au bout. |
+| Orbe de néant | Un trou noir à anneau de lumière creuse l'espace ; l'ombre des ennemis s'y étire en fil, puis il s'effondre. |
+| Nova d'ombre | La lumière s'effondre en un point ; un oursin de lames noires en jaillit, se fige et vole en éclats. |
+| Nuit éternelle | Une éclipse tombe du ciel ; un dôme de nuit engloutit la zone, des regards s'y allument, puis l'aube le brise. |
 
 Une créature invoquée ne se montre qu'au moment fort de sa scène (`_raise`, 0,5 à 1 s) ; la simulation, elle, la fait agir tout de suite.
 

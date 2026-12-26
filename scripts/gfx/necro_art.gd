@@ -83,7 +83,10 @@ static func image(name: String) -> Image:
 		"locust0", "locust1": img = _locust(name == "locust1")
 		"virus0", "virus1", "virus2": img = _virus(14.0, 12, float(name.right(1)) / 3.0)
 		"germ0", "germ1": img = _virus(5.0, 8, 0.5 * float(name.right(1)))
-		_: img = _rows(ROWS[name])
+		_:
+			img = NecroArt2.draw(name)
+			if img == null:
+				img = _rows(ROWS[name])
 	return _outline(img)
 
 

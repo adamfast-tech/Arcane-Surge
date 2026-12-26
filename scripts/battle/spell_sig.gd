@@ -18,7 +18,7 @@ func _init(owner: SpellFx) -> void:
 	fx = owner
 	_rng.seed = 9137
 	recipe = SpellRecipe.new(self)
-	necro = NecroSig.new(self)
+	necro = NecroSig2.new(self)
 
 
 func play(e: Dictionary) -> bool:

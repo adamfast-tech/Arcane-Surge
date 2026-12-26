@@ -5,6 +5,7 @@ extends RefCounted
 ## vivent dans _scenes ; BattleFeel appelle update() et draw() à chaque image.
 
 const GROUND := preload("res://shaders/spell_ground.gdshader")
+const GROUND2 := preload("res://shaders/spell_ground2.gdshader") ## modes 40 et plus
 ## Le crâne que forment les mouches : K creux, L os, B ombre, o braise ; en minuscules, la mâchoire.
 const SWARM := ["....KKKKKKK....", "..KKLLLLLLLKK..", ".KLLLLLLLLLBBK.", "KLLLLLLLLLLLBBK", "KLLLLLLLLLLLBBK", "KLKKKKLLLKKKKBK", "KKKKKKKLKKKKKKK",
 	"KKKooKKLKKooKKK", "KLKooKKLKKooKBK", "KLKKKKLKLKKKKBK", ".KBBBLKKKLBBBK.", "..KKBBLLLBBKK..", "...KLKLKLKLK...", "...KKLKLKLKK...",
@@ -47,7 +48,7 @@ func ground(mode: int, pos: Vector2, size: Vector2, dur: float, c1: Color, c2: C
 	pm.size = size
 	mi.mesh = pm
 	var m := ShaderMaterial.new()
-	m.shader = GROUND
+	m.shader = GROUND if mode < 40 else GROUND2
 	for p: Array in [["mode", mode], ["size", size], ["dur", dur], ["c1", c1], ["c2", c2], ["power", power], ["t", 0.0]]:
 		m.set_shader_parameter(p[0], p[1])
 	m.render_priority = -1 # sous les murs et les sprites translucides
@@ -208,7 +209,7 @@ func born(u: Unit) -> float:
 	return 0.0
 
 
-## Un petit crâne s'imprime au-dessus de chaque ennemi de la zone, à l'instant « when ».
+## Un petit crâne (ou l'image « mark_art » de la scène) s'imprime au-dessus de chaque ennemi de la zone, à l'instant « when ».
 func _mark(s: Dictionary, pos: Vector2, r: float, when: float) -> void:
 	s["mark_at"] = when
 	s["marks"] = []
@@ -224,7 +225,7 @@ func _marks(s: Dictionary, t: float) -> void:
 		s["marked"] = true
 		for u in fx.feel.arena.sim.enemies:
 			if u.alive and u.pos.distance_to(s["mark_pos"]) < float(s["mark_r"]) and (s["marks"] as Array).size() < 16:
-				var spr := _float_sprite("skullmark", 1.0, 1.6)
+				var spr := _float_sprite(str(s.get("mark_art", "skullmark")), 1.0, 1.6)
 				(s["marks"] as Array).append([u, spr, 0.05 * _rng.randf()])
 	for m: Array in s["marks"]:
 		var spr := _held(m[1])

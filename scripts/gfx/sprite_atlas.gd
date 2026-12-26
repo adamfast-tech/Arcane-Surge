@@ -2790,6 +2790,8 @@ const DEFS := {
 		".oo..",
 	]]},
 	"px": {"pal": {"w": "ffffff"}, "frames": [["w"]]},
+	"femur": {"pal": {"b": "ece2c8", "B": "a89c80", "o": "1a1420"}, "frames": [["..oooooo...", ".obbobbbo..", ".obbbbbBo..", "..obbbBo...", "...obBo....", "...obBo....", "...obBo....", "..obbbBo...", ".obbbbbBo..", ".obbobbBo..", "..oooooo..."]]},
+	"tete_os": {"pal": {"b": "ece2c8", "B": "a89c80", "o": "1a1420", "e": "b070ff"}, "frames": [["..ooooooo..", ".obbbbbbBo.", "obbbbbbbbBo", "obbbbbbbbBo", "oboobbooBBo", "oboebboeBBo", "obbbooBbBBo", ".obbbbbbBo.", "..obobobo..", "..obobobo..", "...ooooo..."]]},
 }
 
 static var _texture: ImageTexture
