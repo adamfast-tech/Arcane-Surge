@@ -1,8 +1,8 @@
 // Décors des sorts d'Ombre et d'Arcane du Mage (MageSig3). Même contrat que spell_ground2.
-// 120 coupure du rônin, 121 maelström, 122 pavés de Londres, 123 encre du kraken, 124 puits initiatique, 126 ombre de l'éclipse,
+// 120 coupure du rônin, 121 sol avalé, 122 pavés de Londres, 123 encre du kraken, 124 puits initiatique, 126 ombre de l'éclipse,
 // 127 sol du tribunal d'Osiris, 128 maux de Pandore, 129 figures de Chladni, 131 lumière du vitrail, 132 spectre du prisme,
 // 133 espace-temps, 134 galaxie, 135 étoile du tarot, 138 sol brisé, 139 rune tracée ;
-// face caméra : 125 couronne solaire, 130 vitrail, 136 nappe de brume, 137 miroir du réel.
+// face caméra : 125 couronne solaire, 130 vitrail, 136 nappe de brume, 137 miroir du réel, 140 tornade-sablier.
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 
@@ -38,23 +38,94 @@ vec4 slash(vec2 p, vec2 box) { // power = instant où la coupure s'ouvre
 	return vec4(0.0);
 }
 
-vec4 maelstrom(vec2 p, float rad) {
+vec4 devoured(vec2 p, float rad) { // power = instant où tout s'effondre
 	float r = length(p) / rad;
 	float a = polar(p);
-	float in_ = 1.0 - exp(-t * 5.0);
-	float edge = in_ * (0.94 + 0.03 * sin(a * TURN * 5.0 + t * 6.0) + 0.02 * sin(a * TURN * 9.0 - t * 4.0)) * mix(0.05, 1.0, fade_out(0.4));
+	float shut = 1.0 - smoothstep(0.0, 0.4, t - power);
+	float edge = (1.0 - exp(-t * 5.0)) * 0.97 * shut;
 	if (r > edge) return vec4(0.0);
-	float l = log(r + 0.04);
-	float arm = fract(a * 5.0 + l * 1.5 + t * 2.1);
-	float n = noisep(vec2((a + t * 0.42) * 22.0, l * 5.0 - t * 2.0), 22.0);
-	float deep = smoothstep(0.75, 0.05, r);
-	vec3 c = mix(c1.rgb * 0.42, c1.rgb * 0.1, deep);
-	if (arm > 0.45) c = mix(c1.rgb * 0.62, c1.rgb * 0.18, deep);
-	if (arm > 0.7) c = mix(c1.rgb * 0.9, c1.rgb * 0.32, deep);
-	if (arm > 0.88 && n > 0.36) c = mix(c2.rgb, c1.rgb, deep * 0.6);
-	if (r < 0.11) c = vec3(0.01, 0.0, 0.03);
-	if (r > edge - 0.05) c = n > 0.42 ? c2.rgb : c1.rgb;
+	r /= max(0.05, shut);
+	float l = log(r + 0.03);
+	float pit = 0.2 + 0.012 * sin(t * 9.0);
+	if (r < pit) return vec4(0.0, 0.0, 0.01, 1.0);
+	if (r < pit + 0.035) return vec4(c1.rgb, 1.0);
+	// Le sol, découpé en dalles que la rotation arrache et entraîne.
+	vec2 g = vec2(a * 26.0 + (t * 2.6 - l * 3.4), l * 6.5 + t * 2.3);
+	vec2 id = vec2(mod(floor(g.x), 26.0), floor(g.y));
+	vec2 f = fract(g);
+	float solid = smoothstep(0.42, 0.96, r);
+	bool tile = hash(id) < solid && f.x > 0.12 && f.y > 0.14;
+	if (r > 0.86 && !tile) return vec4(0.0);
+	vec3 c = c1.rgb * 0.07;
+	float fil = fract(a * 3.0 - l * 1.3 + t * 1.6); // filaments de lumière avalés
+	float n = noisep(vec2((a + t * 0.55) * 24.0, l * 4.0), 24.0);
+	float hot = smoothstep(0.75, pit, r);
+	if (fil > 0.6) c = c1.rgb * mix(0.16, 0.34, hot);
+	if (fil > 0.84 && n > 0.3) c = c1.rgb * mix(0.55, 0.95, hot);
+	if (fil > 0.94 && n > 0.5) c = mix(c1.rgb, c2.rgb, hot);
+	if (tile) c = (f.y > 0.75 ? 1.5 : 1.0) * mix(vec3(0.17, 0.12, 0.3), vec3(0.3, 0.23, 0.48), hash(id + 5.0));
 	return vec4(c, 1.0);
+}
+
+float funnel(float v) { return v < 0.0 ? 0.2 + 0.6 * v * v : 0.2 + 0.92 * pow(v, 1.25); }
+
+// Tornade en sablier étranglée par un trou noir : dessous elle avale, dessus elle tourne à l'envers, en couleurs inversées.
+// Coupée en tranches indépendantes qui sautent de travers ; power = instant où elle s'effondre dans le trou.
+vec4 hourglass(vec2 p, vec2 box) {
+	p.y += box.y * 0.13; // le trou est plus bas que le milieu
+	float rise = 1.0 - exp(-t * 7.0);
+	float s = t - power;
+	float fall = smoothstep(0.0, 0.34, s);
+	float hole = 0.36 * rise * (1.0 + 0.06 * sin(t * 11.0)) * (1.0 + 0.5 * fall) * (1.0 - smoothstep(0.34, 0.43, s));
+	if (hole < 0.02) return vec4(0.0);
+	float d = length(p);
+	vec2 flat_ = p * vec2(1.0, 4.2); // anneau de lumière couché autour du trou
+	float e = length(flat_);
+	float ang = polar(flat_);
+	if ((p.y < 0.0 || d > hole + 0.07) && e > hole * 1.5 && e < hole * 3.0) {
+		float k = (e - hole * 1.5) / (hole * 1.5);
+		float n = noisep(vec2((ang + t * 1.3) * 12.0, k * 3.0), 12.0);
+		if (n > 0.55 * k * k + 0.05) {
+			vec3 c = k < 0.34 ? vec3(1.0) : (k < 0.7 ? vec3(1.0, 0.8, 0.55) : c2.rgb);
+			return vec4(c * (p.x < 0.0 ? 1.0 : 0.72), 1.0); // le côté qui vient vers nous brille plus
+		}
+	}
+	if (d < hole) return vec4(0.0, 0.0, 0.01, 1.0);
+	if (d < hole + 0.07) return vec4(1.0);
+	float bend = hole * hole / (d * d);
+	vec2 q = spin(p * (1.0 - 0.8 * bend), 0.9 * bend); // la lumière se courbe autour du trou
+	q /= max(vec2(0.02), rise * vec2(1.0 - 0.92 * fall, 1.0 - fall));
+	vec4 back = vec4(0.0);
+	for (int k = 0; k < 2; k++) {
+		float side = k == 0 ? 1.0 : -1.0; // face avant, puis face arrière
+		float big = funnel(q.y / (q.y > 0.0 ? 1.62 : 0.95));
+		float y = q.y + side * 0.24 * sqrt(max(0.0, big * big - q.x * q.x));
+		float cell = floor(y / 0.1334);
+		float v = (cell + 0.5) * 0.1334 / (cell < 0.0 ? 0.95 : 1.62);
+		float jump = hash(vec2(cell, floor(t * 11.0)));
+		float x = q.x - 0.2 * v * sin(v * 3.6 - t * 6.0) - (jump > 0.9 ? 0.27 : (jump < 0.08 ? -0.27 : 0.0));
+		float wide = funnel(v);
+		if (abs(v) > 1.0 || abs(x) > wide) continue;
+		float a = asin(x / wide) / TURN;
+		if (k == 1) a = 0.5 - a;
+		bool up = v > 0.0;
+		float run = (up ? -1.0 : 1.0) * t * 1.7;
+		float n = noisep(vec2((a + run) * 14.0, cell * 0.8), 14.0);
+		if (abs(v) > 0.7 + 0.36 * n) continue; // bords effilochés
+		float band = fract(a * 2.0 + (up ? -3.4 : 1.8) * abs(v) + run * 2.0 + 0.12 * n);
+		if (n < 0.2 && band < 0.5) continue; // trouées
+		float hot = 1.0 - smoothstep(0.1, 0.55, abs(v));
+		vec3 c;
+		if (up) {
+			c = band > 0.74 ? vec3(0.02, 0.0, 0.05) : (band > 0.58 ? c1.rgb * 0.55 : (band > 0.4 ? c1.rgb : (band > 0.16 ? c2.rgb : vec3(1.0))));
+		} else {
+			c = band > 0.86 ? mix(c2.rgb, vec3(1.0, 0.8, 0.55), hot) : (band > 0.62 ? c1.rgb * 1.15 : (band > 0.34 ? c1.rgb * 0.62 : c1.rgb * 0.3));
+		}
+		if (abs(x) > wide - 0.07) c = up ? c1.rgb : c2.rgb; // liseré
+		if (k == 0) return vec4(c * (0.72 + 0.28 * step(x, wide * 0.35)), 1.0);
+		back = vec4(mix(c * 0.3, c1.rgb * 0.3, 0.6), 1.0);
+	}
+	return back;
 }
 
 vec4 cobbles(vec2 p, float rad) {
@@ -464,7 +535,7 @@ void fragment() {
 	float rad = size.x * 0.5;
 	vec4 c;
 	if (mode == 120) c = slash(p, size);
-	else if (mode == 121) c = maelstrom(p, rad);
+	else if (mode == 121) c = devoured(p, rad);
 	else if (mode == 122) c = cobbles(p, rad);
 	else if (mode == 123) c = inksplat(p, rad);
 	else if (mode == 124) c = well(p, rad);
@@ -482,6 +553,7 @@ void fragment() {
 	else if (mode == 136) c = fogbank(p, size);
 	else if (mode == 137) c = mirror(p, size);
 	else if (mode == 138) c = fracture(p, rad);
+	else if (mode == 140) c = hourglass(p, size);
 	else c = drawnrune(p, rad);
 	if (c.a < 0.01) discard;
 	ALBEDO = c.rgb;

@@ -3,7 +3,7 @@ extends MageSig2
 ## Suite des sorts du Mage animés sur mesure : Ombre et Arcane. Mêmes règles que MageSig.
 ## Images : MageArt3 ; décors : shaders/spell_ground5.gdshader.
 
-const ART5 := {"trait_ombre": ["ronin0", "ronin1"], "vortex_ombre": ["galleon"], "brume_funeste": ["streetlamp", "jack0", "jack1"], "maree_ombre": ["kraken"], "puits_neant": [],
+const ART5 := {"trait_ombre": ["ronin0", "ronin1"], "vortex_ombre": [], "brume_funeste": ["streetlamp", "jack0", "jack1"], "maree_ombre": ["kraken"], "puits_neant": [],
 	"eclipse": ["orsun", "blackmoon", "planet0", "planet1", "planet2", "orbase"], "moisson_ames": ["anubis", "scalebeam", "scalepan", "plume"], "miasme": ["pithos0", "pithos1", "pitholid", "evil0", "evil1"],
 	"projectile_arcanique": ["tarot0", "tarot1"], "onde_arcanique": ["tuning"], "bouclier_arcanique": [], "rayon_arcanique": ["prism"], "distorsion": ["bob"], "nova_arcanique": [],
 	"dechirure": ["titanfist", "mshard0", "mshard1", "mshard2"], "rune_piege": ["leg0", "leg1"]}
@@ -101,62 +101,82 @@ func _d_trait_ombre(mm: MultiMesh, n: int, cap: int, s: Dictionary, t: float) ->
 	return n
 
 
-## Vortex d'ombre : un maelström s'ouvre ; un galion noir y tourne de plus en plus vite, se dresse et sombre.
+const GLASS := Vector2(2.7, 3.1) ## tornade-sablier : largeur, hauteur
+
+## Vortex d'ombre : un trou noir étrangle une tornade en son milieu ; le bas avale le sol, le haut tourne à l'envers de l'autre côté, puis tout s'effondre dans le trou.
 func s_vortex_ombre(ph: String, e: Dictionary) -> bool:
 	if ph != "vortex":
 		return false
 	var dur := float(e["dur"])
 	var r := float(e["r"])
-	ground(121, e["pos"], Vector2.ONE * r * 2.25, dur + 0.45, VIOLET, LILAC)
-	_start("vortex_ombre", e, dur + 0.45, {"end": dur, "ship": _blade("galleon", 0.56, dur + 0.4, Vector2(0.0, 36.0))})
+	var pos: Vector2 = e["pos"]
+	ground(121, pos, Vector2.ONE * r * 2.25, dur + 0.45, VIOLET, LILAC, dur)
+	_start("vortex_ombre", e, dur + 0.45, {"end": dur, "mid": _near(SpellSig.w3(pos, 0.0) + _cam().y * 0.95, 0.5)})
+	_panel(140, (_scenes[-1]["mid"] as Vector3) + _cam().y * GLASS.y * 0.13, GLASS, dur + 0.45, VIOLET, LILAC, dur)
+	fx._light(SpellSig.w3(pos, 1.3), ORCHID, r * 1.6, 2.4, dur, 0.3)
 	fx.feel._rumble_left = 0.8
-	Snd.sfx("whirlpool", 2.0, 1.0, 0.03)
-	Snd.sfx("wave_crash", -4.0, 0.8, 0.05)
+	fx.feel._shock_cam(0.4, 0.0, -0.4)
+	Snd.sfx("whirlpool", 0.0, 0.7, 0.03)
+	Snd.sfx("sw_sub", 2.0, 0.7, 0.03)
 	return true
-
-
-func _ship_at(s: Dictionary, t: float) -> Vector2:
-	var k := clampf(t / float(s["end"]), 0.0, 1.0)
-	var a := 2.6 - TAU * (0.3 * t + 0.34 * k * k * t)
-	return (s["pos"] as Vector2) + Vector2(cos(a), sin(a)) * float(s["r"]) * lerpf(0.76, 0.0, pow(k, 1.5))
 
 
 func _u_vortex_ombre(s: Dictionary, t: float, _delta: float) -> void:
 	var end := float(s["end"])
 	var pos: Vector2 = s["pos"]
 	var r := float(s["r"])
-	var p := _ship_at(s, t)
-	var v := _ship_at(s, t + 0.03) - p
-	var ship := _held(s["ship"])
-	var sink := smoothstep(end - 1.25, end - 0.02, t)
-	if ship != null and t < end:
-		if absf(v.x) > 0.004 and sink <= 0.0:
-			ship.flip_h = v.x < 0.0
-		var way := 1.0 if ship.flip_h else -1.0
-		_turn(ship, SpellSig.w3(p, 0.02 + 0.08 * sin(t * 7.0) - 2.5 * smoothstep(0.42, 1.0, sink)), way * (0.1 + 0.16 * sin(t * 5.0) + 1.2 * smoothstep(0.0, 0.42, sink)), Vector2.ONE * _pop(t * 1.2, 9.0))
-	elif ship != null:
-		ship.visible = false
-	if _tick(s, t, 0.35, 0.35, end - 0.3): # paquets de mer
-		_drops(p, 7, 4.5, [LILAC, NIGHT[1], NIGHT[2]], 0.13)
-		_jolt(pos, r, 0.25)
-	if _once(s, "up", end - 1.15):
-		Snd.sfx("tree_fall", -1.0, 0.75, 0.04)
-		fx.feel._shock_cam(0.35, 0.2, 0.3)
-	if _once(s, "gulp", end - 0.05):
+	if _tick(s, t, 0.4, 0.5, end - 0.1): # le trou avale : tout est tiré vers lui
+		sig.line("vring", {"pos": pos, "h": 0.1, "r": r * 0.2, "r0": r, "dur": 0.4, "color": ORCHID})
+		_jolt(pos, r, -0.35)
+		Snd.sfx("sw_air", -7.0, _r(0.55, 0.7), 0.05)
+	if _once(s, "fall", end): # la tornade s'effondre dans le trou
+		sig.line("vring", {"pos": pos, "h": 0.1, "r": 0.1, "r0": r * 1.05, "dur": 0.36, "color": Color.WHITE})
+		_jolt(pos, r, -0.9)
+		fx.feel._shock_cam(0.35, 0.0, -0.4)
+		Snd.sfx("sw_whisper", 2.0, 0.5, 0.02)
+	if _once(s, "pop", end + 0.4):
+		fx._flash(s["mid"], 2.6, Color.WHITE, 0.12)
 		_slam(pos, r * 0.8, 0.75, ORCHID, "ombre", [SPELL[0], NIGHT[1], NIGHT[2]])
-		Snd.sfx("wave_crash", 2.0, 0.65, 0.04)
-		fx._flash(SpellSig.w3(pos, 0.5), 2.4, ORCHID, 0.14)
+		Snd.sfx("astral_boom", 1.0, 0.6, 0.03)
+
+
+## Trajet d'un débris (u de 0 à 1) : spirale au sol, montée dans l'entonnoir, passage du trou, sortie à l'envers.
+func _swallowed(s: Dictionary, i: int, u: float) -> Vector3:
+	var c := _cam()
+	var foot := SpellSig.w3(s["pos"], 0.08)
+	var a := float(i) * 2.399
+	if u < 0.4:
+		var k := u / 0.4
+		var d := float(s["r"]) * lerpf(0.95, 0.4, k * k)
+		a -= 5.0 * k * k
+		return foot + Vector3(cos(a) * d, 0.12 * k, -sin(a) * d)
+	var v := (u - 0.4) / 0.6 * 2.0 - 1.0 # -1 en bas, 0 au trou, 1 en haut
+	a -= 5.0 + 9.0 * (1.0 - absf(v)) * signf(-v) + (0.0 if v < 0.0 else 18.0)
+	var wide := 0.1 + (0.7 * v * v if v < 0.0 else 1.0 * pow(v, 1.25))
+	return (s["mid"] as Vector3) + c.x * cos(a) * wide + c.y * (v * (0.95 if v < 0.0 else 1.62) + 0.24 * sin(a) * wide) - c.z * sin(a) * wide
 
 
 func _d_vortex_ombre(mm: MultiMesh, n: int, cap: int, s: Dictionary, t: float) -> int:
-	var pos: Vector2 = s["pos"]
-	var r := float(s["r"])
-	var left := clampf((float(s["end"]) - t) * 3.0, 0.0, 1.0) * minf(1.0, t * 4.0)
-	for i in range(90): # écume et débris aspirés
-		var u := fposmod(_h(float(i) * 2.1) + t * (0.3 + 0.2 * _h(float(i))), 1.0)
-		var a := float(i) * 2.399 - t * 2.4 - u * u * 7.0
-		var p := pos + Vector2(cos(a), sin(a)) * r * 0.96 * (1.0 - u)
-		n = _dot(mm, n, cap, SpellSig.w3(p, 0.08 + 0.18 * u * absf(sin(t * 6.0 + float(i)))), (0.08 + 0.1 * _h(float(i) * 5.0)) * left, Color(1.6, 1.35, 2.1) if i % 3 != 0 else (NIGHT[1] if i % 2 == 0 else Color(0.35, 0.2, 0.15)))
+	var fall := t - float(s["end"])
+	var c := _cam()
+	if fall > 0.0: # derniers débris étirés en fils vers le trou
+		if fall < 0.36:
+			for i in range(16):
+				var a := TAU * float(i) / 16.0 + 0.4 * _h(float(i))
+				for j in range(6):
+					var k := clampf(1.0 - fall / 0.36 * 1.5 + 0.09 * float(j), 0.0, 1.0)
+					n = _dot(mm, n, cap, (s["mid"] as Vector3) + (c.x * cos(a) + c.y * sin(a)) * (0.45 + 1.6 * k * k), 0.05 + 0.07 * k, SPELL[0] if j < 2 else SPELL[1])
+		return n
+	var in_ := minf(1.0, t * 4.0)
+	for i in range(64):
+		var u := fposmod(_h(float(i) * 2.1) + t * (0.34 + 0.14 * _h(float(i))), 1.0)
+		if u > 0.6 and u < 0.78: # derrière l'horizon : on ne voit plus rien
+			continue
+		var pull := exp(-maxf(0.0, absf(u - 0.69) - 0.09) * 14.0) # près du trou, il s'étire en fil
+		var size := (0.09 + 0.1 * _h(float(i) * 5.0)) * in_ * (1.0 - smoothstep(0.9, 1.0, u)) * (1.0 - 0.55 * pull)
+		var col: Color = (Color(0.46, 0.38, 0.75) if i % 3 != 0 else SPELL[1]) if u < 0.7 else (Color(0.04, 0.0, 0.08) if i % 3 != 0 else SPELL[0])
+		for j in range(1 + int(4.0 * pull)):
+			n = _dot(mm, n, cap, _swallowed(s, i, maxf(0.0, u - 0.012 * float(j))), size, col)
 	return n
 
 

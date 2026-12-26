@@ -20,7 +20,6 @@ static func draw(name: String) -> Image:
 	match name:
 		"ronin0": return _ronin_run()
 		"ronin1": return _ronin_end()
-		"galleon": return _galleon()
 		"streetlamp": return _streetlamp()
 		"jack0", "jack1": return _jack(k == 1)
 		"kraken": return _kraken()
@@ -106,40 +105,6 @@ static func _ronin_end() -> Image:
 	_poly(img, [Vector2(6, 13), Vector2(22, 0), Vector2(21, 16)], "h")
 	_seg(img, Vector2(22, 1), Vector2(13, 13), 1.0, "W")
 	_seg(img, Vector2(22, 1), Vector2(30, 14), 1.0, "b")
-	return img
-
-
-## Galion noir, voiles en lambeaux, fanaux allumés.
-static func _galleon() -> Image:
-	var img := _new(84, 78)
-	_seg(img, Vector2(24, 8), Vector2(24, 54), 2.0, "W") # mâts
-	_seg(img, Vector2(44, 2), Vector2(44, 54), 3.0, "W")
-	_seg(img, Vector2(62, 12), Vector2(62, 54), 2.0, "W")
-	_seg(img, Vector2(66, 52), Vector2(82, 40), 2.0, "W") # beaupré
-	for c: Array in [[24, 14, 9, 13], [24, 29, 11, 13], [44, 7, 11, 14], [44, 23, 14, 17], [62, 17, 8, 12], [62, 31, 10, 12]]:
-		var x := float(c[0])
-		var y := float(c[1])
-		var w := float(c[2])
-		var h := float(c[3])
-		_poly(img, [Vector2(x - w, y), Vector2(x + w, y), Vector2(x + w + 4.0, y + h * 0.6), Vector2(x + w - 1.0, y + h), Vector2(x + w * 0.4, y + h - 3.0), Vector2(x, y + h), Vector2(x - w * 0.5, y + h - 4.0), Vector2(x - w + 1.0, y + h)], "T")
-		_poly(img, [Vector2(x - w * 0.2, y), Vector2(x + w, y), Vector2(x + w + 4.0, y + h * 0.6), Vector2(x + w - 1.0, y + h - 1.0), Vector2(x + w * 0.5, y + h - 4.0)], "U")
-		_seg(img, Vector2(x + w * 0.6, y + 2.0), Vector2(x + w + 1.0, y + h * 0.6), 1.0, "V")
-		_seg(img, Vector2(x - w - 1.0, y), Vector2(x + w + 1.0, y), 2.0, "w")
-		_dot(img, int(x - w * 0.4), int(y + h * 0.5), "k")
-		_dot(img, int(x - w * 0.4) + 1, int(y + h * 0.5) + 1, "k")
-	_poly(img, [Vector2(44, 2), Vector2(56, 4), Vector2(44, 7)], "P") # flamme
-	_poly(img, [Vector2(4, 42), Vector2(18, 44), Vector2(20, 52), Vector2(64, 53), Vector2(74, 48), Vector2(68, 64), Vector2(58, 74), Vector2(20, 74), Vector2(9, 62)], "w")
-	_poly(img, [Vector2(5, 44), Vector2(18, 46), Vector2(20, 54), Vector2(66, 55), Vector2(66, 60), Vector2(12, 60)], "W")
-	_seg(img, Vector2(8, 55), Vector2(68, 57), 1.0, "o")
-	_seg(img, Vector2(12, 65), Vector2(64, 65), 1.0, "k")
-	_seg(img, Vector2(17, 70), Vector2(60, 70), 1.0, "k")
-	for i in range(6): # sabords
-		_rect(img, 20 + i * 7, 59, 4, 4, "k")
-		_rect(img, 21 + i * 7, 60, 2, 2, "Q")
-	for i in range(3): # fenêtres du château arrière
-		_rect(img, 7 + i * 4, 48, 3, 4, "y")
-	_ball(img, Vector2(4, 38), 3.0, "o", "y", "1")
-	_ball(img, Vector2(74, 45), 2.0, "o", "y", "1")
 	return img
 
 

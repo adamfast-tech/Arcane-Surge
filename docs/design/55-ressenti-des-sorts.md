@@ -181,12 +181,12 @@ Champ statique garde sa bobine pendant les 7 s du terrain ; le Marais, lui, lais
 
 ### Mage (lot 3 : Ombre et Arcane)
 
-Code : `scripts/battle/mage_sig3.gd` (`MageSig3`, qui étend `MageSig2`), images `scripts/gfx/mage_art3.gd` (`MageArt3`), décors `shaders/spell_ground5.gdshader` (120 coupure, 121 maelström, 122 pavés de Londres, 123 tache d'encre, 124 puits, 125 couronne solaire, 126 ombre de l'éclipse, 127 salle de la pesée, 128 sol de Pandore, 129 figures de Chladni, 130 vitrail, 131 lumière du vitrail, 132 spectre, 133 espace-temps, 134 galaxie, 135 carte de l'Étoile, 136 banc de brume, 137 miroir, 138 fracture, 139 rune tracée).
+Code : `scripts/battle/mage_sig3.gd` (`MageSig3`, qui étend `MageSig2`), images `scripts/gfx/mage_art3.gd` (`MageArt3`), décors `shaders/spell_ground5.gdshader` (120 coupure, 121 sol avalé, 122 pavés de Londres, 123 tache d'encre, 124 puits, 125 couronne solaire, 126 ombre de l'éclipse, 127 salle de la pesée, 128 sol de Pandore, 129 figures de Chladni, 130 vitrail, 131 lumière du vitrail, 132 spectre, 133 espace-temps, 134 galaxie, 135 carte de l'Étoile, 136 banc de brume, 137 miroir, 138 fracture, 139 rune tracée, 140 tornade-sablier).
 
 | Sort | Scène |
 |---|---|
 | Trait d'ombre | Un rônin traverse la colonne d'un trait ; il rengaine, clac, et la coupure s'ouvre derrière lui. |
-| Vortex d'ombre | Un galion noir tourne de plus en plus vite dans un maelström d'encre, se dresse et sombre. |
+| Vortex d'ombre | Un trou noir étrangle une tornade en sablier : le bas avale le sol, le haut tourne à l'envers en couleurs inversées, puis tout s'effondre dans le trou. |
 | Brume funeste | Un réverbère s'allume dans la brume ; une silhouette en haut-de-forme paraît, frappe et se dissout, à chaque seconde. |
 | Marée d'ombre | Un kraken d'encre crève le sol ; ses huit bras claquent en étoile et repoussent tout. |
 | Puits du néant | Un puits initiatique s'ouvre, ses galeries à torches descendent vers une étoile qui appelle, puis la dalle retombe. |
