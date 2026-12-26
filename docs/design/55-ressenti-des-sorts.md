@@ -186,7 +186,7 @@ Code : `scripts/battle/mage_sig3.gd` (`MageSig3`, qui étend `MageSig2`), images
 | Sort | Scène |
 |---|---|
 | Trait d'ombre | Un rônin traverse la colonne d'un trait ; il rengaine, clac, et la coupure s'ouvre derrière lui. |
-| Vortex d'ombre | Un trou noir étrangle une tornade en sablier : le bas avale le sol, le haut tourne à l'envers en couleurs inversées, puis tout s'effondre dans le trou. |
+| Vortex d'ombre | Une tornade noire en sablier : le bas avale le sol, le haut tourne à l'envers, puis elle se resserre en fil et claque. |
 | Brume funeste | Un réverbère s'allume dans la brume ; une silhouette en haut-de-forme paraît, frappe et se dissout, à chaque seconde. |
 | Marée d'ombre | Un kraken d'encre crève le sol ; ses huit bras claquent en étoile et repoussent tout. |
 | Puits du néant | Un puits initiatique s'ouvre, ses galeries à torches descendent vers une étoile qui appelle, puis la dalle retombe. |

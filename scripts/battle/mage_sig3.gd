@@ -103,7 +103,7 @@ func _d_trait_ombre(mm: MultiMesh, n: int, cap: int, s: Dictionary, t: float) ->
 
 const GLASS := Vector2(2.7, 3.1) ## tornade-sablier : largeur, hauteur
 
-## Vortex d'ombre : un trou noir étrangle une tornade en son milieu ; le bas avale le sol, le haut tourne à l'envers de l'autre côté, puis tout s'effondre dans le trou.
+## Vortex d'ombre : une tornade noire en sablier ; le bas avale le sol, le haut tourne à l'envers, puis elle se resserre en fil et claque.
 func s_vortex_ombre(ph: String, e: Dictionary) -> bool:
 	if ph != "vortex":
 		return false
@@ -125,11 +125,11 @@ func _u_vortex_ombre(s: Dictionary, t: float, _delta: float) -> void:
 	var end := float(s["end"])
 	var pos: Vector2 = s["pos"]
 	var r := float(s["r"])
-	if _tick(s, t, 0.4, 0.5, end - 0.1): # le trou avale : tout est tiré vers lui
+	if _tick(s, t, 0.4, 0.5, end - 0.1): # elle avale : tout est tiré vers elle
 		sig.line("vring", {"pos": pos, "h": 0.1, "r": r * 0.2, "r0": r, "dur": 0.4, "color": ORCHID})
 		_jolt(pos, r, -0.35)
 		Snd.sfx("sw_air", -7.0, _r(0.55, 0.7), 0.05)
-	if _once(s, "fall", end): # la tornade s'effondre dans le trou
+	if _once(s, "fall", end): # elle se resserre
 		sig.line("vring", {"pos": pos, "h": 0.1, "r": 0.1, "r0": r * 1.05, "dur": 0.36, "color": Color.WHITE})
 		_jolt(pos, r, -0.9)
 		fx.feel._shock_cam(0.35, 0.0, -0.4)
@@ -140,7 +140,7 @@ func _u_vortex_ombre(s: Dictionary, t: float, _delta: float) -> void:
 		Snd.sfx("astral_boom", 1.0, 0.6, 0.03)
 
 
-## Trajet d'un débris (u de 0 à 1) : spirale au sol, montée dans l'entonnoir, passage du trou, sortie à l'envers.
+## Trajet d'un débris (u de 0 à 1) : spirale au sol, montée dans l'entonnoir, passage de la taille, sortie à l'envers.
 func _swallowed(s: Dictionary, i: int, u: float) -> Vector3:
 	var c := _cam()
 	var foot := SpellSig.w3(s["pos"], 0.08)
@@ -150,7 +150,7 @@ func _swallowed(s: Dictionary, i: int, u: float) -> Vector3:
 		var d := float(s["r"]) * lerpf(0.95, 0.4, k * k)
 		a -= 5.0 * k * k
 		return foot + Vector3(cos(a) * d, 0.12 * k, -sin(a) * d)
-	var v := (u - 0.4) / 0.6 * 2.0 - 1.0 # -1 en bas, 0 au trou, 1 en haut
+	var v := (u - 0.4) / 0.6 * 2.0 - 1.0 # -1 en bas, 0 à la taille, 1 en haut
 	a -= 5.0 + 9.0 * (1.0 - absf(v)) * signf(-v) + (0.0 if v < 0.0 else 18.0)
 	var wide := 0.1 + (0.7 * v * v if v < 0.0 else 1.0 * pow(v, 1.25))
 	return (s["mid"] as Vector3) + c.x * cos(a) * wide + c.y * (v * (0.95 if v < 0.0 else 1.62) + 0.24 * sin(a) * wide) - c.z * sin(a) * wide
@@ -159,20 +159,18 @@ func _swallowed(s: Dictionary, i: int, u: float) -> Vector3:
 func _d_vortex_ombre(mm: MultiMesh, n: int, cap: int, s: Dictionary, t: float) -> int:
 	var fall := t - float(s["end"])
 	var c := _cam()
-	if fall > 0.0: # derniers débris étirés en fils vers le trou
+	if fall > 0.0: # derniers débris aspirés en fils
 		if fall < 0.36:
 			for i in range(16):
 				var a := TAU * float(i) / 16.0 + 0.4 * _h(float(i))
 				for j in range(6):
 					var k := clampf(1.0 - fall / 0.36 * 1.5 + 0.09 * float(j), 0.0, 1.0)
-					n = _dot(mm, n, cap, (s["mid"] as Vector3) + (c.x * cos(a) + c.y * sin(a)) * (0.45 + 1.6 * k * k), 0.05 + 0.07 * k, SPELL[0] if j < 2 else SPELL[1])
+					n = _dot(mm, n, cap, (s["mid"] as Vector3) + (c.x * cos(a) + c.y * sin(a)) * (0.1 + 1.9 * k * k), 0.05 + 0.07 * k, SPELL[0] if j < 2 else SPELL[1])
 		return n
 	var in_ := minf(1.0, t * 4.0)
 	for i in range(64):
 		var u := fposmod(_h(float(i) * 2.1) + t * (0.34 + 0.14 * _h(float(i))), 1.0)
-		if u > 0.6 and u < 0.78: # derrière l'horizon : on ne voit plus rien
-			continue
-		var pull := exp(-maxf(0.0, absf(u - 0.69) - 0.09) * 14.0) # près du trou, il s'étire en fil
+		var pull := exp(-absf(u - 0.7) * 14.0) # à la taille, il s'étire en fil
 		var size := (0.09 + 0.1 * _h(float(i) * 5.0)) * in_ * (1.0 - smoothstep(0.9, 1.0, u)) * (1.0 - 0.55 * pull)
 		var col: Color = (Color(0.46, 0.38, 0.75) if i % 3 != 0 else SPELL[1]) if u < 0.7 else (Color(0.04, 0.0, 0.08) if i % 3 != 0 else SPELL[0])
 		for j in range(1 + int(4.0 * pull)):

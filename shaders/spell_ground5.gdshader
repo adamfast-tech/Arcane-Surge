@@ -48,7 +48,6 @@ vec4 devoured(vec2 p, float rad) { // power = instant où tout s'effondre
 	float l = log(r + 0.03);
 	float pit = 0.2 + 0.012 * sin(t * 9.0);
 	if (r < pit) return vec4(0.0, 0.0, 0.01, 1.0);
-	if (r < pit + 0.035) return vec4(c1.rgb, 1.0);
 	// Le sol, découpé en dalles que la rotation arrache et entraîne.
 	vec2 g = vec2(a * 26.0 + (t * 2.6 - l * 3.4), l * 6.5 + t * 2.3);
 	vec2 id = vec2(mod(floor(g.x), 26.0), floor(g.y));
@@ -67,34 +66,17 @@ vec4 devoured(vec2 p, float rad) { // power = instant où tout s'effondre
 	return vec4(c, 1.0);
 }
 
-float funnel(float v) { return v < 0.0 ? 0.2 + 0.6 * v * v : 0.2 + 0.92 * pow(v, 1.25); }
+float funnel(float v) { return v < 0.0 ? 0.25 + 0.55 * v * v : 0.25 + 0.92 * pow(v, 1.25); }
 
-// Tornade en sablier étranglée par un trou noir : dessous elle avale, dessus elle tourne à l'envers, en couleurs inversées.
-// Coupée en tranches indépendantes qui sautent de travers ; power = instant où elle s'effondre dans le trou.
+// Tornade noire en sablier : dessous elle avale, dessus elle tourne à l'envers.
+// Coupée en tranches indépendantes qui sautent de travers ; power = instant où elle se resserre en fil et disparaît.
 vec4 hourglass(vec2 p, vec2 box) {
-	p.y += box.y * 0.13; // le trou est plus bas que le milieu
+	p.y += box.y * 0.13; // la taille est plus basse que le milieu
 	float rise = 1.0 - exp(-t * 7.0);
 	float s = t - power;
-	float fall = smoothstep(0.0, 0.34, s);
-	float hole = 0.36 * rise * (1.0 + 0.06 * sin(t * 11.0)) * (1.0 + 0.5 * fall) * (1.0 - smoothstep(0.34, 0.43, s));
-	if (hole < 0.02) return vec4(0.0);
-	float d = length(p);
-	vec2 flat_ = p * vec2(1.0, 4.2); // anneau de lumière couché autour du trou
-	float e = length(flat_);
-	float ang = polar(flat_);
-	if ((p.y < 0.0 || d > hole + 0.07) && e > hole * 1.5 && e < hole * 3.0) {
-		float k = (e - hole * 1.5) / (hole * 1.5);
-		float n = noisep(vec2((ang + t * 1.3) * 12.0, k * 3.0), 12.0);
-		if (n > 0.55 * k * k + 0.05) {
-			vec3 c = k < 0.34 ? vec3(1.0) : (k < 0.7 ? vec3(1.0, 0.8, 0.55) : c2.rgb);
-			return vec4(c * (p.x < 0.0 ? 1.0 : 0.72), 1.0); // le côté qui vient vers nous brille plus
-		}
-	}
-	if (d < hole) return vec4(0.0, 0.0, 0.01, 1.0);
-	if (d < hole + 0.07) return vec4(1.0);
-	float bend = hole * hole / (d * d);
-	vec2 q = spin(p * (1.0 - 0.8 * bend), 0.9 * bend); // la lumière se courbe autour du trou
-	q /= max(vec2(0.02), rise * vec2(1.0 - 0.92 * fall, 1.0 - fall));
+	float tight = 1.0 - 0.9 * smoothstep(0.0, 0.26, s);
+	float tall = 1.0 - smoothstep(0.2, 0.42, s);
+	vec2 q = p / max(vec2(0.02), rise * vec2(tight, tall));
 	vec4 back = vec4(0.0);
 	for (int k = 0; k < 2; k++) {
 		float side = k == 0 ? 1.0 : -1.0; // face avant, puis face arrière
@@ -114,16 +96,10 @@ vec4 hourglass(vec2 p, vec2 box) {
 		if (abs(v) > 0.7 + 0.36 * n) continue; // bords effilochés
 		float band = fract(a * 2.0 + (up ? -3.4 : 1.8) * abs(v) + run * 2.0 + 0.12 * n);
 		if (n < 0.2 && band < 0.5) continue; // trouées
-		float hot = 1.0 - smoothstep(0.1, 0.55, abs(v));
-		vec3 c;
-		if (up) {
-			c = band > 0.74 ? vec3(0.02, 0.0, 0.05) : (band > 0.58 ? c1.rgb * 0.55 : (band > 0.4 ? c1.rgb : (band > 0.16 ? c2.rgb : vec3(1.0))));
-		} else {
-			c = band > 0.86 ? mix(c2.rgb, vec3(1.0, 0.8, 0.55), hot) : (band > 0.62 ? c1.rgb * 1.15 : (band > 0.34 ? c1.rgb * 0.62 : c1.rgb * 0.3));
-		}
-		if (abs(x) > wide - 0.07) c = up ? c1.rgb : c2.rgb; // liseré
+		vec3 c = band > 0.52 ? vec3(0.015, 0.0, 0.04) : (band > 0.36 ? c1.rgb * 0.22 : (band > 0.2 ? c1.rgb * 0.5 : (band > 0.09 || !up ? c1.rgb : c2.rgb)));
+		if (abs(x) > wide - 0.07) c = c1.rgb * 0.8; // liseré
 		if (k == 0) return vec4(c * (0.72 + 0.28 * step(x, wide * 0.35)), 1.0);
-		back = vec4(mix(c * 0.3, c1.rgb * 0.3, 0.6), 1.0);
+		back = vec4(mix(c * 0.3, c1.rgb * 0.2, 0.6), 1.0);
 	}
 	return back;
 }
