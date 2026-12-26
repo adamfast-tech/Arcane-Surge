@@ -5,7 +5,8 @@ extends RefCounted
 
 const INK := Color("0e0a16")
 const PAL := {"S": "3a3550", "T": "5c5678", "U": "8a84a8", "V": "bcb6d6", "P": "5a24b0", "Q": "b070ff", "R": "ecd8ff", "b": "ece2c8", "B": "a89c80",
-	"w": "3a2a2a", "W": "5e4438", "y": "ffd060", "o": "ff9a2a", "r": "c8323a", "E": "6a0f20", "s": "7a1a34", "p": "ff5aa8", "t": "46e0cc", "f": "b86478", "F": "eab0b4", "g": "3cd07c", "G": "d4ffd8", "v": "17604a", "a": "b4e03c", "A": "f0ffa8", "j": "6c9a2c", "J": "2e4a1c", "h": "8a7264", "H": "c8b098", "m": "d4dcea", "M": "7a8298", "n": "050308", "k": "0e0a16"}
+	"w": "3a2a2a", "W": "5e4438", "y": "ffd060", "o": "ff9a2a", "r": "c8323a", "E": "6a0f20", "s": "7a1a34", "p": "ff5aa8", "t": "46e0cc", "f": "b86478", "F": "eab0b4", "g": "3cd07c", "G": "d4ffd8", "v": "17604a", "a": "b4e03c", "A": "f0ffa8", "j": "6c9a2c", "J": "2e4a1c", "h": "8a7264", "H": "c8b098", "m": "d4dcea", "M": "7a8298", "n": "050308", "k": "0e0a16",
+	"1": "fff6d0", "2": "ff6a1e", "3": "b02a1a", "4": "3a1414", "5": "f4fdff", "6": "bfeaff", "7": "6cc0f0", "8": "2f74c0", "9": "173a78", "0": "0c1c3c"} ## chiffres : feu (1 à 4), glace (5 à 0)
 const ROWS := {
 	"tomb_cross": ["...UV...", "...TU...", "...TU...", "TUUUUUUV", "STTTTTTU", "...TU...", "...TU...", "...TU...", "...SU...", "...ST...", "..STTU..", ".SSTTTU."],
 	"tomb_slab": ["..UUUUUV..", ".TTTTTTTU.", "TTTTTTTTTU", "TTSSTSSSTU", "TTTTTTTTTU", "TTSSSSTSTU", "TTTTTTTTTU", "STTTTTTTTU", "STTTTTTTTU", "STTTTTTTTU", "SSTTTTTTTT", "SSSSTTTTTT"],
@@ -85,6 +86,8 @@ static func image(name: String) -> Image:
 		"germ0", "germ1": img = _virus(5.0, 8, 0.5 * float(name.right(1)))
 		_:
 			img = NecroArt2.draw(name)
+			if img == null:
+				img = MageArt.draw(name)
 			if img == null:
 				img = _rows(ROWS[name])
 	return _outline(img)

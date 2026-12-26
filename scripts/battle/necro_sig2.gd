@@ -18,16 +18,21 @@ const DARK := [Color(1.3, 0.75, 2.2), Color(0.1, 0.06, 0.16), Color(2.1, 1.9, 2.
 
 func _prepare() -> void:
 	super()
+	_warm(ART2, 40)
+
+
+## Prépare les images et le shader d'une famille de scènes, si un des sorts emportés en fait partie.
+func _warm(arts: Dictionary, mode: int) -> void:
 	var any := false
 	var ids: Array = [fx.feel.arena.sim.ultimate_id]
 	for c in fx.feel.arena.sim.casters:
 		ids.append_array(c.spells)
 	for id in ids:
-		for art: String in ART2.get(str(id), []):
+		for art: String in arts.get(str(id), []):
 			NecroArt.get_tex(art)
-		any = any or ART2.has(str(id))
+		any = any or arts.has(str(id))
 	if any:
-		ground(40, Vector2(4.5, 8.0), Vector2.ONE * 0.02, 0.2, Color.BLACK, Color.BLACK)
+		ground(mode, Vector2(4.5, 8.0), Vector2.ONE * 0.02, 0.2, Color.BLACK, Color.BLACK)
 
 
 func draw(mm: MultiMesh, n: int, cap: int) -> int:

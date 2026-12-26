@@ -211,12 +211,13 @@ func _feel_ok() -> bool:
 	for id in BattleFeel.SIGNED:
 		if not GameData.spells().has(id):
 			errs.append("sort inconnu %s" % id)
-	# Chaque scène du Nécromancien répond à un sort existant, et a sa mise à jour et ses images.
-	for m in (load("res://scripts/battle/necro_sig2.gd") as Script).get_script_method_list():
-		var id := str(m["name"]).trim_prefix("s_")
-		if str(m["name"]).begins_with("s_") and not GameData.spells().has(id):
-			errs.append("sort inconnu %s" % id)
-	var arts := NecroSig.ART.merged(NecroSig2.ART2)
+	# Chaque scène sur mesure (Nécromancien, Mage) répond à un sort existant, et a ses images.
+	for path: String in ["res://scripts/battle/necro_sig2.gd", "res://scripts/battle/mage_sig.gd"]:
+		for m in (load(path) as Script).get_script_method_list():
+			var id := str(m["name"]).trim_prefix("s_")
+			if str(m["name"]).begins_with("s_") and not GameData.spells().has(id):
+				errs.append("sort inconnu %s" % id)
+	var arts := NecroSig.ART.merged(NecroSig2.ART2).merged(MageSig.ART3)
 	for id in arts:
 		for art in arts[id]:
 			if NecroArt.get_tex(str(art)).get_width() < 6:

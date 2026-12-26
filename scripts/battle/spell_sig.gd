@@ -10,7 +10,7 @@ extends RefCounted
 var fx: SpellFx
 var _rng := RandomNumberGenerator.new()
 var _links: Array[Dictionary] = [] ## Constellation : points d'impact récents reliés par des traits
-var necro: NecroSig ## sorts du Nécromancien animés sur mesure
+var necro: NecroSig ## sorts animés sur mesure : Nécromancien (NecroSig, NecroSig2) et Mage (MageSig)
 var recipe: SpellRecipe ## animations des grimoires de classe, décrites dans spells.json (« vfx »)
 
 
@@ -18,7 +18,7 @@ func _init(owner: SpellFx) -> void:
 	fx = owner
 	_rng.seed = 9137
 	recipe = SpellRecipe.new(self)
-	necro = NecroSig2.new(self)
+	necro = MageSig.new(self)
 
 
 func play(e: Dictionary) -> bool:
@@ -194,7 +194,6 @@ func _rand_in(r: float) -> Vector2:
 ## Marque de zone persistante (cercle en pointillés), comme les zones génériques.
 func zone_ring(pos: Vector2, r: float, col: Color, dur: float) -> void:
 	line("zone", {"pos": pos, "r": r, "dur": dur, "color": col})
-
 
 
 ## Trait épaissi (trois traits décalés) : lisible même sur un écran de téléphone.
@@ -683,236 +682,7 @@ func s_boule_de_feu(_ph: String, _e: Dictionary) -> bool:
 	return false # référence : boule de feu et explosion génériques
 
 
-func s_etincelle(ph: String, e: Dictionary) -> bool:
-	var col := _c(e)
-	match ph:
-		"fireball":
-			mover(FxArt.sprite("spark", Color("ffd45a")), w3(e["from"], 1.0), w3(e["to"], 0.4), float(e["dur"]),
-				{"scale": 2.2, "wiggle": 0.12, "arc": 0.4, "trail": [Color.WHITE, Color("ffd45a"), Color(1, 0.5, 0.1, 0.0)], "trail_n": 30, "trail_life": 0.25, "trail_size": 0.05})
-			return true
-		"explosion":
-			var p := w3(e["pos"], 0.3)
-			_burst(p, 60, [Color.WHITE, Color("fff3b0"), col, Color(col, 0.0)], 4.5, 0.05, 0.6, -9.0, 160.0)
-			_flash(p + Vector3(0, 0.3, 0), 1.6, Color("fff3b0"), 0.18)
-			line("rays", {"pos": e["pos"], "r": float(e["r"]) * 0.9, "n": 10, "dur": 0.25, "color": col})
-			return true
-	return false
-
-
-func s_comete(ph: String, e: Dictionary) -> bool:
-	var col := _c(e)
-	match ph:
-		"meteor":
-			# Comète : arrive à l'horizontale depuis le fond de l'arène, longue queue.
-			var to: Vector2 = e["to"]
-			var from := w3(Vector2(to.x + 3.0, to.y + 9.0), 4.5)
-			var spr := mover(FxArt.orb_tint(col), from, w3(to, 0.3), float(e["dur"]), {"scale": 3.0,
-				"trail": [Color.WHITE, Color("fff3b0"), col, Color(0.4, 0.1, 0.05, 0.0)], "trail_n": 90, "trail_life": 0.9, "trail_size": 0.16, "trail_v": 0.15, "trail_g": 0.0})
-			spr.modulate = Color(1.2, 1.1, 1.0)
-			return true
-		"explosion":
-			var pos: Vector2 = e["pos"]
-			var r := float(e["r"])
-			_flash(w3(pos, 0.6), r * 1.4, Color("fff3b0"), 0.4)
-			emit(w3(pos, 0.1), Vector3(0.2, 0.05, 0.2), 120, 0.7, Vector3(0, 0.25, 0), 88.0, Vector2(4.0, 7.0), -2.0, 0.14,
-				[Color.WHITE, Color("ffb04a"), col, Color(0.3, 0.1, 0.05, 0.0)], 0.0, 1.5)
-			fx._scorch(pos, r * 1.1, 3.5)
-			line("shock", {"pos": pos, "r": r * 1.3, "dur": 0.5, "color": Color("ffb04a")})
-			line("cracks", {"pos": pos, "r": r * 0.9, "n": 9, "dur": 1.6, "color": Color("ff6a2a"), "seed": 5})
-			_light(w3(pos, 1.0), col, r * 3.0, 3.0, 0.5)
-			return true
-	return false
-
-
-func s_pluie_meteores(ph: String, e: Dictionary) -> bool:
-	var col := _c(e)
-	match ph:
-		"meteor":
-			var to: Vector2 = e["to"]
-			mover(FxArt.sprite("rock", Color("c0502a"), _rng.randi() % 4), w3(to + Vector2(-1.2, 1.6), 7.5), w3(to, 0.3), float(e["dur"]),
-				{"scale": 2.2, "frames": spin_frames("rock", Color("c0502a")), "spin": 0.07,
-				"trail": [Color("fff3b0"), Color("ff8a3a"), Color(0.25, 0.22, 0.25, 0.7), Color(0.2, 0.2, 0.2, 0.0)], "trail_n": 40, "trail_life": 0.6, "trail_size": 0.14, "trail_g": 1.2})
-			return true
-		"explosion":
-			var pos: Vector2 = e["pos"]
-			_burst(w3(pos, 0.2), 36, [Color("fff3b0"), col, Color(0.3, 0.15, 0.1, 0.0)], 3.4, 0.12, 0.6, -8.0, 70.0)
-			_burst(w3(pos, 0.2), 14, [Color("6a4a3a"), Color(0.3, 0.25, 0.2, 0.0)], 3.0, 0.16, 0.8, -12.0, 60.0)
-			fx._scorch(pos, float(e["r"]), 2.5)
-			line("shock", {"pos": pos, "r": float(e["r"]), "dur": 0.35, "color": col})
-			return true
-	return false
-
-
-func s_soleil_noir(ph: String, e: Dictionary) -> bool:
-	var col := _c(e)
-	match ph:
-		"spell":
-			# Un soleil noir se forme au-dessus de la cible, couronne de flammes.
-			var at: Vector2 = e["pos"]
-			sphere(w3(at, 4.2), w3(at, 0.6), 0.75, Color(0.03, 0.0, 0.02, 0.95), 1.0)
-			line("vring", {"pos": at, "h": 4.0, "r": 1.05, "dur": 0.95, "color": Color("ff6a2a"), "jitter": 0.18, "r0": 0.2})
-			line("vring", {"pos": at, "h": 4.0, "r": 1.3, "dur": 0.95, "color": Color("c83a2a"), "jitter": 0.3, "r0": 0.1})
-			emit(w3(at, 4.0), Vector3(0.6, 0.6, 0.1), 60, 0.6, Vector3.UP, 180.0, Vector2(0.4, 1.0), 0.0, 0.12,
-				[Color("ffb04a"), Color("c83a2a"), Color(0.2, 0.0, 0.0, 0.0)], 0.9)
-			return true
-		"meteor":
-			return true
-		"explosion":
-			var pos: Vector2 = e["pos"]
-			var r := float(e["r"])
-			# Implosion, puis éruption pourpre.
-			emit(w3(pos, 0.5), Vector3(r, 0.4, r), 140, 0.35, Vector3.UP, 180.0, Vector2(0.1, 0.2), 0.0, 0.12,
-				[Color(0.1, 0.0, 0.0, 0.0), Color(0.1, 0.0, 0.02, 0.9), Color(0.0, 0.0, 0.0, 0.0)])
-			_burst(w3(pos, 0.4), 160, [Color("ffd0a0"), Color("ff6a2a"), col, Color(0.15, 0.0, 0.0, 0.0)], 7.0, 0.18, 1.0, -3.0, 90.0)
-			line("vring", {"pos": pos, "h": 1.2, "r": r * 0.9, "dur": 0.7, "color": Color("ff6a2a"), "jitter": 0.25, "r0": 0.1})
-			line("shock", {"pos": pos, "r": r * 1.4, "dur": 0.8, "color": col})
-			fx._scorch(pos, r, 4.0)
-			_light(w3(pos, 1.5), Color("ff3a1a"), r * 3.5, 4.0, 0.8)
-			return true
-	return false
-
-
-func s_terre_brulee(ph: String, e: Dictionary) -> bool:
-	if ph != "ground":
-		return false
-	var pos: Vector2 = e["pos"]
-	var r := float(e["r"])
-	# Vague de feu au ras du sol qui s'étend jusqu'au bord de la zone.
-	for i in range(14):
-		var a := TAU * float(i) / 14.0
-		var d := Vector2(cos(a), sin(a))
-		emit(w3(pos + d * r * 0.85, 0.1), Vector3(0.12, 0.05, 0.12), 18, 0.6, Vector3.UP, 15.0, Vector2(1.0, 2.2), 1.2, 0.12,
-			[Color("fff3b0"), Color("ff8a3a"), Color(0.5, 0.1, 0.05, 0.0)], 0.6)
-	line("cracks", {"pos": pos, "r": r, "n": 10, "dur": 2.0, "color": Color("ff6a2a"), "seed": 8})
-	line("shock", {"pos": pos, "r": r, "dur": 0.6, "color": _c(e)})
-	return true
-
-
 # ================================================================ GIVRE
-
-func s_eclat_givre(ph: String, e: Dictionary) -> bool:
-	var col := _c(e)
-	match ph:
-		"fireball":
-			var spr := mover(FxArt.sprite("shard", col, 2), w3(e["from"], 1.0), w3(e["to"], 0.4), float(e["dur"]),
-				{"scale": 1.8, "trail": [Color.WHITE, col, Color(col, 0.0)], "trail_n": 20, "trail_life": 0.3, "trail_size": 0.06, "trail_g": -0.5})
-			spr.modulate = Color(1.1, 1.1, 1.2)
-			return true
-		"explosion":
-			var pos: Vector2 = e["pos"]
-			_burst(w3(pos, 0.3), 40, [Color.WHITE, col, Color(col, 0.0)], 3.6, 0.07, 0.5, -7.0, 120.0)
-			for i in range(6):
-				var d := Vector2.from_angle(TAU * float(i) / 6.0 + 0.3)
-				mover(FxArt.sprite("shard", col, i % 4), w3(pos, 0.4), w3(pos + d * float(e["r"]), 0.1), 0.35, {"scale": 1.0, "linger": 0.3})
-			line("glyph", {"pos": pos, "r": float(e["r"]) * 0.7, "shape": "snow", "dur": 0.5, "color": col, "grow": 0.12})
-			return true
-	return false
-
-
-func s_prison_glace(ph: String, e: Dictionary) -> bool:
-	if ph != "explosion":
-		return false
-	var col := _c(e)
-	var pos: Vector2 = e["pos"]
-	var r := float(e["r"])
-	# Cage de cristaux qui jaillissent en cercle.
-	for i in range(10):
-		var a := TAU * float(i) / 10.0
-		riser(FxArt.sprite("crystal", col), pos + Vector2(cos(a), sin(a)) * r * 0.85, 1.9, 2.2, float(i) * 0.02, 0.15)
-	riser(FxArt.sprite("crystal", col.lightened(0.2)), pos, 2.6, 2.2, 0.1, 0.18)
-	fx._disc(pos, r, Color(0.7, 0.92, 1.0, 0.35), 2.2)
-	_burst(w3(pos, 0.3), 40, [Color.WHITE, col, Color(col, 0.0)], 3.0, 0.08, 0.6, -6.0, 80.0)
-	line("glyph", {"pos": pos, "r": r, "shape": "hexa", "dur": 2.2, "color": col, "spin": 0.3})
-	return true
-
-
-func s_lance_glace(ph: String, e: Dictionary) -> bool:
-	var col := _c(e)
-	match ph:
-		"beam", "arrow":
-			return true
-		"column":
-			var x := float(e["x"])
-			var y0 := float(e["y0"])
-			var y1 := float(e["y1"])
-			mover(FxArt.sprite("shard", col, 2), w3(Vector2(x, y0), 0.6), w3(Vector2(x, y1), 0.6), 0.55,
-				{"scale": 4.4, "linger": 0.2, "trail": [Color.WHITE, col, Color(col, 0.0)], "trail_n": 60, "trail_life": 0.5, "trail_size": 0.1, "trail_g": -1.0})
-			for i in range(7):
-				var y := lerpf(y0 + 1.0, y1 - 0.5, float(i) / 6.0)
-				riser(FxArt.sprite("crystal", col), Vector2(x + _rng.randf_range(-0.25, 0.25), y), 1.3, 1.2, 0.05 + float(i) * 0.04, 0.12)
-			line("colband", {"x": x, "w": float(e.get("w", 0.8)), "y0": y0, "y1": y1, "dur": 0.6, "color": col})
-			return true
-	return false
-
-
-func s_blizzard(ph: String, e: Dictionary) -> bool:
-	if ph != "rain":
-		return false
-	var col := _c(e)
-	var pos: Vector2 = e["pos"]
-	var r := float(e["r"])
-	var dur := float(e["dur"])
-	# Tempête de neige tourbillonnante : flocons emportés à l'horizontale, brouillard blanc.
-	var p := emit(w3(pos, 0.8), Vector3(r * 0.7, 0.6, r * 0.7), 90 + int(r * 30.0), 0.9, Vector3(1, -0.2, 0.3), 40.0, Vector2(2.0, 4.0), -1.0, 0.07,
-		[Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.95), Color(col, 0.0)], dur)
-	p.orbit_velocity_min = 0.6
-	p.orbit_velocity_max = 1.0
-	emit(w3(pos, 0.2), Vector3(r * 0.6, 0.1, r * 0.6), 16, 1.6, Vector3.UP, 30.0, Vector2(0.1, 0.3), 0.0, 0.6,
-		[Color(1, 1, 1, 0.0), Color(0.95, 0.98, 1.0, 0.22), Color(1, 1, 1, 0.0)], dur)
-	fx._disc(pos, r, Color(0.9, 0.96, 1.0, 0.16), dur)
-	line("swirl", {"pos": pos, "r": r, "dur": dur, "color": Color(1, 1, 1, 0.9)})
-	zone_ring(pos, r, col, dur)
-	return true
-
-
-func s_hiver_eternel(ph: String, e: Dictionary) -> bool:
-	if ph != "explosion":
-		return false
-	var col := _c(e)
-	var pos: Vector2 = e["pos"]
-	var r := float(e["r"])
-	# Nova de givre : un immense flocon se dessine, onde de froid, neige qui retombe.
-	line("glyph", {"pos": pos, "r": r, "shape": "snow", "dur": 1.6, "color": col, "grow": 0.35, "spin": 0.4})
-	line("shock", {"pos": pos, "r": r * 1.2, "dur": 0.7, "color": Color.WHITE})
-	_flash(w3(pos, 0.6), r * 1.3, Color(0.85, 0.95, 1.0), 0.45)
-	emit(w3(pos, 3.0), Vector3(r * 0.7, 0.2, r * 0.7), 120, 1.4, Vector3.DOWN, 20.0, Vector2(0.6, 1.4), -0.8, 0.07,
-		[Color(1, 1, 1, 0.0), Color.WHITE, Color(col, 0.0)], 0.9)
-	fx._disc(pos, r, Color(0.8, 0.95, 1.0, 0.2), 2.0)
-	_light(w3(pos, 1.0), col, r * 3.0, 2.5, 0.6)
-	return true
-
-
-func s_tombeau_glace(ph: String, e: Dictionary) -> bool:
-	if ph != "explosion":
-		return false
-	var col := _c(e)
-	var pos: Vector2 = e["pos"]
-	var r := float(e["r"])
-	# Dalles de glace qui s'écrasent depuis le ciel sur toute la zone, puis éclats.
-	for i in range(9):
-		var q := pos + _rand_in(r * 0.85)
-		mover(FxArt.sprite("crystal", col.lightened(0.15), 2), w3(q, 8.0), w3(q, 0.7), 0.35 + _rng.randf() * 0.25,
-			{"scale": 2.2, "linger": 0.8, "delay": float(i) * 0.05,
-			"trail": [Color.WHITE, col, Color(col, 0.0)], "trail_n": 14, "trail_life": 0.3, "trail_size": 0.07})
-	for i in range(14):
-		var a := TAU * float(i) / 14.0
-		riser(FxArt.sprite("crystal", col), pos + Vector2(cos(a), sin(a)) * r * 0.75, 2.2, 2.6, 0.3 + float(i) * 0.02, 0.12)
-	fx._disc(pos, r, Color(0.85, 0.97, 1.0, 0.22), 3.0)
-	_burst(w3(pos, 0.4), 120, [Color.WHITE, col, Color(col, 0.0)], 6.0, 0.1, 0.9, -6.0, 85.0)
-	line("glyph", {"pos": pos, "r": r * 0.9, "shape": "snow", "dur": 2.5, "color": Color.WHITE, "grow": 0.5, "alpha": 0.7})
-	return true
-
-
-func s_banquise(ph: String, e: Dictionary) -> bool:
-	if ph != "ground":
-		return false
-	var pos: Vector2 = e["pos"]
-	var r := float(e["r"])
-	line("cracks", {"pos": pos, "r": r, "n": 12, "dur": 1.8, "color": Color("e8fbff"), "seed": 21})
-	for i in range(6):
-		riser(FxArt.sprite("shard", _c(e), 0), pos + _rand_in(r * 0.8), 1.1, 1.2, float(i) * 0.05, 0.1)
-	_burst(w3(pos, 0.1), 30, [Color.WHITE, _c(e), Color(1, 1, 1, 0.0)], 2.0, 0.06, 0.5, -3.0, 80.0)
-	return true
 
 
 # ================================================================ FOUDRE
@@ -1768,18 +1538,6 @@ func s_dechainement(ph: String, e: Dictionary) -> bool:
 
 # ================================================================ SORTS DE RÉFÉRENCE
 # Ces sorts gardent l'animation générique de leur phase, qu'ils sont désormais seuls à utiliser.
-
-
-func s_brasier(_ph: String, _e: Dictionary) -> bool:
-	return false # référence : brasier générique (flammes montantes, disque rougeoyant)
-
-
-func s_mur_flammes(_ph: String, _e: Dictionary) -> bool:
-	return false # référence : colonne de flammes générique
-
-
-func s_pluie_de_givre(_ph: String, _e: Dictionary) -> bool:
-	return false # référence : pluie de givre générique (gouttes verticales)
 
 
 func s_eclair_chaine(_ph: String, _e: Dictionary) -> bool:
