@@ -176,7 +176,7 @@ func _surface_tick(s: Dictionary, dt: float) -> void:
 				for e in sim._query(sim._grid_e, pos, r + 0.3):
 					if e.alive:
 						sim._damage(e, sim._calc(float(s.get("blast", 120.0)), "arcane", 0.05, e, false), "arcane")
-				sim._event({"t": "explosion", "pos": pos, "r": r, "color": "B07CFF", "dur": 0.7, "big": true})
+				sim._event({"t": "explosion", "pos": pos, "r": r, "color": "B07CFF", "dur": 0.7, "big": true, "sid": "rune_piege", "by": 0})
 				sim._event({"t": "text", "pos": pos, "text": "RUNE !", "color": "D8C0FF"})
 				s["gone"] = true
 			return

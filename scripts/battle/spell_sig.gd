@@ -10,7 +10,7 @@ extends RefCounted
 var fx: SpellFx
 var _rng := RandomNumberGenerator.new()
 var _links: Array[Dictionary] = [] ## Constellation : points d'impact récents reliés par des traits
-var necro: NecroSig ## sorts animés sur mesure : Nécromancien (NecroSig, NecroSig2) et Mage (MageSig, MageSig2)
+var necro: NecroSig ## sorts animés sur mesure : Nécromancien (NecroSig, NecroSig2) et Mage (MageSig, MageSig2, MageSig3)
 var recipe: SpellRecipe ## animations des grimoires de classe, décrites dans spells.json (« vfx »)
 
 
@@ -18,7 +18,7 @@ func _init(owner: SpellFx) -> void:
 	fx = owner
 	_rng.seed = 9137
 	recipe = SpellRecipe.new(self)
-	necro = MageSig2.new(self)
+	necro = MageSig3.new(self)
 
 
 func play(e: Dictionary) -> bool:
@@ -684,132 +684,6 @@ func s_boule_de_feu(_ph: String, _e: Dictionary) -> bool:
 
 # ================================================================ OMBRE
 
-func s_trait_ombre(ph: String, e: Dictionary) -> bool:
-	var col := _c(e)
-	match ph:
-		"beam", "arrow":
-			return true
-		"column":
-			# Lance d'ombre : une pique d'encre file le long de la colonne, laissant des volutes noires.
-			var x := float(e["x"])
-			var a := Vector2(x, float(e["y0"]))
-			var b := Vector2(x, float(e["y1"]))
-			mover(FxArt.sprite("spear", col, 0), w3(a, 0.6), w3(b, 0.6), 0.6,
-				{"scale": 3.2, "linger": 0.2, "trail": [Color(col.lightened(0.3), 0.9), Color(0.1, 0.0, 0.15, 0.9), Color(0.0, 0.0, 0.0, 0.0)], "trail_n": 70, "trail_life": 0.8, "trail_size": 0.16, "trail_v": 0.3, "trail_g": 0.6})
-			line("slash", {"a": a, "b": b, "h": 0.6, "dur": 0.5, "color": col})
-			emit(w3((a + b) * 0.5, 0.3), Vector3(0.22, 0.1, (b.y - a.y) * 0.5), 110, 1.3, Vector3.UP, 25.0, Vector2(0.3, 0.9), 0.4, 0.2,
-				[Color(col.lightened(0.3), 0.0), Color(0.12, 0.02, 0.2, 0.9), Color(col, 0.5), Color(0.0, 0.0, 0.0, 0.0)])
-			return true
-	return false
-
-
-func s_vortex_ombre(_ph: String, _e: Dictionary) -> bool:
-	return false # référence : vortex générique (spirales aspirantes)
-
-
-func s_brume_funeste(ph: String, e: Dictionary) -> bool:
-	if ph != "vortex":
-		return false
-	var pos: Vector2 = e["pos"]
-	var r := float(e["r"])
-	var dur := float(e["dur"])
-	var col := _c(e)
-	# Brume rampante : nappes sombres au ras du sol, crânes pâles qui affleurent.
-	emit(w3(pos, 0.25), Vector3(r * 0.8, 0.1, r * 0.8), 46, 2.4, Vector3(1, 0.05, 0), 30.0, Vector2(0.1, 0.35), 0.0, 0.55,
-		[Color(0.1, 0.05, 0.15, 0.0), Color(0.18, 0.08, 0.28, 0.55), Color(0.1, 0.05, 0.15, 0.0)], dur)
-	emit(w3(pos, 0.1), Vector3(r * 0.7, 0.05, r * 0.7), 20, 1.5, Vector3.UP, 20.0, Vector2(0.2, 0.5), 0.1, 0.08,
-		[Color(col.lightened(0.4), 0.0), Color(col, 0.7), Color(col, 0.0)], dur)
-	for i in range(int(dur / 0.7)):
-		var q := pos + _rand_in(r * 0.7)
-		mover(FxArt.sprite("skull", Color.WHITE), w3(q, 0.1), w3(q, 1.1), 1.1, {"scale": 1.2, "fade": true, "delay": float(i) * 0.7, "tint": Color(0.85, 0.75, 1.0, 0.6)})
-	fx._disc(pos, r, Color(0.08, 0.02, 0.14, 0.5), dur)
-	zone_ring(pos, r, col, dur)
-	return true
-
-
-func s_maree_ombre(ph: String, e: Dictionary) -> bool:
-	if ph != "wave":
-		return false
-	var pos: Vector2 = e["pos"]
-	var r := float(e["r"])
-	var col := _c(e)
-	# Marée noire : un mur liquide s'élève et déferle, des tentacules jaillissent.
-	line("tide", {"pos": pos, "r": r, "dur": 0.9, "color": col})
-	line("tentacles", {"pos": pos, "r": r, "n": 7, "dur": 1.1, "color": col.darkened(0.2)})
-	_burst(w3(pos, 0.4), 120, [Color(col.lightened(0.2), 0.9), Color(0.08, 0.02, 0.12, 0.9), Color(0.0, 0.0, 0.0, 0.0)], 5.5, 0.18, 0.9, -7.0, 70.0)
-	fx._ripple(pos, r * 1.1, Color(0.05, 0.0, 0.1, 0.6), 0.9)
-	return true
-
-
-func s_puits_neant(ph: String, e: Dictionary) -> bool:
-	if ph != "vortex":
-		return false
-	var pos: Vector2 = e["pos"]
-	var r := float(e["r"])
-	var dur := float(e["dur"])
-	var col := _c(e)
-	# Trou noir : sphère d'un noir absolu, disque d'accrétion incliné, matière aspirée, halo déformé.
-	sphere(w3(pos, 1.0), w3(pos, 1.0), 0.45, Color(0.0, 0.0, 0.0, 1.0), dur)
-	line("accretion", {"pos": pos, "h": 1.0, "r": minf(r, 1.4), "dur": dur, "color": col})
-	line("vring", {"pos": pos, "h": 1.0, "r": 0.62, "dur": dur, "color": Color(col.lightened(0.5), 0.9), "jitter": 0.06})
-	fx._disc(pos, r, Color(0.04, 0.0, 0.08, 0.65), dur)
-	_light(w3(pos, 1.0), col, r * 2.0, 1.6, dur)
-	zone_ring(pos, r, col, dur)
-	return true
-
-
-func s_eclipse(ph: String, e: Dictionary) -> bool:
-	var col := _c(e)
-	match ph:
-		"spell":
-			# Une lune noire glisse devant un astre au-dessus de la cible : couronne éclatante.
-			var at: Vector2 = e["pos"]
-			line("vring", {"pos": at, "h": 4.2, "r": 1.1, "dur": 1.05, "color": Color("f2e6ff"), "jitter": 0.12, "r0": 0.6})
-			line("vring", {"pos": at, "h": 4.2, "r": 1.45, "dur": 1.05, "color": col.lightened(0.3), "jitter": 0.35, "r0": 0.4})
-			sphere(w3(at + Vector2(-1.4, 0.0), 4.2), w3(at, 4.2), 1.05, Color(0.02, 0.0, 0.05, 1.0), 1.05)
-			fx._disc(at, float(e["r"]), Color(0.05, 0.0, 0.1, 0.45), 1.6)
-			return true
-		"meteor":
-			return true
-		"explosion":
-			var pos: Vector2 = e["pos"]
-			var r := float(e["r"])
-			fx._pillar(w3(pos), col.lightened(0.2), 7.0, 0.9, 1.6)
-			emit(w3(pos, 0.4), Vector3(r, 0.3, r), 150, 0.8, Vector3.DOWN, 30.0, Vector2(0.5, 1.5), -2.0, 0.15,
-				[Color(col.lightened(0.4), 0.9), Color(0.08, 0.0, 0.12, 0.9), Color(0.0, 0.0, 0.0, 0.0)])
-			line("vring", {"pos": pos, "h": 0.8, "r": r * 0.8, "dur": 0.6, "color": Color("f2e6ff"), "r0": 0.2})
-			line("shock", {"pos": pos, "r": r * 1.2, "dur": 0.7, "color": col})
-			return true
-	return false
-
-
-func s_moisson_ames(ph: String, e: Dictionary) -> bool:
-	if ph != "explosion":
-		return false
-	var pos: Vector2 = e["pos"]
-	var r := float(e["r"])
-	var col := _c(e)
-	# Une faux spectrale balaie tout le cercle ; les âmes montent puis filent vers le lanceur.
-	line("arc", {"pos": pos, "r": r * 0.9, "dur": 0.7, "color": col, "a0": _rng.randf() * TAU})
-	var pts: Array = []
-	for i in range(16):
-		pts.append(pos + _rand_in(r * 0.85))
-	line("wisps", {"pts": pts, "to": Vector2(4.5, BattleSim.CASTER_Y + 0.5), "dur": 1.6, "color": Color("f0d0ff")})
-	_flash(w3(pos, 0.8), r * 1.1, Color(col, 0.6), 0.3)
-	fx._ripple(pos, r, Color(col, 0.4), 0.6)
-	return true
-
-
-func s_miasme(ph: String, e: Dictionary) -> bool:
-	if ph != "ground":
-		return false
-	var pos: Vector2 = e["pos"]
-	var r := float(e["r"])
-	line("bubbles", {"pos": pos, "r": r * 0.8, "n": 14, "dur": 2.0, "color": Color("9AD03A")})
-	emit(w3(pos, 0.2), Vector3(r * 0.7, 0.1, r * 0.7), 40, 1.4, Vector3.UP, 30.0, Vector2(0.2, 0.6), 0.1, 0.3,
-		[Color(0.5, 0.3, 0.7, 0.0), Color(0.45, 0.6, 0.25, 0.45), Color(0.4, 0.2, 0.5, 0.0)], 1.6)
-	return true
-
 
 func s_linceul(ph: String, e: Dictionary) -> bool:
 	if ph != "vortex":
@@ -849,119 +723,6 @@ func s_ossements(ph: String, e: Dictionary) -> bool:
 
 
 # ================================================================ ARCANE
-
-func s_projectile_arcanique(ph: String, e: Dictionary) -> bool:
-	var col := _c(e)
-	match ph:
-		"fireball":
-			mover(FxArt.orb_tint(col), w3(e["from"], 1.0), w3(e["to"], 0.4), float(e["dur"]),
-				{"scale": 1.4, "wiggle": 0.06, "arc": 0.8, "trail": [Color.WHITE, col.lightened(0.3), Color(col, 0.0)], "trail_n": 40, "trail_life": 0.45, "trail_size": 0.05, "trail_v": 0.8, "trail_g": 0.0})
-			return true
-		"explosion":
-			var pos: Vector2 = e["pos"]
-			line("glyph", {"pos": pos, "r": float(e["r"]), "shape": "tri", "dur": 0.45, "color": col, "spin": 3.0, "grow": 0.1})
-			_burst(w3(pos, 0.4), 24, [Color.WHITE, col, Color(col, 0.0)], 2.2, 0.06, 0.6, 0.5, 180.0)
-			_flash(w3(pos, 0.5), 1.5, col, 0.25)
-			return true
-	return false
-
-
-func s_onde_arcanique(_ph: String, _e: Dictionary) -> bool:
-	return false # référence : onde de choc générique
-
-
-func s_bouclier_arcanique(ph: String, e: Dictionary) -> bool:
-	match ph:
-		"shield":
-			line("hexwall", {"dur": 1.8, "color": _c(e).lightened(0.25)})
-			emit(w3(Vector2(4.5, BattleSim.BARRIER_Y), 0.6), Vector3(4.3, 0.6, 0.05), 90, 1.0, Vector3.UP, 180.0, Vector2(0.1, 0.4), 0.0, 0.07,
-				[Color.WHITE, _c(e), Color(_c(e), 0.0)])
-			for i in range(5):
-				fx._flash(w3(Vector2(0.9 + 1.8 * float(i), BattleSim.BARRIER_Y), 0.8), 1.6, Color(_c(e), 0.6), 0.8)
-			return true
-		"ring":
-			return true
-	return false
-
-
-func s_rayon_arcanique(ph: String, e: Dictionary) -> bool:
-	var col := _c(e)
-	match ph:
-		"beam", "arrow":
-			return true
-		"column":
-			var x := float(e["x"])
-			var a := Vector2(x, BattleSim.CASTER_Y + 0.4)
-			var b := Vector2(x, float(e["y1"]))
-			line("thickbeam", {"a": a, "b": b, "h": 0.7, "w": 0.5, "rings": 7, "dur": 0.9, "color": col})
-			line("thickbeam", {"a": a, "b": b, "h": 0.7, "w": 0.18, "dur": 0.9, "color": Color(0.95, 0.9, 1.0)})
-			for i in range(6):
-				fx._flash(w3(a.lerp(b, float(i) / 5.0), 0.7), 1.4, Color(col, 0.8), 0.6)
-			_light(w3((a + b) * 0.5, 1.0), col, 8.0, 2.5, 0.6)
-			emit(w3((a + b) * 0.5, 0.7), Vector3(0.15, 0.15, (b.y - a.y) * 0.5), 140, 0.7, Vector3.UP, 180.0, Vector2(0.4, 1.2), 0.0, 0.1,
-				[Color.WHITE, col, Color(col, 0.0)])
-			return true
-	return false
-
-
-func s_distorsion(ph: String, e: Dictionary) -> bool:
-	if ph != "vortex":
-		return false
-	var pos: Vector2 = e["pos"]
-	var r := float(e["r"])
-	var dur := float(e["dur"])
-	var col := _c(e)
-	# Distorsion du temps : cadran géant, aiguilles qui tournent, particules suspendues.
-	line("glyph", {"pos": pos, "r": r, "shape": "clock", "dur": dur, "color": col})
-	line("glyph", {"pos": pos, "r": r * 0.4, "shape": "runes", "dur": dur, "color": Color(col, 0.7), "spin": -0.4, "h": 0.5})
-	emit(w3(pos, 0.8), Vector3(r * 0.7, 0.6, r * 0.7), 50, 3.0, Vector3.UP, 180.0, Vector2(0.01, 0.06), 0.0, 0.07,
-		[Color(col.lightened(0.5), 0.0), Color(col.lightened(0.5), 0.8), Color(col, 0.0)], dur)
-	fx._disc(pos, r, Color(0.5, 0.4, 0.8, 0.18), dur)
-	return true
-
-
-func s_nova_arcanique(ph: String, e: Dictionary) -> bool:
-	if ph != "explosion":
-		return false
-	var pos: Vector2 = e["pos"]
-	var r := float(e["r"])
-	var col := _c(e)
-	line("rays", {"pos": pos, "r": r * 1.2, "n": 16, "dur": 0.6, "color": col})
-	line("glyph", {"pos": pos, "r": r * 0.8, "shape": "hexa", "dur": 0.7, "color": Color.WHITE, "spin": 2.0, "grow": 0.1})
-	_flash(w3(pos, 0.8), r * 1.2, col.lightened(0.4), 0.4)
-	_burst(w3(pos, 0.5), 90, [Color.WHITE, col.lightened(0.3), col, Color(col, 0.0)], 6.0, 0.08, 0.6, 0.0, 180.0)
-	return true
-
-
-func s_dechirure(ph: String, e: Dictionary) -> bool:
-	var col := _c(e)
-	match ph:
-		"spell":
-			# Une faille verticale s'ouvre dans l'air au-dessus de la cible.
-			var at: Vector2 = e["pos"]
-			fx._pillar(w3(at, 0.5), col, 3.2, 0.7, 0.35)
-			line("vring", {"pos": at, "h": 2.1, "r": 0.5, "dur": 0.7, "color": Color("f0e0ff"), "jitter": 0.5, "r0": 0.05})
-			return true
-		"meteor":
-			return true
-		"explosion":
-			var pos: Vector2 = e["pos"]
-			var r := float(e["r"])
-			for i in range(10):
-				var d := Vector2.from_angle(TAU * float(i) / 10.0)
-				mover(FxArt.sprite("shard", col, i % 4), w3(pos, 1.4), w3(pos + d * r, 0.2), 0.35, {"scale": 1.6, "linger": 0.3})
-			_flash(w3(pos, 1.0), r * 1.1, col, 0.35)
-			line("shock", {"pos": pos, "r": r, "dur": 0.5, "color": col})
-			line("cracks", {"pos": pos, "r": r, "n": 6, "dur": 1.0, "color": Color("f0e0ff"), "seed": 2})
-			return true
-	return false
-
-
-func s_rune_piege(ph: String, e: Dictionary) -> bool:
-	if ph != "ground":
-		return false
-	line("glyph", {"pos": e["pos"], "r": float(e["r"]), "shape": "runes", "dur": 1.4, "color": _c(e), "spin": 0.6})
-	return true
 
 
 # ================================================================ TERRE

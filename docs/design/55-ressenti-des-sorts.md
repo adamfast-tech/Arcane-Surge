@@ -179,6 +179,31 @@ L'électrocution (`shock` dans `spells.json`, `Unit.shock_t`) est un vrai état 
 
 Champ statique garde sa bobine pendant les 7 s du terrain ; le Marais, lui, laisse la place à la surface d'eau du jeu quand le crapaud a replongé.
 
+### Mage (lot 3 : Ombre et Arcane)
+
+Code : `scripts/battle/mage_sig3.gd` (`MageSig3`, qui étend `MageSig2`), images `scripts/gfx/mage_art3.gd` (`MageArt3`), décors `shaders/spell_ground5.gdshader` (120 coupure, 121 maelström, 122 pavés de Londres, 123 tache d'encre, 124 puits, 125 couronne solaire, 126 ombre de l'éclipse, 127 salle de la pesée, 128 sol de Pandore, 129 figures de Chladni, 130 vitrail, 131 lumière du vitrail, 132 spectre, 133 espace-temps, 134 galaxie, 135 carte de l'Étoile, 136 banc de brume, 137 miroir, 138 fracture, 139 rune tracée).
+
+| Sort | Scène |
+|---|---|
+| Trait d'ombre | Un rônin traverse la colonne d'un trait ; il rengaine, clac, et la coupure s'ouvre derrière lui. |
+| Vortex d'ombre | Un galion noir tourne de plus en plus vite dans un maelström d'encre, se dresse et sombre. |
+| Brume funeste | Un réverbère s'allume dans la brume ; une silhouette en haut-de-forme paraît, frappe et se dissout, à chaque seconde. |
+| Marée d'ombre | Un kraken d'encre crève le sol ; ses huit bras claquent en étoile et repoussent tout. |
+| Puits du néant | Un puits initiatique s'ouvre, ses galeries à torches descendent vers une étoile qui appelle, puis la dalle retombe. |
+| Éclipse | Un planétaire de laiton cale ses astres un à un ; la lune noire couvre le soleil et le cône d'ombre s'abat. |
+| Moisson des âmes | Anubis pèse les âmes arrachées face à la plume de Maât ; la balance bascule et il les rend au héros. |
+| Miasme | La jarre de Pandore se fend ; sept maux s'en échappent en rubans. Au fond ne reste que l'espoir. |
+| Projectile arcanique | Une carte de tarot fend l'air, se plante et se retourne : l'Étoile, qui éclate. |
+| Onde arcanique | Un diapason géant frappe le sol ; le sable dessine les figures de Chladni, et la note monte. |
+| Bouclier arcanique | Un vitrail de cathédrale s'assemble verre par verre sur la Barrière ; la lumière le traverse. |
+| Rayon arcanique | Le rayon blanc du héros entre dans un prisme géant et en ressort en sept couleurs. |
+| Distorsion | Un pendule de Foucault ralentit ; sa masse courbe l'espace-temps, son sillage dessine une rosace d'or. |
+| Nova arcanique | Une étoile éclate et s'ouvre en galaxie spirale, puis ses étoiles tombent une à une. |
+| Déchirure | Le réel se fend comme un miroir ; un poing de titan passe au travers et s'abat, puis les éclats se recollent. |
+| Rune piège | Un compas d'or trace la rune ; au passage d'un ennemi elle se dresse en polyèdre et éclate. |
+
+L'explosion de la rune porte `sid: rune_piege` (`terrain.gd`) : c'est ce qui permet à la scène d'animer le déclenchement, même si le compas n'a pas fini.
+
 Une créature invoquée ne se montre qu'au moment fort de sa scène (`_raise`, 0,5 à 1 s) ; la simulation, elle, la fait agir tout de suite.
 
 Les grands décors qui durent (lune, mausolée, crâne en sucre) s'estompent tant qu'un ennemi est caché derrière eux. Images et décor de sol des sorts équipés sont préparés au début du combat, pour éviter un à-coup au premier lancer.
